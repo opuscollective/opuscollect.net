@@ -11,17 +11,17 @@ test('snapshot lists people in voice, with names, without bots', () => {
     voice_states: [{ user_id: A, channel_id: C1, self_mute: true }, { user_id: BOT, channel_id: C1 }, { user_id: B, channel_id: null }, { user_id: 'x', channel_id: C1 }],
     members: [{ nick: 'Ava', user: { id: A, username: 'ava1' } }, { user: { id: BOT, username: 'music', bot: true } }],
   });
-  assert.deepEqual([...m.values()], [{ id: A, channel: C1, muted: true, deaf: false, name: 'Ava' }]);
+  assert.deepEqual([...m.values()], [{ id: A, channel: C1, muted: true, deaf: false, name: 'Ava', avatar: null, at: 0 }]);
 });
 
 test('join, mute, move and leave each report the channels that changed', () => {
   const m = snapshot({});
-  assert.deepEqual(applyVoice(m, { user_id: A, channel_id: C1, member: { user: { id: A, global_name: 'Ava G', username: 'ava' } } }), [C1]);
+  assert.deepEqual(applyVoice(m, { user_id: A, channel_id: C1, member: { user: { id: A, global_name: 'Ava G', username: 'ava' } } }, 5), [C1]);
   assert.equal(inChannel(m, C1)[0].name, 'Ava G');
   assert.deepEqual(applyVoice(m, { user_id: A, channel_id: C1 }), [], 'nothing shown changed');
   assert.equal(inChannel(m, C1)[0].name, 'Ava G', 'the name is kept when an event carries none');
   assert.deepEqual(applyVoice(m, { user_id: A, channel_id: C1, self_deaf: true }), [C1]);
-  assert.deepEqual(inChannel(m, C1)[0], { id: A, channel: C1, muted: true, deaf: true, name: 'Ava G' });
+  assert.deepEqual(inChannel(m, C1)[0], { id: A, channel: C1, muted: true, deaf: true, name: 'Ava G', avatar: null, at: 5 });
   assert.deepEqual(applyVoice(m, { user_id: A, channel_id: C2 }), [C1, C2]);
   assert.deepEqual(applyVoice(m, { user_id: A, channel_id: null }), [C2]);
   assert.equal(m.size, 0);

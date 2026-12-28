@@ -7,32 +7,42 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { sessionsHome } from '@/server/sessions-home';
 import { tabCounts, tabHtml } from '@/lib/sessions-home-html';
-import { tabOf, TABS, type HomeData } from '@/lib/sessions-home';
+import { activeOf, tabOf, TABS, type HomeData } from '@/lib/sessions-home';
+import { discordGate } from '@/server/discord-link';
+import { roomView } from '@/server/session-room';
 import '@/styles/app.css';
 import '@/styles/sessions.css';
+import '@/styles/room.css';
 import '@/styles/sessions-home.css';
 export const prerender = false;
 
 const user = Astro.locals.user;
 if (!user) return Astro.redirect('/sign-in?next=' + encodeURIComponent('/sessions' + Astro.url.search));
+const env = Astro.locals.runtime.env, tab = tabOf(Astro.url.searchParams.get('tab'));
 let data: HomeData | null = null;
-try { data = await sessionsHome(Astro.locals.runtime.env, user); } catch (e) { console.error('sessions', e); }
-const tab = tabOf(Astro.url.searchParams.get('tab'));
-const view = { now: Date.now(), tz: data?.me.tz ?? 'UTC' };
+// What one press on Start can do. Slow to answer counts as yes: the press itself asks again.
+const soon = <T,>(p: Promise<T>, ms: number, or: T) => Promise.race([p.catch(() => or), new Promise<T>((r) => setTimeout(() => r(or), ms))]);
+const [got, start] = await Promise.all([
+  sessionsHome(env, user).catch((e) => { console.error('sessions', e); return null; }),
+  soon(discordGate(env, user.id).then((g) => (!g.on ? 'off' : !g.linked ? 'connect' : !g.member ? 'server' : 'go')), 700, 'go'),
+]);
+data = got;
+const here = data && tab === 'live' ? activeOf(data.rooms) : null, stage = here ? await roomView(env, user, here.id, 500).catch(() => null) : null;
+const view = { now: Date.now(), tz: data?.me.tz ?? 'UTC', stage };
 const n = data ? tabCounts(data) : { live: 0, upcoming: 0, past: 0 };
 Astro.response.headers.set('cache-control', 'private, no-store');
 ---
 <BaseLayout title="Sessions" description="Who is creating right now, and where you can join." noindex>
   <section class="app">
-    <div class="pg sh" data-sh data-tab={tab} data-form="rooms" data-home={data ? JSON.stringify(data) : undefined}>
+    <div class="pg sh" data-sh data-tab={tab} data-start={start} data-in={here ? '' : undefined} data-view={stage ? JSON.stringify(stage) : undefined} data-home={data ? JSON.stringify(data) : undefined}>
       <header class="pg-head">
         <h1 class="pg-title">Sessions</h1>
         <nav class="tabs sh-tabs" data-tabs aria-label="Sessions">
-        {TABS.map((t) => <a class="tabs__tab" href={t.key === 'live' ? '/sessions' : '/sessions?tab=' + t.key} data-go-tab={t.key} aria-current={t.key === tab ? 'page' : undefined}>{t.label}<span class="tabs__n" data-n-of={t.key} hidden={!n[t.key]}>{n[t.key]}</span></a>)}
-      </nav>
-        <div class="pg-acts"><a class="btn-app" href="/sessions/new">Start Session</a></div>
+          {TABS.map((t) => <a class="tabs__tab" href={t.key === 'live' ? '/sessions' : '/sessions?tab=' + t.key} data-go-tab={t.key} aria-current={t.key === tab ? 'page' : undefined}>{t.label}<span class="tabs__n" data-n-of={t.key} hidden={!n[t.key]}>{n[t.key]}</span></a>)}
+        </nav>
+        <div class="pg-acts"><a class="btn-app btn-app--quiet sh-custom" href="/sessions/new">Customize</a><a class="btn-app" href="/sessions/new" data-start>Start Session</a></div>
       </header>
-            {data
+      {data
         ? <div class="sh-b" data-body set:html={tabHtml(tab, data, view)} />
         : <div class="sh-b" data-body><div class="sh-quiet sh-quiet--s"><h2>Sessions didn’t load.</h2><button class="btn-app" type="button" data-retry>Try again</button></div></div>}
     </div>

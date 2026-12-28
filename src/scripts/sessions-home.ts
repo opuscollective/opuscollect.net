@@ -7,17 +7,31 @@ import { flip } from '@/scripts/interact/leave';
 import { esc } from '@/lib/html';
 import { dur, motion } from '@/lib/motion';
 import { myZone } from '@/scripts/when';
-import { sheet } from '@/scripts/session-room';
+import { mountRoom, roomApi, sheet, type Room, type RoomApi } from '@/scripts/session-room';
+import type { RoomView } from '@/lib/room-view';
 import { liveFor } from '@/lib/session-room';
-import { pastListHtml, tabCounts, tabHtml, type Form, type HomeView } from '@/lib/sessions-home-html';
-import { TABS, tabOf, type Filter, type HomeData, type HomeRoom, type Tab } from '@/lib/sessions-home';
+import { pastListHtml, tabCounts, tabHtml, type HomeView } from '@/lib/sessions-home-html';
+import { activeOf, firstPool, poolOf, TABS, tabOf, type Filter, type HomeData, type HomeRoom, type Pool, type Tab } from '@/lib/sessions-home';
 
 const POLL = 20_000;
 const toast = (t: string, error = false) => (window as unknown as { opusToast?: (t: string, o?: { error: boolean }) => void }).opusToast?.(t, error ? { error: true } : undefined);
 const go = (href: string) => { if (!(window as unknown as { opusGo?: (h: string) => boolean }).opusGo?.(href)) location.href = href; };
 
-export interface SessionsApi { load(): Promise<HomeData>; past(before: number): Promise<{ rooms: HomeRoom[]; more: number | null }>; act(id: string, action: string): Promise<void>; live: boolean }
+/** What the server says after a press: the room as it is now, or (a call Discord alone holds) the way into it. */
+export interface Answer { room?: RoomView | null; go?: { url: string; app: string } }
+export interface SessionsApi {
+  live: boolean; load(): Promise<HomeData>; past(before: number): Promise<{ rooms: HomeRoom[]; more: number | null }>;
+  act(id: string, action: string): Promise<Answer>;
+  /** The viewer's own room, whole. */
+  room(id: string): Promise<RoomView | null>;
+  start(body: Record<string, unknown>): Promise<{ href: string; room: RoomView | null; moved?: boolean }>;
+  controls: RoomApi;
+}
 class ActError extends Error { field?: string }
+/** Beside the list there is a stage for the viewer's own room; narrower than this the room is a screen of its own. */
+const WIDE = '(min-width: 961px)';
+/** Start was pressed before Discord was connected: finished once on the way back, never by a link somebody sent. */
+const WANTED = 'opus.sessions.start', WANTED_MS = 10 * 60_000;
 const ask = async (url: string, body?: object) => {
   const r = await fetch(url, { credentials: 'same-origin', ...(body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}) }).catch(() => { throw new Error('You’re offline. Nothing changed.'); });
   const d = (await r.json().catch(() => ({}))) as { error?: string; field?: string };
@@ -28,16 +42,37 @@ const realApi: SessionsApi = {
   live: true,
   load: () => ask('/api/sessions/home') as unknown as Promise<HomeData>,
   past: (before) => ask('/api/sessions/home?before=' + before) as unknown as Promise<{ rooms: HomeRoom[]; more: number | null }>,
-  act: async (id, action) => { await ask('/api/sessions/' + encodeURIComponent(id), { action }); },
+  act: (id, action) => ask('/api/sessions/' + encodeURIComponent(id), { action }) as Promise<Answer>,
+  async room(id) { const r = await roomApi.look(id); return r === 'gone' ? null : r; },
+  start: (body) => ask('/api/sessions', body) as unknown as ReturnType<SessionsApi['start']>,
+  controls: roomApi,
 };
 
-export function mountSessions(root: HTMLElement, api: SessionsApi = realApi): { set(d: HomeData): void; form(f: Form): void } {
+export function mountSessions(root: HTMLElement, api: SessionsApi = realApi): { set(d: HomeData): void } {
   const body = root.querySelector<HTMLElement>('[data-body]')!;
   let data: HomeData | null = null, tab: Tab = tabOf(root.dataset.tab), busy = false, last = '';
   try { data = root.dataset.home ? (JSON.parse(root.dataset.home) as HomeData) : null; } catch { /* asked for again below */ }
-  root.removeAttribute('data-home');
-  const v: HomeView = { now: Date.now(), tz: myZone(), filter: 'all', day: null, form: (root.dataset.form as Form) || 'rooms', focus: null };
-  const rooms = () => body.querySelectorAll<HTMLElement>('[data-room]');
+  let given: RoomView | null = null;
+  try { given = root.dataset.view ? (JSON.parse(root.dataset.view) as RoomView) : null; } catch { /* asked for when the stage is put up */ }
+  root.removeAttribute('data-home'); root.removeAttribute('data-view');
+  const v: HomeView = { now: Date.now(), tz: myZone(), filter: 'all', day: null, focus: null, pool: null, q: '', stage: given };
+  const rooms = () => body.querySelectorAll<HTMLElement>('.sh-r, .sh-u, .sh-o');
+  const wide = matchMedia(WIDE), mine = () => (data ? activeOf(data.rooms) : null);
+
+  // ---- The stage: the viewer's own room, running. The same element is kept through every redraw, and while another room
+  // is being looked at, so nothing in it starts over. It is not put up where it would not be seen.
+  let stage: { id: string; el: HTMLElement; room: Room } | null = null;
+  const strike = () => { stage?.room.stop(); stage = null; };
+  const setStage = () => {
+    const here = mine(), slot = body.querySelector<HTMLElement>('[data-stage]');
+    if (stage && (stage.id !== here?.id || !wide.matches)) strike();
+    if (!here || !slot || !wide.matches) return;
+    if (stage) { if (slot !== stage.el) slot.replaceWith(stage.el); return; }
+    const box = slot.querySelector<HTMLElement>('.rm__room')!, id = here.id;
+    const up = (view: RoomView) => { v.stage = view; stage = { id, el: slot, room: mountRoom(box, view, api.controls, true, () => { strike(); v.stage = null; void load(); }) }; };
+    if (v.stage?.id === id) { up(v.stage); return; }
+    void api.room(id).then((r) => { if (r && slot.isConnected && !stage) up(r); }).catch(() => undefined);
+  };
   const counts = () => { if (!data) return; const n = tabCounts(data); root.querySelectorAll<HTMLElement>('[data-n-of]').forEach((e) => { const c = n[e.dataset.nOf as Tab]; e.hidden = !c; e.textContent = String(c); }); };
 
   /** `glide`: the same tab again, so what stayed moves to its new place. Otherwise the tab arrives from its own side. */
@@ -45,14 +80,21 @@ export function mountSessions(root: HTMLElement, api: SessionsApi = realApi): { 
     if (!data) return;
     v.now = Date.now(); last = JSON.stringify(data); root.dataset.tab = tab; counts();
     const put = () => {
-      const at = document.activeElement, id = body.contains(at) ? at?.closest<HTMLElement>('[data-room]')?.dataset.room : null, sel = at?.matches('[data-act]') ? `[data-act="${(at as HTMLElement).dataset.act}"]` : 'a, button';
-      const lit = body.querySelector<HTMLElement>('.sh-r__light');
-      const strip = body.querySelector('.sh-w')?.scrollLeft ?? 0;
+      const at = document.activeElement, id = body.contains(at) ? at?.closest<HTMLElement>('.sh-r, .sh-u, .sh-o')?.dataset.room : null, sel = at?.matches('[data-act]') ? `[data-act="${(at as HTMLElement).dataset.act}"]` : 'a, button';
+      const pick = at?.matches('[data-pool], [data-filter]') ? `[data-pool="${(at as HTMLElement).dataset.pool}"], [data-filter="${(at as HTMLElement).dataset.filter}"]` : '';
+      // What is being typed, and what has the focus inside the room, stay exactly as they are.
+      const find = body.querySelector<HTMLInputElement>('[data-q]'), typing = !!find && at === find, from = find?.selectionStart ?? null, to = find?.selectionEnd ?? null;
+      const inStage = stage && at instanceof HTMLElement && stage.el.contains(at) ? at : null, strip = body.querySelector('.sh-w')?.scrollLeft ?? 0;
+      const others = data!.rooms.filter((r) => r.id !== mine()?.id);
+      if (!v.pool && poolOf(others, firstPool(others)).length) v.pool = firstPool(others);
       body.innerHTML = tabHtml(tab, data!, v);
-      // The same light stays lit: a new element would go dark and come up again.
-      const now = body.querySelector<HTMLElement>('.sh-r__light'); if (now && lit?.dataset.of === now.dataset.of) now.replaceWith(lit!);
+      root.toggleAttribute('data-in', tab === 'live' && !!mine());
+      const now = body.querySelector<HTMLInputElement>('[data-q]'); if (find && now) { now.replaceWith(find); if (typing) { find.focus({ preventScroll: true }); if (from !== null) find.setSelectionRange(from, to); } }
+      setStage();
+      inStage?.focus({ preventScroll: true });
       const s = body.querySelector('.sh-w'); if (s) s.scrollLeft = strip;
-      if (id) body.querySelector<HTMLElement>(`[data-room="${CSS.escape(id)}"]`)?.querySelector<HTMLElement>(sel)?.focus({ preventScroll: true });
+      if (pick) body.querySelector<HTMLElement>(pick)?.focus({ preventScroll: true });
+      if (id) body.querySelector<HTMLElement>(`:is(.sh-r, .sh-u, .sh-o)[data-room="${CSS.escape(id)}"]`)?.querySelector<HTMLElement>(sel)?.focus({ preventScroll: true });
     };
     if (how === 'glide') flip(rooms, put, { key: (e) => e.dataset.room });
     else {
@@ -68,7 +110,7 @@ export function mountSessions(root: HTMLElement, api: SessionsApi = realApi): { 
   const show = (t: Tab, push = true) => {
     if (t === tab) { scrollTo({ top: 0, behavior: motion() === 'fluid' ? 'smooth' : 'auto' }); return; }
     const way = TABS.findIndex((x) => x.key === t) > TABS.findIndex((x) => x.key === tab) ? 'right' : 'left';
-    tab = t; v.day = null;
+    tab = t; v.day = null; v.focus = null;
     root.querySelectorAll<HTMLElement>('[data-go-tab]').forEach((a) => { if (a.dataset.goTab === t) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     // The tab is part of the address, not a step of its own: Back leaves Sessions.
     if (push && api.live) history.replaceState(history.state, '', t === 'live' ? '/sessions' : '/sessions?tab=' + t);
@@ -78,8 +120,14 @@ export function mountSessions(root: HTMLElement, api: SessionsApi = realApi): { 
   root.addEventListener('click', async (e) => {
     const el = e.target as HTMLElement, t = el.closest<HTMLAnchorElement>('[data-go-tab]');
     if (t) { if ((e as MouseEvent).metaKey || (e as MouseEvent).ctrlKey || (e as MouseEvent).shiftKey || !data) return; e.preventDefault(); show(t.dataset.goTab as Tab); return; }
-    const f = el.closest<HTMLElement>('[data-filter]'); if (f) { v.filter = f.dataset.filter as Filter; draw(); return; }
-    const p = el.closest<HTMLElement>('[data-focus]'); if (p) { v.focus = p.dataset.focus!; draw('still'); root.querySelector('.sh-p__r')?.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: dur(200) }); return; }
+    const plain = !(e as MouseEvent).metaKey && !(e as MouseEvent).ctrlKey && !(e as MouseEvent).shiftKey;
+    const st = el.closest<HTMLAnchorElement>('a[data-start]'); if (st && plain && data) { e.preventDefault(); void start(st); return; }
+    const f = el.closest<HTMLElement>('[data-filter]'); if (f) { v.filter = f.dataset.filter as Filter; v.show = undefined; draw(); return; }
+    const pool = el.closest<HTMLElement>('[data-pool]'); if (pool) { v.pool = pool.dataset.pool as Pool; v.filter = 'all'; v.show = undefined; draw(); body.querySelector<HTMLElement>(`.sh-pool [data-pool="${v.pool}"]`)?.focus({ preventScroll: true }); return; }
+    const show_ = el.closest<HTMLElement>('[data-show]'); if (show_) { v.show = Number(show_.dataset.show); draw('still'); return; }
+    // In a Session, another room is looked at beside the list; the viewer stays in their own.
+    const row = el.closest<HTMLElement>('.sh-r__a')?.closest<HTMLElement>('[data-room]'), back = el.closest<HTMLElement>('[data-peek]');
+    if (back || (row && plain && wide.matches && row.closest('.sh-p__l'))) { e.preventDefault(); const id = back ? '' : row!.dataset.room!; v.focus = id && id !== mine()?.id ? id : null; draw('still'); if (motion() !== 'off') body.querySelector('.sh-p__r')?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: dur(200) }); return; }
     const day = el.closest<HTMLElement>('[data-day]'); if (day) { v.day = v.day === day.dataset.day ? null : day.dataset.day!; draw(); body.querySelector<HTMLElement>(`[data-day="${day.dataset.day}"]`)?.focus({ preventScroll: true }); return; }
     if (el.closest('[data-retry]')) { void load(true); return; }
     if (el.closest('[data-cal]')) { void calendar(); return; }
@@ -93,22 +141,70 @@ export function mountSessions(root: HTMLElement, api: SessionsApi = realApi): { 
     const b = el.closest<HTMLButtonElement>('[data-act]'); if (b && !busy) await act(b);
   });
 
+  // The two radio rows answer to the arrow keys, like any set of choices.
+  root.addEventListener('keydown', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[role="radio"]'), by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!b || !by) return;
+    const all = [...b.parentElement!.querySelectorAll<HTMLElement>('[role="radio"]')]; e.preventDefault(); all[(all.indexOf(b) + by + all.length) % all.length]!.click();
+  });
+  root.addEventListener('input', (e) => { const q = (e.target as HTMLElement).closest<HTMLInputElement>('[data-q]'); if (!q || (e as InputEvent).isComposing) return; v.q = q.value; v.show = undefined; draw('still'); });
+
+  /** The room the viewer now has a place in: beside the list on a wide screen, a screen of its own on a phone. */
+  async function enter(href: string, view: RoomView | null | undefined, call = true) {
+    if (api.live && (!wide.matches || !view)) { location.href = href + (call ? '?call=1' : ''); return; }
+    if (view) { strike(); v.stage = view; }
+    v.focus = null; if (tab !== 'live') { tab = 'live'; root.querySelectorAll<HTMLElement>('[data-go-tab]').forEach((a) => (a.dataset.goTab === 'live' ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'))); }
+    await load(true);
+    const at = stage as { id: string; room: Room } | null;
+    if (view && at?.id === view.id) { if (call) at.room.join(false); } else if (api.live) location.href = href + (call ? '?call=1' : '');
+  }
+  const connect = (starting: boolean) => { if (starting) try { sessionStorage.setItem(WANTED, String(Date.now())); } catch { /* they press again */ } go('/sessions/connect?next=' + encodeURIComponent(starting ? '/sessions?start=1' : '/sessions' + (tab === 'live' ? '' : '?tab=' + tab))); };
+
+  /** One press: a room with a name, five places and a door people knock on. Everything about it can be changed inside. */
+  async function start(b: HTMLElement) {
+    if (busy || !data) return;
+    const can = root.dataset.start ?? 'go';
+    if (can === 'connect' || can === 'server') { connect(true); return; }
+    if (can === 'off') { go('/sessions/new'); return; }
+    busy = true; b.setAttribute('data-busy', ''); b.setAttribute('aria-disabled', 'true');
+    try {
+      const d = await api.start({ title: `${data.me.name}’s Session`.slice(0, 80), now: true, where: 'remote', access: 'ask', spots: '4', key: startKey });
+      startKey = crypto.randomUUID();
+      window.dispatchEvent(new Event('opus:session-changed')); window.dispatchEvent(new Event('opus:me-refresh'));
+      await enter(d.href, d.room, !d.moved);
+    } catch (x) {
+      if ((x as ActError).field === 'discord') { connect(true); return; }
+      toast((x as Error).message, true);
+    } finally { busy = false; b.removeAttribute('data-busy'); b.removeAttribute('aria-disabled'); }
+  }
+  // The same press asked twice (a slow line) is one Session.
+  let startKey = crypto.randomUUID();
+
   async function act(b: HTMLButtonElement) {
-    const id = b.closest<HTMLElement>('[data-room]')!.dataset.room!, r = data?.rooms.find((x) => x.id === id), what = b.dataset.act!;
+    const id = b.closest<HTMLElement>('[data-room]')!.dataset.room!, r = data?.rooms.find((x) => x.id === id), what = b.dataset.act!, here = mine();
     if (!r) return;
-    if (what === 'end' && !(await confirmSheet({ title: 'End this Session?', text: 'The call ends for everyone.', yes: 'End Session', no: 'Not now', danger: true }))) return;
-    if (what === 'leave' && !(await confirmSheet({ title: 'Leave this Session?', text: 'You step out and your spot goes back.', yes: 'Leave Session', no: 'Not now' }))) return;
+    const goes = what === 'join' || what === 'enter';
+    if (goes && here && here.id !== id && !(await confirmSheet({ title: 'Switch Sessions?', text: `Discord moves you out of ${here.title}.${here.seat === 'host' ? ' Your room closes once it’s empty.' : ''}`, yes: 'Switch', no: 'Stay', danger: false }))) return;
     busy = true; b.setAttribute('data-busy', '');
     try {
-      await api.act(id, { ask: 'join', join: 'accept-invite', accept: 'accept-invite', decline: 'decline-invite', end: 'cancel', leave: 'leave' }[what]!);
+      const a = await api.act(id, { ask: 'join', enter: 'join', join: 'accept-invite', accept: 'accept-invite', decline: 'decline-invite' }[what]!);
       window.dispatchEvent(new Event('opus:session-changed')); window.dispatchEvent(new Event('opus:me-refresh'));
-      if (what === 'join' && api.live) { location.href = r.href + '?call=1'; return; }
-      toast({ ask: 'Asked. The host will answer.', join: 'You’re in', accept: 'You’re in', decline: 'Invitation declined', end: 'Session ended', leave: 'You left the Session' }[what]!);
+      if (a.go) { discord(a.go, r.title); return; }
+      if (goes && r.remote && a.room?.role !== 'asked') { await enter(r.href, a.room); return; }
+      toast(what === 'decline' ? 'Invitation declined' : what === 'ask' || a.room?.role === 'asked' ? 'Asked. The host will answer.' : 'You’re in');
       await load();
     } catch (x) {
-      if ((x as ActError).field === 'discord' && api.live) { go('/sessions/connect?next=' + encodeURIComponent('/sessions' + (tab === 'live' ? '' : '?tab=' + tab))); return; }
+      if ((x as ActError).field === 'discord' && api.live) { connect(false); return; }
       toast((x as Error).message, true); await load();
     } finally { busy = false; b.removeAttribute('data-busy'); }
+  }
+
+  /** Into a call only Discord holds. A page can't do the last step, so if no app answered, the browser is offered. */
+  function discord(to: { url: string; app: string }, title: string) {
+    if (!api.live) { toast('Example only: the Discord app would open here'); return; }
+    let left = false; const gone = () => { left = true; };
+    addEventListener('blur', gone, { once: true }); document.addEventListener('visibilitychange', gone, { once: true });
+    location.href = to.app;
+    setTimeout(() => { removeEventListener('blur', gone); document.removeEventListener('visibilitychange', gone); if (!left && root.isConnected) sheet(title, `<div class="sh-cal"><p>Discord didn’t open?</p><a class="btn-app btn-app--block" href="${esc(to.url)}" target="_blank" rel="noopener noreferrer nofollow">Join in your browser</a></div>`); void load(); }, 1500);
   }
 
   /** Their Sessions in the calendar they already use, by a private address only they are given. */
@@ -125,11 +221,23 @@ export function mountSessions(root: HTMLElement, api: SessionsApi = realApi): { 
 
   // The server drew this with the clock of the member's city; the device may be somewhere else.
   if (data) draw('still');
+  wide.addEventListener('change', () => { if (root.isConnected && data) draw('still'); });
+  if (api.live) {
+    const u = new URL(location.href), back = u.searchParams.has('start');
+    if (back) { u.searchParams.delete('start'); history.replaceState(history.state, '', u.pathname + u.search); }
+    let at = 0; try { at = Number(sessionStorage.getItem(WANTED)) || 0; sessionStorage.removeItem(WANTED); } catch { /* nothing kept */ }
+    const b = root.querySelector<HTMLElement>('a[data-start]');
+    if (back && b && at > Date.now() - WANTED_MS && root.dataset.start === 'go' && !mine()) void start(b);
+  }
   if (api.live) {
     const beat = setInterval(() => { if (!root.isConnected) { clearInterval(beat); return; } if (!document.hidden && !busy) void load(); }, POLL);
-    const changed = () => { if (!root.isConnected) { removeEventListener('opus:active-session', changed); return; } const s = (window as unknown as { opusSession?: { id: string } | null }).opusSession, mine = data?.rooms.find((r) => r.state === 'live' && (r.seat === 'host' || r.seat === 'in')); if (!busy && (s?.id ?? '') !== (mine?.id ?? '')) void load(); };
+    const changed = () => { if (!root.isConnected) { removeEventListener('opus:active-session', changed); return; } const s = (window as unknown as { opusSession?: { id: string } | null }).opusSession, own = mine(); if (!busy && (s?.id ?? '') !== (own?.id ?? '')) void load(); };
     addEventListener('opus:active-session', changed);
+    addEventListener('opus:going', strike, { once: true });
+    // A control in the room was used: the list says the same thing at once.
+    const told = () => { if (!root.isConnected) { removeEventListener('opus:session-changed', told); return; } if (!busy) void load(); };
+    addEventListener('opus:session-changed', told);
   }
-  const tick = setInterval(() => { if (!root.isConnected) { clearInterval(tick); return; } body.querySelectorAll<HTMLElement>('[data-since]').forEach((e) => { e.textContent = liveFor(Number(e.dataset.since), Date.now()); }); }, 20_000);
-  return { set(d) { data = d; v.day = null; v.focus = null; v.filter = 'all'; draw('still'); }, form(f) { v.form = f; root.dataset.form = f; draw(); } };
+  const tick = setInterval(() => { if (!root.isConnected) { clearInterval(tick); strike(); return; } body.querySelectorAll<HTMLElement>('[data-since]').forEach((e) => { e.textContent = liveFor(Number(e.dataset.since), Date.now()); }); }, 20_000);
+  return { set(d) { strike(); v.stage = null; data = d; v.day = null; v.focus = null; v.filter = 'all'; v.pool = null; v.q = ''; draw('still'); } };
 }

@@ -42,6 +42,12 @@ export async function nudgeRoom(env: Env, channel: string): Promise<void> {
   await stub(env).fetch('https://gw/gw/nudge?c=' + encodeURIComponent(channel), { headers: head, signal: AbortSignal.timeout(1500) as never }).catch(() => undefined);
 }
 
+/** A Session began, ended or changed on Opus: open Sessions pages look again. */
+export async function tellHome(env: Env): Promise<void> {
+  if (!gatewayOn(env)) return;
+  await stub(env).fetch('https://gw/gw/news', { headers: head, signal: AbortSignal.timeout(1500) as never }).catch(() => undefined);
+}
+
 export interface GatewayStatus { state: 'connected' | 'connecting' | 'asleep' | 'failed' | 'off'; reason: string; since: number; inVoice: number; /** Automatic status: reading presence now, refused by Discord, or not in use. */ presence?: 'on' | 'refused' | 'idle'; watching?: number }
 export async function gatewayStatus(env: Env): Promise<GatewayStatus> {
   const off: GatewayStatus = { state: 'off', reason: '', since: 0, inVoice: 0 };

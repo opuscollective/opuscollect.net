@@ -14,7 +14,7 @@
  */
 import { roomName } from '@/lib/discord-link';
 import { ROOM_MAX, ROOM_MIN, andList, discordProblem, roomChanges, roomNews, waitWords, type RoomNews } from '@/lib/session-room';
-import { admitToRoom, askDiscord, botCheck, botUserId, closeRoom, errCode, getRoom, guildId, linkOn, myDiscord, keepBotIn, noLater, patchRoom, revokeDiscord, setVoiceMute, settleMute, voiceOf, voiceState, type CallPeople, type Later, type Room } from './discord-link';
+import { runs, admitToRoom, askDiscord, botCheck, botUserId, closeRoom, errCode, getRoom, guildId, linkOn, myDiscord, keepBotIn, noLater, patchRoom, revokeDiscord, setVoiceMute, settleMute, voiceOf, voiceState, type CallPeople, type Later, type Room } from './discord-link';
 import { nudgeRoom, tellGateway } from './gateway';
 import { limit } from './ratelimit';
 import { notify } from './notify';
@@ -81,7 +81,7 @@ export async function renameSession(env: Env, user: SessionUser, id: string, to:
   if (title.length < 3) throw new HttpError(400, 'Use at least three letters.', 'title');
   if (title === s.title) return { ok: true as const, title };
   const room = s.remote && linkOn(env) ? await getRoom(env, s.id) : null, name = roomName(title);
-  if (room && room.own !== false && !room.plain && name !== roomName(s.title)) {
+  if (room && runs(room) && !room.plain && name !== roomName(s.title)) {
     const r = await askDiscord(env, 'PATCH', `/channels/${room.channel}`, { name }, 'Opus session renamed');
     if (!r?.ok) await refused(env, r, s.id, 'Manage Channels', 'rename');
     await tellGateway(env, guildId(env), room.channel, { name });
@@ -91,6 +91,14 @@ export async function renameSession(env: Env, user: SessionUser, id: string, to:
   return { ok: true as const, title };
 }
 
+/** What the Session is for, in the host's own words. It lives on Opus alone; Discord has no place for it. */
+export async function describeSession(env: Env, user: SessionUser, id: string, to: unknown, later: Later = noLater) {
+  const s = await hosted(env, user, id), note = str(to, 600);
+  await env.DB.prepare('UPDATE open_sessions SET note = ?, updated_at = ? WHERE id = ? AND host_user_id = ?').bind(note, now(), s.id, user.id).run();
+  refresh(env, s.id, later);
+  return { ok: true as const, note };
+}
+
 /** `people` counts everyone, the host included, exactly like Discord's own user limit. */
 export async function resizeSession(env: Env, user: SessionUser, id: string, to: unknown, later: Later = noLater) {
   const s = await hosted(env, user, id), people = Math.round(Number(to));
@@ -98,7 +106,7 @@ export async function resizeSession(env: Env, user: SessionUser, id: string, to:
   if (people < s.taken + 1) throw new HttpError(409, `${s.taken + 1} people are already in. Remove someone first.`, 'people');
   if (people === s.spots + 1) return { ok: true as const, people };
   const room = s.remote && linkOn(env) ? await getRoom(env, s.id) : null;
-  if (room && room.own !== false) {
+  if (room && runs(room)) {
     const r = await askDiscord(env, 'PATCH', `/channels/${room.channel}`, { user_limit: people }, 'Opus session size');
     if (!r?.ok) await refused(env, r, s.id, 'Manage Channels', 'size');
     await tellGateway(env, guildId(env), room.channel, { limit: people });
@@ -122,7 +130,7 @@ async function target(env: Env, s: Mine, room: Room, who: { userId?: unknown; gu
     return { discordId: d.id, userId };
   }
   // Whoever walks into a channel Opus did not make isn't the host's guest: the server's moderators look after it.
-  if (room.own === false) throw new HttpError(403, 'This room belongs to the Opus Discord, so its moderators look after guests.');
+  if (!runs(room)) throw new HttpError(403, 'This room belongs to the Opus Discord, so its moderators look after guests.');
   if (!/^\d{5,25}$/.test(guest) || guest === host?.id || guest === (await botUserId(env))) throw new HttpError(400, 'Choose someone else.');
   if ((await voiceOf(env, guest)) !== room.channel) throw new HttpError(404, 'They aren’t in this room any more.');
   return { discordId: guest, userId: null };
@@ -221,7 +229,7 @@ export async function reconcile(env: Env, sessionId: string, call: Pick<CallPeop
     await env.DB.prepare("UPDATE notifications SET read_at = ?1 WHERE ref_id = ?2 AND kind IN ('session_request', 'session_invite') AND read_at IS NULL").bind(t, sessionId).run().catch(() => undefined);
     return true;
   }
-  const c = roomChanges({ title: s.title, spots: s.spots, locked: !!room.locked, own: room.own !== false, priv: !!room.priv, plain: !!room.plain }, call.ch!, roomName);
+  const c = roomChanges({ title: s.title, spots: s.spots, locked: !!room.locked, own: runs(room), priv: !!room.priv, plain: !!room.plain }, call.ch!, roomName);
   // A look from before Opus's own last change would undo it. The next one is a moment away.
   if (call.at <= s.updated_at) { delete c.title; delete c.spots; }
   if (call.at <= (room.setAt ?? 0)) delete c.locked;

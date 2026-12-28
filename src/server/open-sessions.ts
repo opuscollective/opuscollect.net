@@ -17,12 +17,16 @@ import { track } from './track';
 import { ensurePlace } from './places';
 import { HttpError, now, randomId, str, audit } from './util';
 import { limit } from './ratelimit';
+import { tellHome } from './gateway';
+import { sharedReady, takenSql } from './rooms';
+import { discordSession, enterDiscordSession } from './shared-sessions';
+import { isAccess, type Access } from '@/lib/session-sync';
 import { mediaUrl } from './profiles';
 import type { SessionUser } from './session';
 import { confirmedOwner, hiddenOwners } from './directory';
 import { PLACES, PLACE_BY_ID } from '@/data/places';
 import { DISCORD_INVITE } from '@/data/site';
-import { admitToRoom, adoptRoom, closeRoom, linkOn, lobbyChannel, myDiscord, openRoom, pullIntoRoom, requireDiscord, revokeFromRoom, voiceOf, type Later, type Revoked } from './discord-link';
+import { admitToRoom, adoptRoom, closeRoom, getRoom, linkOn, lobbyChannel, myDiscord, openRoom, pullIntoRoom, requireDiscord, revokeFromRoom, stepOut, voiceOf, type Later, type Revoked } from './discord-link';
 import { addDays, isDay, zonedToUtc } from '@/lib/booking-time';
 import { formatEventWhen } from '@/lib/events';
 import { zoneAt } from '@/lib/tz-any';
@@ -69,8 +73,7 @@ interface Row {
   spots: number; status: 'open' | 'canceled'; taken: number; handle: string; display_name: string; photo_key: string | null;
   location_visibility?: string | null; remote?: number; studio_profile_id?: string | null; visibility?: string;
 }
-const SELECT = `SELECT s.*, p.handle, p.display_name, p.photo_key, p.location_visibility,
-    (SELECT COUNT(*) FROM open_session_joins j WHERE j.session_id = s.id AND j.status = 'accepted') AS taken
+const select = async (db: D1Database) => `SELECT s.*, p.handle, p.display_name, p.photo_key, p.location_visibility, ${takenSql(await sharedReady(db))} AS taken
   FROM open_sessions s JOIN profiles p ON p.owner_user_id = s.host_user_id AND p.kind = 'musician' AND p.status = 'published'`;
 const endsAt = (r: { start_at: number; end_at: number | null }) => r.end_at ?? r.start_at + 4 * 3_600_000;
 /** A remote Session stands under its host's city, so a host who doesn't show their city has one without a place or its clock. */
@@ -152,7 +155,8 @@ export async function createSession(env: Env, user: SessionUser, body: Record<st
   const spots = Math.round(Number(body.spots));
   if (!(spots >= 1 && spots <= MAX_SPOTS)) throw new HttpError(400, `Choose 1 to ${MAX_SPOTS} spots.`, 'spots');
   if (gate) throw gate;
-  const priv = more && body.visibility === 'invite';
+  // Who may come in: anyone (open), whoever the host lets in (ask, the ordinary start) or only the invited (private).
+  const access: Access = isAccess(body.access) ? body.access : body.visibility === 'invite' ? 'private' : 'ask', priv = more && access === 'private';
   // Pressing Start twice, or a request the phone sent again, is one Session: the page's own key gives the same id, and
   // the database refuses the second row before Discord is asked for a second room.
   const key = str(body.key, 60);
@@ -173,7 +177,7 @@ export async function createSession(env: Env, user: SessionUser, body: Record<st
     const seat = rightNow ? myDiscord(env, user.id).then((d) => (d ? voiceOf(env, d.id) : null)).catch(() => null) : null;
     let room = '';
     // If Discord refuses, the session still opens, on the server's ordinary invite.
-    const url = await openRoom(env, { id, title, startAt, endAt, spots, priv, hostId: user.id }, later, async (invite) => { await setAddress(invite, room); });
+    const url = await openRoom(env, { id, title, startAt, endAt, spots, priv, ask: access === 'ask', hostId: user.id }, later, async (invite) => { await setAddress(invite, room); });
     if (!url) return false;
     room = url;
     await setAddress(url, DISCORD_INVITE);
@@ -190,6 +194,7 @@ export async function createSession(env: Env, user: SessionUser, body: Record<st
   }
   later(audit(env.DB, user.id, 'open_session.create', { id }));
   later(track(env, user.id, 'session_started'));
+  later(tellHome(env));
   if (jobs.length) await Promise.all(jobs);
   return { id, href: '/sessions/' + id, moved, again: false };
 }
@@ -279,7 +284,7 @@ export async function studioOf(db: D1Database, s: OpenSession): Promise<{ handle
 /** Sessions this member is invited to and hasn't answered, soonest first. */
 export async function myInvites(db: D1Database, userId: string, t = now()): Promise<OpenSession[]> {
   if (!(await sessionsReady(db)) || !(await invitesReady(db))) return [];
-  const { results } = await db.prepare(`${SELECT} WHERE s.status = 'open' AND COALESCE(s.end_at, s.start_at + 14400000) >= ?2
+  const { results } = await db.prepare(`${await select(db)} WHERE s.status = 'open' AND COALESCE(s.end_at, s.start_at + 14400000) >= ?2
     AND EXISTS (SELECT 1 FROM open_session_invites i WHERE i.session_id = s.id AND i.user_id = ?1) ORDER BY s.start_at LIMIT 20`).bind(userId, t).all<Row>();
   return results.map((r) => view(r, t));
 }
@@ -287,7 +292,7 @@ export async function myInvites(db: D1Database, userId: string, t = now()): Prom
 /** Sessions this member asked to join and is still waiting on, soonest first. */
 export async function myAsks(db: D1Database, userId: string, t = now()): Promise<OpenSession[]> {
   if (!(await sessionsReady(db))) return [];
-  const { results } = await db.prepare(`${SELECT} WHERE s.status = 'open' AND COALESCE(s.end_at, s.start_at + 14400000) >= ?2
+  const { results } = await db.prepare(`${await select(db)} WHERE s.status = 'open' AND COALESCE(s.end_at, s.start_at + 14400000) >= ?2
     AND EXISTS (SELECT 1 FROM open_session_joins j WHERE j.session_id = s.id AND j.user_id = ?1 AND j.status = 'requested') ORDER BY s.start_at LIMIT 20`).bind(userId, t).all<Row>();
   return results.map((r) => view(r, t));
 }
@@ -306,21 +311,21 @@ export async function facesFor(db: D1Database, ids: string[], shown: (userId: st
 
 export async function getSession(db: D1Database, id: string, t = now()): Promise<OpenSession | null> {
   if (!(await sessionsReady(db))) return null;
-  const r = await db.prepare(`${SELECT} WHERE s.id = ?`).bind(str(id, 40)).first<Row>();
+  const r = await db.prepare(`${await select(db)} WHERE s.id = ?`).bind(str(id, 40)).first<Row>();
   return r ? view(r, t) : null;
 }
 
 /** Open sessions that haven't ended, soonest first. With a metro id, that city (and its suburbs) only. */
 export async function listOpenSessions(db: D1Database, metroId: string | null = null, t = now(), max = 20): Promise<OpenSession[]> {
   if (!(await sessionsReady(db))) return [];
-  const { results } = await db.prepare(`${SELECT} WHERE s.status = 'open' AND COALESCE(s.end_at, s.start_at + 14400000) >= ? ORDER BY s.start_at LIMIT 80`).bind(t).all<Row>();
+  const { results } = await db.prepare(`${await select(db)} WHERE s.status = 'open' AND COALESCE(s.end_at, s.start_at + 14400000) >= ? AND s.visibility = 'public' ORDER BY s.start_at LIMIT 300`.replace("AND s.visibility = 'public'", (await invitesReady(db)) ? "AND s.visibility = 'public'" : '')).bind(t).all<Row>();
   return results.map((r) => view(r, t)).filter((s) => !s.inviteOnly && (!metroId || s.metroId === metroId)).slice(0, max);
 }
 
 /** The member's own: sessions they host (with how many are waiting) and sessions they were accepted into. */
 export async function mySessions(db: D1Database, userId: string, t = now()): Promise<(OpenSession & { mine: 'host' | 'going'; waiting: number })[]> {
   if (!(await sessionsReady(db))) return [];
-  const { results } = await db.prepare(`${SELECT.replace('AS taken', `AS taken, (SELECT COUNT(*) FROM open_session_joins j WHERE j.session_id = s.id AND j.status = 'requested') AS waiting,
+  const { results } = await db.prepare(`${(await select(db)).replace('AS taken', `AS taken, (SELECT COUNT(*) FROM open_session_joins j WHERE j.session_id = s.id AND j.status = 'requested') AS waiting,
       (s.host_user_id = ?1) AS is_host`)}
     WHERE s.status = 'open' AND COALESCE(s.end_at, s.start_at + 14400000) >= ?2
       AND (s.host_user_id = ?1 OR EXISTS (SELECT 1 FROM open_session_joins j WHERE j.session_id = s.id AND j.user_id = ?1 AND j.status = 'accepted'))
@@ -373,7 +378,7 @@ async function heldInDiscord(env: Env, sessionId: string, remote: boolean): Prom
 /** Sessions of this member that are over, newest first, those that started before `before`: their Past. Canceled ones never happened, so they are left out. */
 export async function myPastSessions(db: D1Database, userId: string, t = now(), max = 5, before = t + 1): Promise<OpenSession[]> {
   if (!(await sessionsReady(db))) return [];
-  const { results } = await db.prepare(`${SELECT} WHERE s.status = 'open' AND s.start_at < ?4 AND COALESCE(s.end_at, s.start_at + 14400000) < ?2
+  const { results } = await db.prepare(`${await select(db)} WHERE s.status = 'open' AND s.start_at < ?4 AND COALESCE(s.end_at, s.start_at + 14400000) < ?2
       AND (s.host_user_id = ?1 OR EXISTS (SELECT 1 FROM open_session_joins j WHERE j.session_id = s.id AND j.user_id = ?1 AND j.status = 'accepted'))
     ORDER BY s.start_at DESC LIMIT ?3`).bind(userId, t, max, before).all<Row>();
   return results.map((r) => view(r, t));
@@ -398,10 +403,27 @@ export async function peopleIn(db: D1Database, ids: string[]): Promise<Map<strin
 const dropInvite = async (db: D1Database, sessionId: string, userId: string) => { if (await invitesReady(db)) await db.prepare('DELETE FROM open_session_invites WHERE session_id = ? AND user_id = ?').bind(sessionId, userId).run(); };
 
 /** join | leave (the asker), accept | decline | remove (the host, with `userId`), cancel (the host). */
+/** "There is a place left", as SQL, for the Session whose id is bound at `at`. */
+const roomLeft = async (db: D1Database, at: string) => `(SELECT s.spots - ${takenSql(await sharedReady(db))} FROM open_sessions s WHERE s.id = ${at}) > 0`;
+/** Give this member a place if one is left at this very moment. False = the Session is full. */
+async function seat(db: D1Database, sessionId: string, userId: string, t: number): Promise<boolean> {
+  const w = await db.prepare(`INSERT INTO open_session_joins (session_id, user_id, status, created_at, updated_at) SELECT ?1, ?2, 'accepted', ?3, ?3 WHERE ${await roomLeft(db, '?1')}
+    ON CONFLICT (session_id, user_id) DO UPDATE SET status = 'accepted', updated_at = excluded.updated_at`).bind(sessionId, userId, t).run();
+  return w.meta.changes > 0;
+}
+
 export async function actOnSession(env: Env, user: SessionUser, id: string, action: unknown, target: unknown) {
   const db = env.DB;
   const s = await getSession(db, id);
-  if (!s) throw new HttpError(404, 'That session isn’t here.');
+  if (!s) {
+    // A Session someone without an Opus account started in Discord: a member can go in, and nothing else.
+    const d = action === 'join' || action === 'leave' ? await discordSession(db, str(id, 40)) : null;
+    if (!d) throw new HttpError(404, 'That session isn’t here.');
+    await limit(db, `osession-act:${user.id}`, 60, 10 * 60_000);
+    await member(db, user);
+    if (action === 'leave') { if (!(await stepOut(env, user.id, d.id))) throw new HttpError(502, 'Discord didn’t take you out of the call. Leave it in Discord.'); return { ok: true }; }
+    return { ok: true, go: await enterDiscordSession(env, user.id, d) };
+  }
   await limit(db, `osession-act:${user.id}`, 60, 10 * 60_000);
   const t = now();
   const isHost = user.id === s.host.userId;
@@ -417,8 +439,9 @@ export async function actOnSession(env: Env, user: SessionUser, id: string, acti
     const ahead = s.status === 'open' && s.startAt > t;
     if (s.status === 'open' && !ahead && !s.past) await db.prepare('UPDATE open_sessions SET end_at = ?1, updated_at = ?1 WHERE id = ?2').bind(t, s.id).run();
     else if (ahead) await db.prepare("UPDATE open_sessions SET status = 'canceled', updated_at = ? WHERE id = ?").bind(t, s.id).run();
-    const closed = await closeRoom(env, s.id).catch(() => false);
+    const closed = await closeRoom(env, s.id, true).catch(() => false);
     await settleSession(env, s.id, user.id, t, ahead);
+    await tellHome(env);
     // `closed` false: over on Opus, but Discord hasn't confirmed the call's end. The sweep tries again.
     return { ok: true, closed };
   }
@@ -441,8 +464,7 @@ export async function actOnSession(env: Env, user: SessionUser, id: string, acti
     if (action === 'accept-invite') {
       // A Session held in the Opus Discord: Discord connected and in the Opus server first. The invite is kept.
       if (await heldInDiscord(env, s.id, s.remote)) await requireDiscord(env, user.id).catch(async (e) => { await db.prepare('INSERT OR IGNORE INTO open_session_invites (session_id, user_id, created_at) VALUES (?, ?, ?)').bind(s.id, user.id, t).run(); throw e; });
-      if (s.left <= 0) { await db.prepare('INSERT OR IGNORE INTO open_session_invites (session_id, user_id, created_at) VALUES (?, ?, ?)').bind(s.id, user.id, t).run(); throw new HttpError(409, 'Every spot is taken.'); }
-      await db.prepare(`INSERT INTO open_session_joins (session_id, user_id, status, created_at, updated_at) VALUES (?, ?, 'accepted', ?, ?) ON CONFLICT (session_id, user_id) DO UPDATE SET status = 'accepted', updated_at = excluded.updated_at`).bind(s.id, user.id, t, t).run();
+      if (!(await seat(db, s.id, user.id, t))) { await db.prepare('INSERT OR IGNORE INTO open_session_invites (session_id, user_id, created_at) VALUES (?, ?, ?)').bind(s.id, user.id, t).run(); throw new HttpError(409, 'Every spot is taken.'); }
       await notify(env, s.host.userId, 'session_joined', user.id, s.id, { title: s.title });
       await track(env, user.id, 'session_joined');
       // A locked room lets them in at once (the host chose them).
@@ -462,7 +484,21 @@ export async function actOnSession(env: Env, user: SessionUser, id: string, acti
     if (held) await requireDiscord(env, user.id);
     const blocked = await db.prepare('SELECT 1 FROM blocks WHERE (blocker_id = ?1 AND blocked_id = ?2) OR (blocker_id = ?2 AND blocked_id = ?1)').bind(user.id, s.host.userId).first();
     if (blocked) throw new HttpError(403, 'This session isn’t available.');
+    const status = (await db.prepare('SELECT status FROM open_session_joins WHERE session_id = ? AND user_id = ?').bind(s.id, user.id).first<{ status: JoinStatus }>())?.status;
+    if (status === 'accepted') return { ok: true, state: 'in' as const };
     // Asking again after a decline isn't offered; the host has answered.
+    if (status === 'declined') return { ok: true };
+    const room = held ? await getRoom(env, s.id) : null, face = room ? await myDiscord(env, user.id) : null;
+    // The host took them out of this room. Discord keeps them out too.
+    const out = !!face && !!room?.out?.includes(face.id);
+    // The room stands open in Discord, so it does here: they are in at once, if there is a place left at that moment.
+    if (room && !room.locked && !room.priv && !out) {
+      if (!(await seat(db, s.id, user.id, t))) throw new HttpError(409, 'Every spot is taken.');
+      await settleNotice(db, s.host.userId, 'session_request', s.id, user.id);
+      await notify(env, s.host.userId, 'session_joined', user.id, s.id, { title: s.title });
+      await track(env, user.id, 'session_joined');
+      return { ok: true, state: 'in' as const };
+    }
     const asked = await db.prepare(`INSERT INTO open_session_joins (session_id, user_id, status, created_at, updated_at) VALUES (?, ?, 'requested', ?, ?) ON CONFLICT (session_id, user_id) DO NOTHING`).bind(s.id, user.id, t, t).run();
     if (asked.meta.changes) { await notify(env, s.host.userId, 'session_request', user.id, s.id, { title: s.title }, { mail: true }); await track(env, user.id, 'session_asked'); }
     return { ok: true };
@@ -473,7 +509,10 @@ export async function actOnSession(env: Env, user: SessionUser, id: string, acti
     if (await db.prepare("SELECT 1 FROM open_session_joins WHERE session_id = ? AND user_id = ? AND status = 'accepted'").bind(s.id, user.id).first()) await revokeFromRoom(env, s.id, user.id).catch(() => undefined);
     await db.prepare('DELETE FROM open_session_joins WHERE session_id = ? AND user_id = ? AND status IN (\'requested\', \'accepted\')').bind(s.id, user.id).run();
     await settleNotice(db, s.host.userId, 'session_request', s.id, user.id);
-    return { ok: true };
+    // Leaving the Session is leaving its call. Someone still in it would be counted straight back in.
+    const away = s.remote ? await stepOut(env, user.id, s.id).catch(() => false) : true;
+    await tellHome(env);
+    return { ok: true, away };
   }
   if (action === 'remove') {
     // The host takes someone out of the Session: their spot goes back, and their way into the room with it.
@@ -492,8 +531,9 @@ export async function actOnSession(env: Env, user: SessionUser, id: string, acti
   if (action === 'accept' || action === 'decline') {
     if (!isHost) throw new HttpError(403, 'Only the host can do that.');
     const who = str(target, 60);
-    if (action === 'accept' && s.left <= 0) throw new HttpError(409, 'Every spot is taken.');
-    const r = await db.prepare(`UPDATE open_session_joins SET status = ?, updated_at = ? WHERE session_id = ? AND user_id = ? AND status = 'requested'`).bind(action === 'accept' ? 'accepted' : 'declined', t, s.id, who).run();
+    // The place is checked by the same statement that gives it, so two yeses at once can't both take the last one.
+    const r = await db.prepare(`UPDATE open_session_joins SET status = ?1, updated_at = ?2 WHERE session_id = ?3 AND user_id = ?4 AND status = 'requested'${action === 'accept' ? ` AND ${await roomLeft(db, '?3')}` : ''}`).bind(action === 'accept' ? 'accepted' : 'declined', t, s.id, who).run();
+    if (!r.meta.changes && action === 'accept' && (await db.prepare("SELECT 1 FROM open_session_joins WHERE session_id = ? AND user_id = ? AND status = 'requested'").bind(s.id, who).first())) throw new HttpError(409, 'Every spot is taken.');
     if (!r.meta.changes) throw new HttpError(404, 'That request is gone.');
     if (action === 'accept') await dropInvite(db, s.id, who);
     await settleNotice(db, user.id, 'session_request', s.id, who);

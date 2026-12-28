@@ -5,6 +5,7 @@
  * travel into the room when it opens (src/scripts/session-start.ts). Three decisions stand here (its name, who, start);
  * everything else already has an answer, said in one line that opens the options.
  */
+import { ACCESS } from '@/lib/session-sync';
 import WhenPicker from '@/components/ui/WhenPicker.astro';
 import PlaceSelect from '@/components/business/PlaceSelect.astro';
 import { facePic } from '@/lib/person';
@@ -69,7 +70,7 @@ const connect = '/sessions/connect?next=' + encodeURIComponent(p.next ?? '/sessi
     <p class="rs__dc" data-only="remote" hidden={p.kind !== 'remote'}>{!p.discord.on ? 'Online Sessions aren’t available right now.' : p.discord.name
       ? <><i class="dc-mark" aria-hidden="true"></i>Opus Collective{p.discord.face ? <img src={p.discord.face} alt="" width="18" height="18" referrerpolicy="no-referrer" /> : ' · '}{p.discord.name}</>
       : 'Once. It’s where everyone hears each other.'}</p>
-    <button class="rs__sum" type="button" data-opts-open data-calm aria-haspopup="dialog"><span data-sum>{`Anyone can ask · ${people} people · Now`}</span><Fragment set:html={ic('tune')} /></button>
+    <button class="rs__sum" type="button" data-opts-open data-calm aria-haspopup="dialog"><span data-sum>{`${ACCESS.ask.name} · ${people} people · Now`}</span><Fragment set:html={ic('tune')} /></button>
   </div>
 
   <input type="hidden" name="people" value={people} />
@@ -77,7 +78,7 @@ const connect = '/sessions/connect?next=' + encodeURIComponent(p.next ?? '/sessi
     <div class="sheet__head"><h2 id="rs-opts">Options</h2><button class="icon-btn" type="button" data-opts-x aria-label="Close" set:html={ic('x')} /></div>
     <div class="sheet__body rs-opt">
       <fieldset class="rs-f"><legend>Who can come in</legend><div class="rs-seg">
-        <label><input type="radio" name="visibility" value="public" checked /><span>Anyone can ask</span></label><label><input type="radio" name="visibility" value="invite" /><span>Invite only</span></label></div></fieldset>
+        <label data-only="remote" hidden={p.kind !== 'remote'} title={ACCESS.open.line}><input type="radio" name="access" value="open" /><span>{ACCESS.open.name}</span></label><label title={ACCESS.ask.line}><input type="radio" name="access" value="ask" checked /><span>{ACCESS.ask.name}</span></label><label title={ACCESS.private.line}><input type="radio" name="access" value="private" /><span>{ACCESS.private.name}</span></label></div></fieldset>
       <div class="rs-f rs-f--row"><span>People, with you</span><Fragment set:html={stepperHtml(people, ROOM_MIN, ROOM_MAX)} /></div>
       <div data-only="remote" hidden={p.kind !== 'remote'}>
         <fieldset class="rs-f"><legend>Starts</legend><div class="rs-seg"><label><input type="radio" name="start" value="now" checked={!p.later} /><span>Now</span></label><label><input type="radio" name="start" value="later" checked={p.later} /><span>Later</span></label></div></fieldset>

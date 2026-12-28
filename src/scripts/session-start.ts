@@ -10,6 +10,7 @@ import { clockText, dayName, firstWhen } from '@/lib/when';
 import { facePic } from '@/lib/person';
 import { roomIcon as ic } from '@/lib/room-icons';
 import { ROOM_MAX, ROOM_MIN } from '@/lib/session-room';
+import { ACCESS, isAccess, type Access } from '@/lib/session-sync';
 import type { RoomView } from '@/lib/room-view';
 import { fillClocks } from '@/scripts/clock';
 import { studioCard, studioPreview, studioRow, type Studio, type StudioInfo } from '@/scripts/studio-pick';
@@ -41,6 +42,8 @@ export function mountStart(form: HTMLFormElement, api: StartApi = startApi): voi
   const invited = new Map<string, Pick>(), err = $('[data-err]')!, go = $<HTMLButtonElement>('[data-go]')!, opts = $<HTMLDialogElement>('[data-opts]')!, title = $<HTMLTextAreaElement>('[name="title"]')!;
   const seed = parse<Seed>(form.dataset.seed), talk = parse<{ chat: string; invite: Pick }>(form.dataset.chat);
   const remote = () => form.dataset.kind === 'remote', now = () => remote() && radio('start') !== 'later';
+  // A room in the world has no door Discord could hold open, so there the host always answers.
+  const access = (): Access => { const a = radio('access'); return !isAccess(a) || (a === 'open' && !remote()) ? 'ask' : a; };
   const say = (t: string) => { err.textContent = t; };
   let studio: Studio | null = null;
 
@@ -65,7 +68,7 @@ export function mountStart(form: HTMLFormElement, api: StartApi = startApi): voi
     // The date stands on the screen for a place, and inside the options for a call that starts later.
     const at = r ? $('[data-when-later]')! : $('[data-when-place]')!; if (box.parentElement !== at) at.append(box);
     const people = Number(val('people')) || 5, w = when.value(), day = `${dayName(w.day, localDay(Date.now(), when.tz()), true)}, ${clockText(w.start)}`;
-    $('[data-sum]')!.textContent = [radio('visibility') === 'invite' ? 'Invite only' : 'Anyone can ask', `${people} people`, ...(r ? [later ? day : 'Now'] : [])].join(' · ');
+    $('[data-sum]')!.textContent = [ACCESS[access()].name, `${people} people`, ...(r ? [later ? day : 'Now'] : [])].join(' · ');
     if (!form.hasAttribute('data-starting')) go.querySelector('span')!.textContent = now() ? 'Start Session' : 'Open Session';
   };
   form.addEventListener('input', tick); form.addEventListener('change', tick);
@@ -160,7 +163,7 @@ export function mountStart(form: HTMLFormElement, api: StartApi = startApi): voi
   opts.querySelectorAll('[data-opts-x]').forEach((b) => b.addEventListener('click', () => opts.close()));
   opts.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') { e.preventDefault(); opts.close(); } });
   wireStepper(opts.querySelector('.rm-step')!, Number(val('people')) || 5, ROOM_MIN, ROOM_MAX, (n) => { f('people')!.value = String(n); tick(); });
-  if ((seed && (seed.closed || seed.invite)) || talk || form.hasAttribute('data-private')) { const i = form.querySelector<HTMLInputElement>('input[name="visibility"][value="invite"]'); if (i) i.checked = true; }
+  if ((seed && (seed.closed || seed.invite)) || talk || form.hasAttribute('data-private')) { const i = form.querySelector<HTMLInputElement>('input[name="access"][value="private"]'); if (i) i.checked = true; }
   tick();
 
   const sent = !api.live || seed || talk || form.dataset.again !== undefined ? () => undefined : keepForm(form, form.dataset.uid, 'session.start', ['title', 'note', 'lookingFor']);
@@ -178,7 +181,7 @@ export function mountStart(form: HTMLFormElement, api: StartApi = startApi): voi
     const isNow = now(), rem = remote();
     const body = { title: val('title'), note: val('note'), lookingFor: val('lookingFor'), now: isNow, date: val('date'), time: val('time'), endTime: val('endTime'), spots: String((Number(val('people')) || 5) - 1),
       where: rem ? 'remote' : 'place', studioId: rem ? '' : studio?.id ?? '', placeId: typed ? val('placeId') : '', studio: typed ? val('studio') : '', address: typed && val('studio') ? val('address') : '',
-      visibility: radio('visibility') || 'public', invite: [...invited.keys()], demoId: seed?.id ?? '', demoRequest: seed?.requestId ?? '', key: once };
+      access: access(), invite: [...invited.keys()], demoId: seed?.id ?? '', demoRequest: seed?.requestId ?? '', key: once };
     quiet(true); go.querySelector('span')!.textContent = isNow ? 'Opening your room' : 'Saving';
     let d: Created;
     try { d = await api.create(body); } catch { d = { ok: false, error: 'You’re offline. Nothing was started.' }; }

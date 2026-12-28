@@ -44,6 +44,8 @@ interface Env {
   DISCORD_API_MOCK?: string;
   /** "0" switches the Discord listener (src/server/gateway-room.ts) off; the call list then asks Discord every ten seconds. */
   DISCORD_GATEWAY?: string;
+  /** Extra Discord categories that hold Sessions (ids, comma separated), beside the ones an admin chose. */
+  DISCORD_SESSION_CATEGORIES?: string;
   /** "0" switches automatic status from Discord off (src/server/studio.ts). */
   DISCORD_PRESENCE?: string;
   /** "1" = accounts can only be created with an invitation (src/server/access.ts). */

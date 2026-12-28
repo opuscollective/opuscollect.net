@@ -9,7 +9,7 @@ export type Tab = 'live' | 'upcoming' | 'past';
 export const TABS: { key: Tab; label: string }[] = [{ key: 'live', label: 'Live' }, { key: 'upcoming', label: 'Upcoming' }, { key: 'past', label: 'Past' }];
 export const tabOf = (v: string | null | undefined): Tab => (v === 'upcoming' || v === 'past' ? v : 'live');
 
-export interface Face { name: string; photo: string | null; handle: string; /** One of the viewer's connections. */ friend?: boolean; you?: boolean; host?: boolean; verified?: boolean }
+export interface Face { name: string; photo: string | null; /** '' = on Discord without an Opus account: no page, no link. */ handle: string; /** One of the viewer's connections. */ friend?: boolean; you?: boolean; host?: boolean; verified?: boolean; guest?: boolean }
 export interface HomeRoom {
   id: string; href: string; title: string;
   /** What it is for: the host's own words, short. */
@@ -20,10 +20,16 @@ export interface HomeRoom {
   tz: string;
   /** The host first, then only the people whose own setting lets this viewer see them here. */
   people: Face[];
-  /** Everyone in it, the host included, whether or not they are named. */
+  /** Everyone in it, the host included, whether or not they are named. A capacity of 0 = no limit. */
   count: number; capacity: number;
   remote: boolean; city: string; cityHref: string | null; studio: { name: string; href: string | null } | null;
-  private: boolean; locked: boolean;
+  private: boolean;
+  /** Who may come in: anyone, whoever the host lets in, the invited, or nobody for now (closed in Discord with no host on Opus to ask). */
+  access: 'open' | 'ask' | 'private' | 'locked';
+  /** In the call right now, as Discord says. Null = not known, or there is no call. */
+  call: number | null;
+  /** The viewer was in this call and has been out of it for a while: it is theirs to go back to, not where they are. */
+  away: boolean;
   seat: 'host' | 'in' | 'invited' | 'asked' | null;
   /** Asking to come in (the host's own Sessions). */
   waiting: number;
@@ -45,8 +51,6 @@ export interface HomeData {
   circle: { name: string; photo: string | null; href: string; n: number }[];
   /** Connections who are on Opus now and not in a Session (the same list as Home's Online). */
   online: { name: string; photo: string | null; handle: string }[];
-  /** Voice rooms people opened inside the Opus Discord: a name and a number, never who. */
-  voice: { title: string; href: string; n: number }[];
   /** Session requests waiting for this member's answer. */
   requests: number;
 }
@@ -65,35 +69,28 @@ export function tierOf(r: HomeRoom): Tier {
   return r.mutual > 0 ? 'mutual' : 'open';
 }
 
-export type Door = 'open' | 'full' | 'locked' | 'private';
+export type Door = 'open' | 'ask' | 'full' | 'locked' | 'private';
+export const isFull = (r: HomeRoom) => r.capacity > 0 && r.count >= r.capacity;
 /** Whether someone could come in. An ended Session has no door, so it can never say there is room. */
 export function doorOf(r: HomeRoom): Door | null {
   if (r.state === 'ended') return null;
   if (r.private) return 'private';
-  if (r.locked) return 'locked';
-  return r.count >= r.capacity ? 'full' : 'open';
+  if (r.access === 'locked') return 'locked';
+  return isFull(r) ? 'full' : r.access === 'open' ? 'open' : 'ask';
 }
-export const joinable = (r: HomeRoom) => (r.seat === 'invited' ? r.count < r.capacity : !r.seat && doorOf(r) === 'open');
+export const joinable = (r: HomeRoom) => (r.seat === 'invited' ? !isFull(r) : !r.seat && ['open', 'ask'].includes(doorOf(r) ?? ''));
 
 /** Plain points, nothing learned: a room you can enter, one that wants what you do, one near you. Newest first after that. */
 const points = (r: HomeRoom) => (r.seat === 'asked' ? 8 : 0) + (joinable(r) ? 4 : 0) + (r.fits ? 2 : 0) + (r.near ? 1 : 0) + r.people.filter((p) => p.friend).length;
 const byRelevance = (a: HomeRoom, b: HomeRoom) => points(b) - points(a) || b.startAt - a.startAt || a.id.localeCompare(b.id);
 const once = (rooms: HomeRoom[]) => [...new Map(rooms.map((r) => [r.id, r])).values()];
 
-export interface Section { key: Tier; title: string; rooms: HomeRoom[] }
-/** What Live shows, in the order Bogo set. An invitation to something later waits here too, because it wants an answer. */
-export function liveSections(rooms: HomeRoom[], filter: Filter = 'all'): Section[] {
-  const here = once(rooms).filter((r) => r.state === 'live' || (r.state === 'soon' && r.seat === 'invited'));
-  return TIERS.map((key) => ({ key, title: TIER_NAME[key], rooms: here.filter((r) => tierOf(r) === key && (key === 'yours' || key === 'invited' || matches(r, filter))).sort(key === 'yours' ? (a, b) => b.startAt - a.startAt : key === 'invited' ? (a, b) => a.startAt - b.startAt : byRelevance) }))
-    .filter((s) => s.rooms.length);
-}
-
 /* ---- Filters: offered only when there is enough to look through and the filter would change what is seen. ---- */
-export type Filter = 'all' | 'connections' | 'online' | 'place' | 'near' | 'open';
-export const FILTERS: { key: Filter; label: string }[] = [{ key: 'all', label: 'All' }, { key: 'connections', label: 'Connections' }, { key: 'online', label: 'Online' }, { key: 'place', label: 'In person' }, { key: 'near', label: 'Nearby' }, { key: 'open', label: 'Open to join' }];
-export const FILTER_FROM = 5;
+export type Filter = 'all' | 'online' | 'place' | 'near' | 'open';
+export const FILTERS: { key: Filter; label: string }[] = [{ key: 'all', label: 'All' }, { key: 'online', label: 'Online' }, { key: 'place', label: 'In person' }, { key: 'near', label: 'Nearby' }, { key: 'open', label: 'Open' }];
+export const FILTER_FROM = 12;
 export function matches(r: HomeRoom, f: Filter): boolean {
-  return f === 'connections' ? r.people.some((p) => p.friend) : f === 'online' ? r.remote : f === 'place' ? !r.remote : f === 'near' ? r.near : f === 'open' ? joinable(r) : true;
+  return f === 'online' ? r.remote : f === 'place' ? !r.remote : f === 'near' ? r.near : f === 'open' ? !r.seat && doorOf(r) === 'open' : true;
 }
 export function filtersFor(rooms: HomeRoom[]): Filter[] {
   const all = once(rooms).filter((r) => r.state === 'live' && !['yours', 'invited'].includes(tierOf(r)));
@@ -103,16 +100,18 @@ export function filtersFor(rooms: HomeRoom[]): Filter[] {
 }
 
 /* ---- What can be done. One action per room, always one the server would accept. ---- */
-export type Act = { do: 'go' | 'join' | 'ask' | 'accept'; label: string; strong: boolean } | null;
+export type Act = { do: 'go' | 'join' | 'enter' | 'ask' | 'accept'; label: string; strong: boolean } | null;
 export function actOf(r: HomeRoom): Act {
   if (r.state === 'ended') return null;
   // Mine and still ahead: the whole line opens it, so it needs no button.
   if (r.seat === 'host' || r.seat === 'in') return r.state === 'live' ? { do: 'go', label: 'Return', strong: true } : null;
-  if (r.seat === 'invited') return r.count >= r.capacity ? null : r.state === 'live' ? { do: 'join', label: 'Join', strong: true } : { do: 'accept', label: 'Accept', strong: true };
+  if (r.seat === 'invited') return isFull(r) ? null : r.state === 'live' ? { do: 'join', label: 'Join', strong: true } : { do: 'accept', label: 'Accept', strong: true };
   if (r.seat === 'asked') return { do: 'go', label: 'Asked', strong: false };
-  return doorOf(r) === 'open' ? { do: 'ask', label: 'Ask to join', strong: false } : null;
+  const d = doorOf(r);
+  if (d === 'open') return r.state === 'live' ? { do: 'enter', label: 'Join', strong: true } : { do: 'ask', label: 'Join', strong: true };
+  return d === 'ask' ? { do: 'ask', label: 'Ask to join', strong: false } : null;
 }
-export const DOOR_NAME: Record<Door, string> = { open: 'Open', full: 'Full', locked: 'Locked', private: 'Private' };
+export const DOOR_NAME: Record<Door, string> = { open: 'Open', ask: 'Ask to join', full: 'Full', locked: 'Locked', private: 'Private' };
 
 /** "With Ines, Theo and 2 others": connections first, then whoever else may be named; the rest are only a number. */
 export function withLine(r: HomeRoom, max = 2): string {
@@ -152,4 +151,24 @@ export function byMonth(rooms: HomeRoom[], tz: string): { month: string; rooms: 
   const m = new Map<string, HomeRoom[]>();
   for (const r of rooms) { const k = localDay(r.startAt, zoneOf(r, tz)).slice(0, 7); (m.get(k) ?? m.set(k, []).get(k)!).push(r); }
   return [...m].map(([month, rs]) => ({ month, rooms: rs }));
+}
+
+/* ---- Browsing: two views of the same list (Bogo 2026-12-28: "Connections · Public"). Neither repeats the other. ---- */
+export type Pool = 'connections' | 'public';
+export const POOLS: { key: Pool; label: string }[] = [{ key: 'connections', label: 'Connections' }, { key: 'public', label: 'Public' }];
+/** Live rooms that aren't the viewer's own and haven't asked them in. A room with a connection in it is under Connections only. */
+export function poolOf(rooms: HomeRoom[], pool: Pool): HomeRoom[] {
+  return once(rooms).filter((r) => r.state === 'live' && !['yours', 'invited'].includes(tierOf(r)) && (tierOf(r) === 'connections') === (pool === 'connections')).sort(byRelevance);
+}
+/** Where the page opens: with connections who are in a room, else with everyone. */
+export const firstPool = (rooms: HomeRoom[]): Pool => (poolOf(rooms, 'connections').length ? 'connections' : 'public');
+export const invitedTo = (rooms: HomeRoom[]) => once(rooms).filter((r) => r.seat === 'invited').sort((a, b) => a.startAt - b.startAt);
+/** The Session the viewer is in now. One they stepped out of a while ago is `away`: a way back, not where they are. */
+export const activeOf = (rooms: HomeRoom[]) => once(rooms).filter((r) => r.state === 'live' && !r.away && (r.seat === 'host' || r.seat === 'in')).sort((a, b) => b.startAt - a.startAt)[0] ?? null;
+export const awayFrom = (rooms: HomeRoom[]) => once(rooms).filter((r) => r.state === 'live' && (r.seat === 'host' || r.seat === 'in') && r.id !== activeOf(rooms)?.id);
+/** Looking through a list by name: the Session's, or anyone named in it. Offered from `SEARCH_FROM` rooms. */
+export const SEARCH_FROM = 12;
+export function finds(r: HomeRoom, q: string): boolean {
+  const hay = [r.title, r.note, r.lookingFor, r.city, ...r.people.map((p) => p.name)].join(' ').toLowerCase();
+  return q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
 }

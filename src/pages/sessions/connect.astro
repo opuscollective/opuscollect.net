@@ -23,7 +23,7 @@ if (!gate || !gate.on || (gate.linked && gate.member)) return Astro.redirect(nex
 // Discord's own screen, then back to this page, which checks again and moves on.
 const link = '/api/discord/link?next=' + encodeURIComponent(here);
 const step = !gate.linked ? 1 : 2;
-const toNew = next.startsWith('/sessions/new');
+const toNew = next.startsWith('/sessions/new') || next.startsWith('/sessions?start');
 ---
 <BaseLayout title="Connect Discord" noindex>
   <section class="app">
@@ -46,7 +46,7 @@ const toNew = next.startsWith('/sessions/new');
       </ol>
       <a class="btn-app btn-app--lg btn-app--block sc__go" href={link}><i class="dc-mark" aria-hidden="true"></i>{step === 1 ? 'Connect Discord' : 'Join Opus Collective'}</a>
       {step === 2 && <p class="sc__foot">Didn’t work? <a class="link" href={DISCORD_INVITE} target="_blank" rel="noopener noreferrer">Open the Discord invite</a>, join there, then come back.</p>}
-      <p class="sc__foot">Only Sessions need Discord. <a class="link" href={next.startsWith('/sessions/new') ? '/sessions' : next}>Not now</a></p>
+      <p class="sc__foot">Only Sessions need Discord. <a class="link" href={toNew ? '/sessions' : next}>Not now</a></p>
     </div>
   </section>
 </BaseLayout>

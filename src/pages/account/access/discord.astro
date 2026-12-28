@@ -8,6 +8,8 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import { discordMissing } from '@/server/discord';
 import { guildId, linkOn } from '@/server/discord-link';
 import { readServer, serverSettings } from '@/server/discord-ecosystem';
+import { readScope } from '@/server/session-sync';
+import { sharedReady } from '@/server/rooms';
 import { MAPPABLE, whyNotGive, type Capacity, type Compared } from '@/lib/discord-ecosystem';
 import { ONBOARDING, ROLES, STANDARDS } from '@/data/discord-server';
 import { BOT_EXTRAS, BOT_NEEDS } from '@/lib/session-room';
@@ -28,6 +30,9 @@ const pick = (owner: string) => (srv ? srv.roles.filter((r) => (owner === 'opus'
 const use = (c: Capacity) => c.used + ' of ' + c.max + (c.load === 'fine' ? '' : c.load === 'watch' ? ' · keep an eye on it' : c.load === 'soon' ? ' · plan for room' : c.load === 'near' ? ' · make room now' : ' · nearly full');
 const ready = !!srv && !!srv.app?.ours && !!srv.commands?.includes('opus');
 const texts = srv ? srv.channels.filter((c) => c.type === 0) : [];
+// Where members open voice rooms with the community's own bot. Nothing is listed on Opus until a category is chosen here.
+const scope = srv && (await sharedReady(env.DB)) ? await readScope(env) : null;
+const halls = srv ? srv.channels.filter((c) => c.type === 4).map((c) => ({ id: c.id, name: c.name ?? '', voice: srv.channels.filter((v) => v.type === 2 && v.parent_id === c.id) })).filter((c) => c.voice.length || scope?.categories.includes(c.id)) : [];
 const suggested = (key: string) => srv?.diff.roles.find((r) => r.key === key) ?? null;
 // What an admin can copy and hand over: names and structure only. No messages, no people.
 const copy = srv ? JSON.stringify({ server: srv.name, members: srv.members, verification: srv.verification, bots: srv.bots, roles: [...srv.roles].sort((a, b) => b.position - a.position).map((r) => ({ name: r.name, position: r.position, app: !!r.managed, permissions: r.permissions })), channels: srv.channels.map((c) => ({ name: c.name, type: c.type, under: srv.channels.find((x) => x.id === c.parent_id)?.name ?? '', closed: (c.permission_overwrites ?? []).some((o) => o.id === guild && (BigInt(o.deny) & 1024n) !== 0n) })), onboarding: srv.onboarding }) : '';
@@ -68,6 +73,17 @@ const needs = srv ? [...BOT_NEEDS, ...BOT_EXTRAS].map((n) => ({ name: n.name, wh
           <li><label class="rowi"><span class="rowi__t"><b>Invitations for Core Collective</b><small>Each person with that role gets one invitation from the bot, for themselves. Up to {set.door?.max ?? 80} people.</small></span>
             <span class="sw"><input type="checkbox" data-switch="door" checked={!!set.door} /><i aria-hidden="true"></i></span></label></li>
         </ul>
+
+        {scope && <Fragment>
+          <div class="sec-head ds__h"><h2>Sessions from Discord</h2></div>
+          <p class="pg-sub">Voice rooms in these categories appear on Opus as Sessions while people are in them. A room most members can’t see is never shown. Leave out lobbies and rooms that only make other rooms.</p>
+          <ul class="rows" role="list" data-scope>
+            {halls.map((c) => <li><label class="rowi"><span class="rowi__t"><b>{c.name}</b><small>{c.voice.length === 1 ? '1 voice channel now' : c.voice.length + ' voice channels now'}</small></span>
+              <span class="sw"><input type="checkbox" data-hall={c.id} data-name={c.name} checked={scope.categories.includes(c.id)} /><i aria-hidden="true"></i></span></label>
+              {c.voice.length > 0 && <ul class="ds__rooms" role="list" hidden={!scope.categories.includes(c.id)}>{c.voice.map((r) => <li><label><input type="checkbox" data-room-in={r.id} checked={!scope.skip.includes(r.id)} /><span>{r.name}</span></label></li>)}</ul>}</li>)}
+            {!halls.length && <li class="rowi"><span class="rowi__t"><small>No category here holds a voice channel.</small></span></li>}
+          </ul>
+        </Fragment>}
 
         <div class="sec-head ds__h"><h2>Roles Opus uses</h2></div>
         <p class="pg-sub">Point each one at a role in the server, or make it. A new role has no permissions.</p>
@@ -143,6 +159,17 @@ const needs = srv ? [...BOT_NEEDS, ...BOT_EXTRAS].map((n) => ({ name: n.name, wh
     if (s.checked && !(await confirmSheet({ title: door ? 'Open invitations?' : 'Let roles follow Opus?', text: door ? 'Everyone holding the Core Collective role can get one invitation to Opus from the bot. Nobody is messaged.' : 'Everyone who connected their Discord gets Opus Member, so the whole server can see who is on Opus. Opus touches only the roles chosen below.', yes: 'Turn on', no: 'Not now', danger: false }))) { s.checked = false; return; }
     if (!(await send({ action: s.dataset.switch, on: s.checked }))) s.checked = !s.checked; else window.opusToast?.('Saved');
   }));
+  const list = document.querySelector<HTMLElement>('.ds [data-scope]');
+  list?.addEventListener('change', async (e) => {
+    const t = e.target as HTMLInputElement, hall = t.dataset.hall, all = (q: string) => [...list.querySelectorAll<HTMLInputElement>(q)];
+    if (hall && t.checked && !(await confirmSheet({ title: `Show ${t.dataset.name} on Opus?`, text: 'Members of Opus will see its rooms and who is in them while a call is on. Nothing changes in Discord.', yes: 'Show', no: 'Not now', danger: false }))) { t.checked = false; return; }
+    all('input').forEach((x) => { x.disabled = true; });
+    const ok = await send({ action: 'scope', categories: all('[data-hall]:checked').map((x) => x.dataset.hall), skip: all('[data-room-in]:not(:checked)').map((x) => x.dataset.roomIn) });
+    all('input').forEach((x) => { x.disabled = false; });
+    if (!ok) { t.checked = !t.checked; return; }
+    if (hall) t.closest('li')!.querySelector<HTMLElement>('.ds__rooms')?.toggleAttribute('hidden', !t.checked);
+    window.opusToast?.('Saved');
+  });
   document.querySelector('.ds [data-copy-all]')?.addEventListener('click', (e) => void copyWith(e.currentTarget as HTMLElement, document.querySelector<HTMLTextAreaElement>('[data-readout]')!.value));
 </script>
 <style>
@@ -171,6 +198,8 @@ const needs = srv ? [...BOT_NEEDS, ...BOT_EXTRAS].map((n) => ({ name: n.name, wh
   .ds__more { margin-top: 12px; }
   .ds__more summary { min-height: var(--h-ctl); display: flex; align-items: center; gap: 8px; font-size: var(--fs-ui); font-weight: var(--fw-ui); cursor: pointer; }
   .ds__more summary::before { content: '›'; transition: transform var(--m-hover) var(--m-ease); } .ds__more[open] summary::before { transform: rotate(90deg); }
+  .ds__rooms { margin: 0; padding: 0 16px 10px; list-style: none; } .ds__rooms[hidden] { display: none; }
+  .ds__rooms label { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: var(--fs-sub); color: var(--text-2); cursor: pointer; } .ds__rooms input { width: 18px; height: 18px; accent-color: var(--text); }
   .ds__plain { columns: 2; column-gap: 40px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-sub); }
   .ds__plain li { break-inside: avoid; padding: 6px 0; overflow-wrap: anywhere; } .ds__plain small { display: block; font-size: var(--fs-meta); color: var(--text-3); }
   .sw { position: relative; flex: none; width: 52px; height: 32px; }

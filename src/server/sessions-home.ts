@@ -11,8 +11,10 @@
  */
 import { confirmedOwner, hiddenOwners } from './directory';
 import { demoOfSession } from './demos';
-import { lockedRooms } from './discord-link';
-import { voiceRooms } from './live';
+import { guildId, linkOn, sweepRooms } from './discord-link';
+import { wantGateway } from './gateway';
+import { openRooms } from './rooms';
+import { callsNow, discordSession, discordSessions, everyoneIn, pastDiscordSessions, type CallsNow, type DiscordSession, type InCall } from './shared-sessions';
 import { getSession, listOpenSessions, myAsks, myInvites, myPastSessions, mySessions, peopleIn, sessionsReady, type OpenSession, type Seated } from './open-sessions';
 import { notify } from './notify';
 import { onlineNow } from './online';
@@ -26,6 +28,7 @@ import { CITIES, citySlug } from '@/data/cities';
 import { PLACE_BY_ID } from '@/data/places';
 import { SPECIALTIES, SPECIALTY_WORDS } from '@/data/specialties';
 import { zoneAt } from '@/lib/tz-any';
+import { ROOM_MAX, ROOM_MIN } from '@/lib/session-room';
 import type { Face, HomeData, HomeRoom } from '@/lib/sessions-home';
 
 export const PAST_PAGE = 24;
@@ -53,21 +56,39 @@ async function viewerOf(env: Env, user: SessionUser) {
 
 const cityHref = (name: string) => (!name ? null : CITIES.some((c) => c.name === name) ? '/world/' + citySlug(name) : '/world?city=' + encodeURIComponent(name));
 
-function roomOf(s: OpenSession, seat: HomeRoom['seat'], v: Viewer, t: number, o: { in: Seated[]; host?: { verified: boolean }; locked: boolean; waiting?: number; mutual?: number; sound?: HomeRoom['sound'] }): HomeRoom {
+function roomOf(s: OpenSession, seat: HomeRoom['seat'], v: Viewer, t: number, o: { in: Seated[]; host?: { verified: boolean }; open: boolean; calls?: CallsNow; everyone?: InCall[]; waiting?: number; mutual?: number; sound?: HomeRoom['sound'] }): HomeRoom {
   const inside = seat === 'host' || seat === 'in';
   const face = (p: { userId: string; handle: string; name: string; photo: string | null }, more: Partial<Face> = {}): Face => ({ name: p.name, photo: p.photo, handle: p.handle, ...(v.connected.has(p.userId) ? { friend: true } : {}), ...(p.userId === v.id ? { you: true } : {}), ...more });
   const others = o.in.filter((p) => p.userId !== s.host.userId && !v.hidden.has(p.userId) && (inside || v.may(p.userId)));
   // Someone blocked since, or whose access has ended, is no longer named, host or not. The Session itself stays the member's own.
   const gone = v.hidden.has(s.host.userId);
+  // People in the call from Discord who have no Opus account: their Discord name and picture, in this room only.
+  const here = o.calls?.in.get(s.id) ?? [], guests = (o.everyone ?? here).filter((p) => !p.userId), away = !s.past && !!o.calls?.away.get(s.id)?.has(v.id);
   const ended = s.past, hay = ' ' + s.lookingFor.toLowerCase() + ' ';
   return {
     id: s.id, href: s.href, title: s.title, note: s.note, lookingFor: s.lookingFor, state: ended ? 'ended' : s.startAt <= t ? 'live' : 'soon',
     startAt: s.startAt, endAt: s.endAt, tz: s.timezone,
-    people: [...(gone ? [] : [face(s.host, { host: true, ...(o.host?.verified ? { verified: true } : {}) })]), ...others.map((p) => face(p, p.verified ? { verified: true } : {}))],
-    count: s.taken + 1, capacity: s.spots + 1,
+    people: [...(gone ? [] : [face(s.host, { host: true, ...(o.host?.verified ? { verified: true } : {}) })]), ...others.map((p) => face(p, p.verified ? { verified: true } : {})), ...guests.map(guestFace)],
+    count: s.taken + 1 + (ended && o.everyone ? guests.length : 0), capacity: s.spots + 1,
     remote: s.remote, city: s.city, cityHref: cityHref(s.city), studio: !s.remote && s.studio ? { name: s.studio, href: null } : null,
-    private: s.inviteOnly, locked: !ended && o.locked, seat, waiting: seat === 'host' ? o.waiting ?? 0 : 0, mutual: gone ? 0 : o.mutual ?? 0,
+    private: s.inviteOnly, access: s.inviteOnly ? 'private' : o.open ? 'open' : 'ask', call: !ended && o.calls?.seen.has(s.id) ? here.length : null, away, seat, waiting: seat === 'host' ? o.waiting ?? 0 : 0, mutual: gone ? 0 : o.mutual ?? 0,
     near: !!v.metro && s.metroId === v.metro, fits: v.words.some((w) => hay.includes(w)), sound: o.sound ?? null,
+  };
+}
+
+const guestFace = (p: InCall): Face => ({ name: p.name, photo: p.photo, handle: '', guest: true });
+/** A Session someone without an Opus account started in Discord. Members in it are named only as their own setting allows; the rest are counted. */
+function sharedOf(s: DiscordSession, all: InCall[], v: Viewer, ended = false): HomeRoom {
+  const me = all.some((p) => p.userId === v.id), faces = all.flatMap((p): Face[] => {
+    const host = p.discordId === s.hostId ? { host: true } : {};
+    if (!p.userId) return [{ ...guestFace(p), ...host }];
+    if (!p.handle || v.hidden.has(p.userId) || !(me || ended || v.may(p.userId))) return [];
+    return [{ name: p.name, photo: p.photo, handle: p.handle, ...(p.verified ? { verified: true } : {}), ...(v.connected.has(p.userId) ? { friend: true } : {}), ...(p.userId === v.id ? { you: true } : {}), ...host }];
+  }).sort((a, b) => Number(!!b.host) - Number(!!a.host));
+  return {
+    id: s.id, href: '/sessions/' + s.id, title: s.title, note: '', lookingFor: '', state: ended ? 'ended' : 'live', startAt: s.startedAt, endAt: s.endedAt, tz: 'UTC', people: faces,
+    count: all.length, capacity: s.capacity, remote: true, city: '', cityHref: null, studio: null, private: false, access: s.locked ? 'locked' : 'open', call: ended ? null : all.length, away: false,
+    seat: me || ended ? 'in' : null, waiting: 0, mutual: 0, near: false, fits: false, sound: null,
   };
 }
 
@@ -110,16 +131,19 @@ async function mutualsWith(env: Env, v: Viewer, hosts: { userId: string; profile
 /** Past Sessions of this member, a page at a time. The people in them are the ones they were in it with. */
 async function pastOf(env: Env, user: SessionUser, v: Viewer, t: number, before?: number) {
   const db = env.DB, got = await myPastSessions(db, user.id, t, PAST_PAGE + 1, before), page = got.slice(0, PAST_PAGE);
+  // Sessions that lived in Discord alone stand in the same record, and so do the people in any of them who have no Opus account.
+  const theirs = await safe('past shared', pastDiscordSessions(db, user.id, before ?? t + 1, PAST_PAGE + 1), []), here = await safe('past people', everyoneIn(db, [...page.map((s) => s.id), ...theirs.map((s) => s.id)]), new Map<string, InCall[]>());
   const [who, facts, sounds, doors] = await Promise.all([
     peopleIn(db, page.map((s) => s.id)), hostFacts(db, page),
     safe('sounds', soundsOf(db, page.map((s) => s.id), user), new Map()), safe('studios', studioDoors(db, page), new Map()),
   ]);
   const rooms = page.map((s) => {
-    const r = roomOf(s, s.host.userId === user.id ? 'host' : 'in', v, t, { in: who.get(s.id) ?? [], host: facts.get(s.host.userId), locked: false, sound: sounds.get(s.id) ?? null });
+    const r = roomOf(s, s.host.userId === user.id ? 'host' : 'in', v, t, { in: who.get(s.id) ?? [], host: facts.get(s.host.userId), open: false, everyone: here.get(s.id) ?? [], sound: sounds.get(s.id) ?? null });
     if (r.studio) r.studio.href = doors.get(s.studioId ?? '') ?? null;
     return r;
   });
-  return { rooms, more: got.length > PAST_PAGE ? page[page.length - 1]!.startAt : null };
+  const all = [...rooms, ...theirs.map((s) => sharedOf(s, here.get(s.id) ?? [], v, true))].sort((a, b) => b.startAt - a.startAt), cut = all.slice(0, PAST_PAGE);
+  return { rooms: cut, more: got.length > PAST_PAGE || all.length > PAST_PAGE ? cut[cut.length - 1]!.startAt : null };
 }
 export async function sessionsPast(env: Env, user: SessionUser, before: number) {
   if (!(await sessionsReady(env.DB))) return { rooms: [], more: null };
@@ -144,9 +168,10 @@ async function requestsWaiting(db: D1Database, userId: string, t: number) {
 export async function sessionsHome(env: Env, user: SessionUser, t = now()): Promise<HomeData> {
   const db = env.DB, { v, me } = await viewerOf(env, user);
   // First, because a room that has emptied is closed here and then belongs in Past.
-  const voice = await safe('voice', voiceRooms(env, t), []);
-  const [mine, invited, asked, open, locked] = await Promise.all([
-    mySessions(db, user.id, t), myInvites(db, user.id, t), myAsks(db, user.id, t), listOpenSessions(db, null, t, 60), safe('locked', lockedRooms(env), new Set<string>()),
+  // With the page open the listener is awake, so a call that starts in Discord arrives here by itself.
+  if (linkOn(env)) await Promise.race([Promise.all([sweepRooms(env, t).catch(() => undefined), wantGateway(env, guildId(env))]), new Promise((r) => setTimeout(r, 1500))]);
+  const [mine, invited, asked, open, doorsNow, shared] = await Promise.all([
+    mySessions(db, user.id, t), myInvites(db, user.id, t), myAsks(db, user.id, t), listOpenSessions(db, null, t, 200), safe('rooms', openRooms(env), []), safe('shared', discordSessions(db), []),
   ]);
   const seats = new Map<string, { s: OpenSession; seat: HomeRoom['seat']; waiting?: number }>();
   const put = (s: OpenSession, seat: HomeRoom['seat'], waiting?: number) => { if (!seats.has(s.id)) seats.set(s.id, { s, seat, waiting }); };
@@ -159,6 +184,8 @@ export async function sessionsHome(env: Env, user: SessionUser, t = now()): Prom
   // The member's own Sessions are always theirs to see; anyone else's needs a host in good standing.
   list = list.filter(({ s, seat }) => seat === 'host' || seat === 'in' || (!v.hidden.has(s.host.userId) && facts.has(s.host.userId)));
   const ids = list.map((x) => x.s.id), hosts = [...new Map(list.map((x) => [x.s.host.userId, { userId: x.s.host.userId, profileId: facts.get(x.s.host.userId)?.profileId ?? '' }])).values()].filter((h) => h.profileId);
+  const stands = new Set(doorsNow.filter((r) => !r.locked).map((r) => r.id));
+  const calls = await safe('calls', callsNow(db, [...ids, ...shared.map((s) => s.id)], t), { in: new Map(), away: new Map(), seen: new Set() } as CallsNow);
   const [who, mutual, sounds, doors, past, circle, online, requests] = await Promise.all([
     peopleIn(db, ids), safe('mutual', mutualsWith(env, v, hosts), new Map<string, number>()),
     safe('sounds', soundsOf(db, ids, user), new Map()), safe('studios', studioDoors(db, list.map((x) => x.s)), new Map()),
@@ -167,11 +194,13 @@ export async function sessionsHome(env: Env, user: SessionUser, t = now()): Prom
     safe('requests', requestsWaiting(db, user.id, t), 0),
   ]);
   const rooms = list.map(({ s, seat, waiting }) => {
-    const r = roomOf(s, seat, v, t, { in: who.get(s.id) ?? [], host: facts.get(s.host.userId), locked: locked.has(s.id), waiting, mutual: mutual.get(s.host.userId) ?? 0, sound: sounds.get(s.id) ?? null });
+    const r = roomOf(s, seat, v, t, { in: who.get(s.id) ?? [], host: facts.get(s.host.userId), open: stands.has(s.id), calls, waiting, mutual: mutual.get(s.host.userId) ?? 0, sound: sounds.get(s.id) ?? null });
     if (r.studio) r.studio.href = doors.get(s.studioId ?? '') ?? null;
     return r;
   });
-  return { me, rooms, past: past.rooms, more: past.more, circle, online, voice, requests };
+  // One that has just emptied is on its way out; nobody is sent into it.
+  const discord = shared.map((s) => sharedOf(s, calls.in.get(s.id) ?? [], v)).filter((r) => r.count > 0);
+  return { me, rooms: [...rooms, ...discord], past: past.rooms, more: past.more, circle, online, requests };
 }
 
 export interface Again { title: string; note: string; lookingFor: string; people: number; closed: boolean; kind: 'remote' | 'place'; studioId: string | null; placeId: string; who: { handle: string; name: string; photo: string | null; on: boolean }[] }
@@ -181,7 +210,13 @@ export interface Again { title: string; note: string; lookingFor: string; people
  */
 export async function startAgain(env: Env, user: SessionUser, id: string): Promise<Again | null> {
   const db = env.DB, s = await getSession(db, id);
-  if (!s) return null;
+  if (!s) {
+    // One that lived in Discord: the people from it who are on Opus, for someone who was in it.
+    const d = await discordSession(db, id), was = d ? (await everyoneIn(db, [id])).get(id) ?? [] : [];
+    if (!d || !was.some((p) => p.userId === user.id)) return null;
+    const hide = await hiddenOwners(env, user.id, true);
+    return { title: d.title, note: '', lookingFor: '', people: Math.min(ROOM_MAX, Math.max(ROOM_MIN, d.capacity || 5)), closed: false, kind: 'remote', studioId: null, placeId: '', who: was.filter((p) => p.userId && p.handle && p.userId !== user.id && !hide.has(p.userId)).map((p) => ({ handle: p.handle, name: p.name, photo: p.photo, on: false })) };
+  }
   const all = (await peopleIn(db, [s.id])).get(s.id) ?? [];
   if (s.host.userId !== user.id && !all.some((p) => p.userId === user.id)) return null;
   const hidden = await hiddenOwners(env, user.id, true);

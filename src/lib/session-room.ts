@@ -107,7 +107,7 @@ export interface RoomChange { title?: string; spots?: number; locked?: boolean }
 export function roomChanges(f: RoomFacts, ch: { name: string; limit: number; locked: boolean }, named: (title: string) => string): RoomChange {
   const out: RoomChange = {};
   const name = ch.name.trim();
-  if (f.own && !f.plain && name.length >= 3 && name !== named(f.title)) out.title = name.slice(0, 80);
+  if (f.own && !f.plain && name.length >= 3 && name !== named(f.title) && name.slice(0, 80) !== f.title) out.title = name.slice(0, 80);
   if (f.own && spotsOf(ch.limit) !== f.spots) out.spots = spotsOf(ch.limit);
   // A channel someone else made may be closed for its own reasons (a team room): that is not this Session's lock.
   if (!f.priv && ch.locked !== f.locked && (f.own || !ch.locked)) out.locked = ch.locked;

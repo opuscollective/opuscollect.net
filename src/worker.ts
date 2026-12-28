@@ -10,7 +10,8 @@ import { chatIdentity, room, userIdFromRequest } from './server/chat';
 import { getParty, canView, partyRoom, roomOpen } from './server/parties';
 import { sessionChannelFor, sweepRooms } from './server/discord-link';
 import { sweepRoles } from './server/discord-ecosystem';
-import { gatewaySocket } from './server/gateway';
+import { gatewayOn, gatewaySocket } from './server/gateway';
+import { tidyPeople, wakeListener } from './server/session-sync';
 import { tidyDiscordEnv, useDiscordMock } from './server/discord';
 import { observe } from './server/insight-events';
 import { finish, privateGate } from './server/private-gate';
@@ -50,6 +51,8 @@ export function createExports(manifest: SSRManifest) {
         // The second timer, two minutes after the first: roles in the Opus Discord. Apart, so each has its own allowance of outside calls.
         if (event.cron?.startsWith('2-')) { ctx.waitUntil(sweepRoles(env).catch((e) => console.error('roles', e))); return; }
         ctx.waitUntil(sweepRooms(env, Date.now(), true).catch((e) => console.error('sweep', e)));
+        ctx.waitUntil(wakeListener(env).catch((e) => console.error('wake', e)));
+        if (new Date().getUTCHours() === 9 && new Date().getUTCMinutes() < 5) ctx.waitUntil(tidyPeople(env).catch((e) => console.error('tidy', e)));
         ctx.waitUntil(remindSessions(env).catch((e) => console.error('remind', e)));
       },
     },
@@ -99,6 +102,8 @@ async function sessionSocket(request: Request, env: Env, url: URL) {
   if (!env.CHAT) return new Response('Not found', { status: 404 });
   const uid = await userIdFromRequest(env.DB, request);
   if (!uid || await isRevoked(env, uid)) return new Response('Sign in first', { status: 401 });
+  // The Sessions page: "something in the list changed", whichever Session it was. It says nothing about which.
+  if (url.searchParams.has('home')) return gatewayOn(env) ? gatewaySocket(env, 'home') : new Response('Not found', { status: 404 });
   const channel = await sessionChannelFor(env, uid, url.searchParams.get('id') ?? '');
   if (!channel) return new Response('Not found', { status: 404 });
   return gatewaySocket(env, channel);

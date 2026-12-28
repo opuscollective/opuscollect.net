@@ -9,24 +9,31 @@ import { liveFor } from './session-room.ts';
 import { addDays, localDay } from './booking-time.ts';
 import { dayName, monthName } from './when.ts';
 import { timeAt, zoneLabel } from './clock.ts';
-import { actOf, byMonth, doorOf, DOOR_NAME, filtersFor, FILTERS, liveSections, purposeOf, ranFor, tierOf, upcoming, withLine, zoneOf, type Filter, type HomeData, type HomeRoom, type Section, type Tab } from './sessions-home.ts';
+import { activeOf, actOf, awayFrom, byMonth, doorOf, DOOR_NAME, filtersFor, FILTERS, finds, firstPool, invitedTo, matches, poolOf, POOLS, purposeOf, ranFor, SEARCH_FROM, upcoming, withLine, zoneOf, type Filter, type HomeData, type HomeRoom, type Pool, type Tab } from './sessions-home.ts';
+import { roomAttrs, roomHtml as fullRoom } from './room-html.ts';
+import type { RoomView } from './room-view.ts';
 
-/** How rooms are composed: people first (`rooms`), one line each (`rows`), or one open in front of a list (`party`). */
-export type Form = 'rooms' | 'rows' | 'party';
-export interface HomeView { now: number; tz: string; filter?: Filter; /** Upcoming: one chosen day. */ day?: string | null; form?: Form; /** `party`: the room in front. */ focus?: string | null }
+export interface HomeView {
+  now: number; tz: string; filter?: Filter; /** Upcoming: one chosen day. */ day?: string | null;
+  /** Live: whose rooms are being looked through, the words typed, how many are drawn. */
+  pool?: Pool | null; q?: string; show?: number;
+  /** While in a Session: the other room being looked at. The viewer stays where they are. */
+  focus?: string | null;
+  /** The viewer's own room, drawn whole beside the list (room-html.ts). */
+  stage?: RoomView | null;
+}
 
 const first = (n: string) => n.trim().split(/\s+/)[0] ?? n;
 const bits = (a: (string | false | null | undefined)[]) => a.filter(Boolean).map((x) => `<span>${x}</span>`).join('');
 
 /** The people in it, overlapping, the host first. Anyone who isn't named here is part of a number. */
-export function crowdHtml(r: HomeRoom, max = 5, seats = false): string {
+export function crowdHtml(r: HomeRoom, max = 5): string {
   const over = r.count > max, shown = r.people.slice(0, over ? max - 1 : max), left = r.count - shown.length;
   const names = shown.map((p) => (p.you ? 'You' : p.name)).join(', ');
   return `<span class="sh-fs" data-n="${shown.length + (left > 0 ? 1 : 0)}" role="img" aria-label="${esc(names + (left > 0 ? `${names ? ' and ' : ''}${left} more` : ''))}">`
-    + shown.map((p) => `<i class="sh-f${p.host ? ' sh-f--host' : ''}">${facePic(p.photo)}</i>`).join('') + (left > 0 ? `<i class="sh-f sh-f--n"><b>+${left}</b></i>` : '')
-    // The seats still free, two at most, drawn only where someone could take one.
-    + (seats && doorOf(r) !== 'locked' ? '<i class="sh-f sh-f--seat"></i>'.repeat(Math.max(0, Math.min(2, r.capacity - r.count, max - shown.length - (left > 0 ? 1 : 0)))) : '') + '</span>';
+    + shown.map((p) => `<i class="sh-f${p.host ? ' sh-f--host' : ''}">${facePic(p.photo)}</i>`).join('') + (left > 0 ? `<i class="sh-f sh-f--n"><b>+${left}</b></i>` : '') + '</span>';
 }
+const ofHtml = (r: HomeRoom) => (r.capacity ? `<span aria-label="${r.count} of ${r.capacity} people">${r.count} of ${r.capacity}</span>` : `${r.count} in`);
 
 function whoHtml(r: HomeRoom): string {
   const h = r.people.find((p) => p.host), w = withLine(r);
@@ -41,79 +48,85 @@ function placeHtml(r: HomeRoom): string {
   return ic('place') + '<span>' + ([st, city].filter(Boolean).join(', ') || 'In person') + '</span>';
 }
 const soundHtml = (r: HomeRoom) => (r.sound ? `<a href="${esc(r.sound.href)}">${ic('sound')}${esc(r.sound.title)}</a>` : '');
-const doorHtml = (r: HomeRoom) => { const d = doorOf(r); return !d || d === 'open' ? '' : (d === 'full' ? '' : ic('lock')) + DOOR_NAME[d]; };
+const doorHtml = (r: HomeRoom) => { const d = doorOf(r); return !d ? '' : (d === 'full' || d === 'open' ? '' : ic('lock')) + DOOR_NAME[d]; };
 const mutualHtml = (r: HomeRoom) => (r.mutual && !r.seat && !r.people.some((p) => p.friend) ? `${ic('people')}${r.mutual} mutual` : '');
 
 function actHtml(r: HomeRoom, big = false): string {
   const a = actOf(r);
   if (!a) return '';
-  const c = `btn-app${big ? '' : ' btn-app--sm'}${a.strong ? '' : ' btn-app--soft'}`, say = `aria-label="${esc(a.label + ': ' + r.title)}"`;
+  const c = `btn-app${big ? ' btn-app--lg' : ' btn-app--sm'}${a.strong ? '' : ' btn-app--soft'}`, say = `aria-label="${esc(a.label + ': ' + r.title)}"`;
   const main = a.do === 'go' ? `<a class="${c}" href="${esc(r.href)}" ${say}>${esc(a.label)}</a>` : `<button class="${c}" type="button" data-act="${a.do}" ${say}>${esc(a.label)}</button>`;
-  const no = r.seat === 'invited' ? `<button class="btn-app${big ? '' : ' btn-app--sm'} btn-app--quiet" type="button" data-act="decline">Not now</button>` : '';
-  const out = big && r.state === 'live' && (r.seat === 'host' || r.seat === 'in') ? `<button class="btn-app btn-app--quiet" type="button" data-act="${r.seat === 'host' ? 'end' : 'leave'}">${r.seat === 'host' ? 'End' : 'Leave'}</button>` : '';
-  return main + no + out;
+  return main + (r.seat === 'invited' ? `<button class="btn-app${big ? ' btn-app--lg' : ' btn-app--sm'} btn-app--quiet" type="button" data-act="decline">Not now</button>` : '');
 }
 const waitingHtml = (r: HomeRoom) => (r.waiting ? `<a class="sh-r__ask" href="${esc(r.href)}">${r.waiting === 1 ? '1 person is' : r.waiting + ' people are'} asking to join</a>` : '');
 
-/** A room with people in it. `lead` is the one in front, with its own light. */
-export function roomHtml(r: HomeRoom, v: HomeView, o: { lead?: boolean; max?: number; tier?: string } = {}): string {
-  const live = r.state === 'live', why = purposeOf(r), z = zoneOf(r, v.tz), h = r.people.find((p) => p.host);
-  const k = live ? `<span class="live-word"><i aria-hidden="true"></i>Live</span><time data-since="${r.startAt}">${liveFor(r.startAt, v.now)}</time>${o.tier ? `<span>${esc(o.tier)}</span>` : ''}`
-    : `<span>${esc(dayName(localDay(r.startAt, z), localDay(v.now, z), true))}, ${esc(timeAt(r.startAt, z))}</span>`;
-  const light = o.lead && h?.photo ? `<span class="sh-r__light atmos" data-of="${esc(h.photo)}" aria-hidden="true"><i style="background-image:url(&quot;${esc(encodeURI(h.photo))}&quot;)"></i></span>` : '';
-  return `<article class="sh-r${o.lead ? ' sh-r--lead' : ''}" data-room="${esc(r.id)}" data-state="${r.state}">${light}${crowdHtml(r, o.max ?? 5, o.lead)}
-    <div class="sh-r__w"><p class="sh-r__k">${k}</p><h3 class="sh-r__t"><a class="sh-r__a" href="${esc(r.href)}">${esc(r.title)}</a></h3>
-      <p class="sh-r__who">${whoHtml(r)}</p>${why ? `<p class="sh-r__why">${esc(why)}</p>` : ''}
-      <p class="sh-r__m">${bits([`<span aria-label="${r.count} of ${r.capacity} people">${r.count} of ${r.capacity}</span>`, placeHtml(r), doorHtml(r), mutualHtml(r), soundHtml(r)])}</p>${waitingHtml(r)}</div>
-    <div class="sh-r__go">${actHtml(r, o.lead)}</div></article>`;
+/** One Session in a list: who, what, how full, how long, how to get in. `here` = the viewer is in it, `on` = the one being looked at. */
+export function rowHtml(r: HomeRoom, v: HomeView, o: { here?: boolean; on?: boolean } = {}): string {
+  const live = r.state === 'live', why = purposeOf(r), z = zoneOf(r, v.tz);
+  const k = o.here ? '<span class="live-word"><i aria-hidden="true"></i>You’re in</span>' : live ? `<span class="sh-w-live"><i class="live-dot" aria-hidden="true"></i><span class="sr-only">Live, </span><time data-since="${r.startAt}">${liveFor(r.startAt, v.now)}</time></span>`
+    : `${esc(dayName(localDay(r.startAt, z), localDay(v.now, z), true))}, ${esc(timeAt(r.startAt, z))}`;
+  const said = !o.here && actOf(r)?.label === DOOR_NAME[doorOf(r) ?? 'open'];
+  return `<article class="sh-r${o.here ? ' is-here' : ''}${o.on ? ' is-on' : ''}" data-room="${esc(r.id)}" data-state="${r.state}" data-seat="${r.seat ?? ''}">${crowdHtml(r, 4)}
+    <div class="sh-r__w"><h3 class="sh-r__t"><a class="sh-r__a" href="${esc(r.href)}"${o.on ? ' aria-current="true"' : ''}>${esc(r.title)}</a></h3>
+      <p class="sh-r__who">${whoHtml(r)}</p>${why && !o.here ? `<p class="sh-r__why">${esc(why)}</p>` : ''}
+      <p class="sh-r__m">${bits([k, ofHtml(r), r.remote ? '' : placeHtml(r), o.here || said ? '' : doorHtml(r)])}${said ? `<span class="sh-r__said">${doorHtml(r)}</span>` : ''}</p>${waitingHtml(r)}</div>
+    <div class="sh-r__go">${actHtml(r)}</div></article>`;
 }
+
+/** Another room, looked at from inside one's own: enough to decide, and the way back. */
+function peekHtml(r: HomeRoom, here: HomeRoom, v: HomeView): string {
+  const h = r.people.find((p) => p.host), why = purposeOf(r), rest = r.count - Math.min(r.people.length, 8);
+  return `<div class="sh-peek" data-room="${esc(r.id)}">${lightHtml(h?.photo ?? null)}<p class="rm__state">${r.state === 'live' ? `<span class="live-word"><i aria-hidden="true"></i>Live</span><time data-since="${r.startAt}">${liveFor(r.startAt, v.now)}</time>` : ''}<span>${ofHtml(r)}</span><span class="rm__door">${doorHtml(r)}</span></p>
+    <h2 class="rm__title">${esc(r.title)}</h2>${why ? `<p class="rm__line">${esc(why)}</p>` : ''}
+    <ul class="rm__people" role="list" data-size="${r.people.length <= 2 ? 'xl' : r.people.length <= 4 ? 'lg' : 'md'}">${r.people.slice(0, 8).map((p) => { const inner = `<span class="rp__p">${facePic(p.photo)}${p.guest ? '<i class="rp__dc"><i class="dc-mark" aria-hidden="true"></i></i>' : ''}</span><b>${esc(p.name)}</b><small>${p.host ? 'Host' : p.friend ? 'Connection' : p.guest ? 'On Discord' : ''}</small>`; return `<li class="rp">${p.handle ? `<a class="rp__b" href="/${esc(p.handle)}">${inner}</a>` : `<span class="rp__b">${inner}</span>`}</li>`; }).join('')}${rest > 0 ? `<li class="rp rp--n"><span class="rp__b"><span class="rp__p"><i>+${rest}</i></span><b>${rest} more</b><small></small></span></li>` : ''}</ul>
+    <div class="rm__go"><div class="rm__pair">${actHtml(r, true)}</div><p class="rm__say">You’re still in <b>${esc(here.title)}</b>. <button class="link" type="button" data-peek="">Return</button></p></div></div>`;
+}
+const lightHtml = (photo: string | null) => `<div class="rm__light" aria-hidden="true"><i class="${photo ? '' : 'st-blank'}"${photo ? ` style="background-image:url(&quot;${esc(encodeURI(photo))}&quot;)"` : ''}></i></div>`;
 
 const head = (t: string, more = '') => (t ? `<div class="sh-h"><h2>${esc(t)}</h2>${more}</div>` : '');
 const world = '<a class="see-all sh-world" href="/world">View on World</a>';
 
-/** Nobody in a room: your own place, already lit, with the seats around it empty. Nothing here pretends to be anyone. */
+/** Nobody in a room: your own place, already lit. The people offered are really on Opus now; nobody hears a thing until they are picked. */
 function quietHtml(d: HomeData): string {
-  const seat = '<i class="sh-f sh-f--seat"></i>';
-  const on = d.online.length ? `<div class="sh-on"><p>${d.online.length === 1 ? 'Online now' : `${d.online.length} connections online`}</p><ul role="list">${d.online.slice(0, 8).map((p) => `<li><a href="/sessions/new?with=${encodeURIComponent(p.handle)}" aria-label="Start a Session with ${esc(p.name)}">${facePic(p.photo)}<small>${esc(first(p.name))}</small></a></li>`).join('')}</ul></div>` : '';
-  return `<div class="sh-quiet"><span class="sh-fs" data-n="5" aria-hidden="true"><i class="sh-f sh-f--host">${facePic(d.me.photo)}</i>${seat.repeat(4)}</span>
-    <h2>The room is yours.</h2><p>Nobody’s in a Session right now.</p><a class="btn-app btn-app--lg" href="/sessions/new">Start Session</a>${on}</div>`;
+  const on = d.online.length ? `<div class="sh-on"><p>Online now</p><ul role="list">${d.online.slice(0, 8).map((p) => `<li><a href="/sessions/new?with=${encodeURIComponent(p.handle)}" aria-label="Start a Session with ${esc(p.name)}">${facePic(p.photo)}<small>${esc(first(p.name))}</small></a></li>`).join('')}</ul></div>` : '';
+  return `<div class="sh-quiet">${lightHtml(d.me.photo)}<span class="sh-quiet__me">${facePic(d.me.photo)}</span>
+    <h2>Quiet right now.</h2><p>Open a room and bring someone in.</p><a class="btn-app btn-app--lg" href="/sessions/new" data-start>Start Session</a><a class="btn-app btn-app--quiet btn-app--sm" href="/sessions/new">Customize first</a>${on}</div>`;
 }
 
-function filterHtml(rooms: HomeRoom[], f: Filter): string {
-  const on = filtersFor(rooms);
+function filterHtml(on: Filter[], f: Filter): string {
   if (!on.length) return '';
   return `<div class="sh-flt" role="radiogroup" aria-label="Show" data-seg>${FILTERS.filter((x) => on.includes(x.key)).map((x) => `<button type="button" role="radio" data-filter="${x.key}" aria-checked="${x.key === f}">${x.label}</button>`).join('')}</div>`;
 }
 
-const LEAD_NAME = { yours: '', invited: 'You’re invited', connections: 'Your connection', mutual: 'Someone you may know', open: '' };
-function liveHtml(d: HomeData, v: HomeView): string {
-  const f = filtersFor(d.rooms).includes(v.filter ?? 'all') ? v.filter ?? 'all' : 'all', all = liveSections(d.rooms, f), form = v.form ?? 'rooms';
-  const mine = all.find((s) => s.key === 'yours')?.rooms ?? [], rest = all.filter((s) => s.key !== 'yours');
-  const voice = d.voice.length ? `<section class="sh-s">${head('Talking in the Opus Discord')}<ul class="sh-v" role="list">${d.voice.map((x) => `<li><a href="${esc(x.href)}" rel="noopener"><span class="sh-v__i">${ic('sound')}</span><span><b>${esc(x.title)}</b><small>${x.n} in the call</small></span></a></li>`).join('')}</ul></section>` : '';
-  // A quiet night: what this member has ahead stands under it.
-  const ahead = d.rooms.filter((r) => r.state === 'live').length < 3 ? upcoming(d.rooms, v.tz).days.flatMap((x) => x.rooms).slice(0, 2) : [];
-  const next = ahead.length ? `<section class="sh-s sh-next">${head('Next')}${ahead.map((r) => planHtml(r, v, true)).join('')}</section>` : '';
-  if (!all.length && f === 'all') {
-    return quietHtml(d) + voice + next + `<p class="sh-foot">${world}</p>`;
-  }
-  if (form === 'party') return partyHtml(all, v, filterHtml(d.rooms, f)) + voice + `<p class="sh-foot">${world}</p>`;
-  const others = rest.some((s) => s.key !== 'invited') || f !== 'all';
-  const sec = (s: Section) => `<section class="sh-s" data-tier="${s.key}">${head(s.title)}<div class="sh-l" data-n="${Math.min(s.rooms.length, 3)}">${s.rooms.map((r) => roomHtml(r, v)).join('')}</div></section>`;
-  // The room in front: the member's own, else the first one that matters to them. It stands apart, so its section doesn't repeat it.
-  const front = mine[0] ?? rest.flatMap((s) => s.rooms).find((r) => r.state === 'live');
-  if (front && !mine.length) for (const s of rest) s.rooms = s.rooms.filter((r) => r !== front);
-  const shown = rest.filter((s) => s.rooms.length);
-  return (mine.length ? mine : front ? [front] : []).map((r) => roomHtml(r, v, { lead: true, max: 6, tier: LEAD_NAME[tierOf(r)] })).join('') + shown.filter((s) => s.key === 'invited').map(sec).join('') + (others ? filterHtml(d.rooms, f) : '')
-    + shown.filter((s) => s.key !== 'invited').map(sec).join('') + (f !== 'all' && !rest.some((s) => s.key !== 'invited') ? '<p class="sh-none">Nothing like that right now.</p>' : '')
-    + voice + next + `<p class="sh-foot">${world}</p>`;
+/** The first rooms of a long list; the rest are one press away. */
+export const PAGE = 20;
+/** Connections or Public, and the rooms in it. Searching and filtering appear only when there is a lot to look through. */
+function browseHtml(d: HomeData, v: HomeView, here: HomeRoom | null): string {
+  const others = d.rooms.filter((r) => r.id !== here?.id), pool = v.pool ?? firstPool(others), all = poolOf(others, pool), many = all.length >= SEARCH_FROM;
+  const on = filtersFor(all), f = on.includes(v.filter ?? 'all') ? v.filter ?? 'all' : 'all', q = many ? (v.q ?? '').trim() : '';
+  const got = all.filter((r) => matches(r, f) && (!q || finds(r, q))), max = v.show ?? PAGE, other = POOLS.find((p) => p.key !== pool)!, there = poolOf(others, other.key).length;
+  const seg = `<div class="sh-pool" role="radiogroup" aria-label="Whose Sessions" data-seg>${POOLS.map((p) => { const n = poolOf(others, p.key).length; return `<button type="button" role="radio" data-pool="${p.key}" aria-checked="${p.key === pool}">${p.label}${n ? `<span>${n}</span>` : ''}</button>`; }).join('')}</div>`;
+  const find = many ? `<label class="sh-find">${ic('find')}<input class="input" type="search" data-q value="${esc(v.q ?? '')}" autocomplete="off" placeholder="Search Sessions" aria-label="Search Sessions" /></label>` : '';
+  const none = q || f !== 'all' ? 'No Session matches.' : pool === 'connections' ? 'None of your connections are in a Session.' : 'No public Sessions right now.';
+  return `<div class="sh-bar">${seg}${find}</div>${filterHtml(on, f)}`
+    + (got.length ? `<div class="sh-l">${got.slice(0, max).map((r) => rowHtml(r, v, { on: !!here && r.id === v.focus })).join('')}</div>` : `<div class="sh-none"><p>${none}</p>${!q && f === 'all' && there ? `<button class="btn-app btn-app--soft btn-app--sm" type="button" data-pool="${other.key}">See ${other.label}</button>` : ''}</div>`)
+    + (got.length > max ? `<p class="sh-foot"><button class="btn-app btn-app--soft" type="button" data-show="${max + PAGE}">Show more</button></p>` : '');
 }
 
-/** The list of rooms on one side, the chosen one open on the other. On a phone the chosen one opens where it stands. */
-function partyHtml(all: Section[], v: HomeView, flt: string): string {
-  const rooms = all.flatMap((s) => s.rooms), on = rooms.find((r) => r.id === v.focus) ?? rooms[0];
-  if (!on) return flt + '<p class="sh-none">Nothing like that right now.</p>';
-  const line = (r: HomeRoom) => `<li><button type="button" class="sh-p__b" data-focus="${esc(r.id)}" aria-pressed="${r === on}">${crowdHtml(r, 3)}<span><b>${esc(r.title)}</b><small>${esc(first(r.people[0]?.name ?? ''))} · ${r.count} of ${r.capacity}</small></span>${r.state === 'live' ? '<i class="live-dot" aria-label="Live"></i>' : ''}</button></li>`;
-  return `<div class="sh-p"><div class="sh-p__l">${flt}${all.map((s) => head(s.title || 'Your Session') + `<ul role="list">${s.rooms.map(line).join('')}</ul>`).join('')}</div><div class="sh-p__r">${roomHtml(on, v, { lead: true, max: 6 })}</div></div>`;
+function liveHtml(d: HomeData, v: HomeView): string {
+  const here = activeOf(d.rooms), back = awayFrom(d.rooms).filter((r) => r.id !== here?.id), invited = invitedTo(d.rooms), live = d.rooms.some((r) => r.state === 'live' && r.id !== here?.id && r.seat !== 'invited' && !back.includes(r));
+  const group = (t: string, rs: HomeRoom[]) => (rs.length ? `<section class="sh-g">${head(t)}<div class="sh-l">${rs.map((r) => rowHtml(r, v, { on: !!here && r.id === v.focus })).join('')}</div></section>` : '');
+  const top = group('Invitations', invited) + group('Go back', back), foot = `<p class="sh-foot">${world}</p>`;
+  if (here) {
+    const look = v.focus ? d.rooms.find((r) => r.id === v.focus && r.id !== here.id && r.state !== 'ended') : undefined, st = v.stage && v.stage.id === here.id ? v.stage : null, h = here.people.find((p) => p.host);
+    // Beside the list on a wide screen; on a phone the room is its own screen, one press on the first line away.
+    return `<div class="sh-p"><div class="sh-p__l"><div class="sh-l sh-l--here">${rowHtml(here, v, { here: true, on: !look })}</div>${top}${live ? browseHtml(d, v, here) : '<div class="sh-none"><p>No other Sessions right now.</p></div>'}${foot}</div>
+      <div class="sh-p__r">${look ? peekHtml(look, here, v) : `<div class="rm" data-rm="room" data-stage data-of="${esc(here.id)}"${st ? Object.entries(roomAttrs(st)).map(([k, x]) => ` ${k}="${esc(String(x))}"`).join('') : ' data-state="live" data-inside=""'}>${lightHtml(h?.photo ?? null)}<article class="rm__room">${st ? fullRoom(st, v.now) : `<header class="rm__head"><h2 class="rm__title">${esc(here.title)}</h2></header><div class="sh-wait">${crowdHtml(here, 5)}</div>`}</article></div>`}</div></div>`;
+  }
+  // A quiet night: what this member has ahead stands under it.
+  const ahead = live ? [] : upcoming(d.rooms, v.tz).days.flatMap((x) => x.rooms).slice(0, 2);
+  const next = ahead.length ? `<section class="sh-s sh-next">${head('Next')}${ahead.map((r) => planHtml(r, v, true)).join('')}</section>` : '';
+  return top + (live ? browseHtml(d, v, null) : top ? '' : quietHtml(d)) + next + foot;
 }
 
 /* ---- Upcoming ---- */
@@ -123,7 +136,7 @@ export function planHtml(r: HomeRoom, v: HomeView, withDay = false): string {
   const note = away ? `${mine} your time` : untilWords(r.startAt, v.now), day = withDay ? dayName(localDay(r.startAt, z), localDay(v.now, z), true) : '';
   return `<article class="sh-u" data-room="${esc(r.id)}" data-state="soon"><p class="sh-u__at">${day ? `<small>${esc(day)}</small>` : ''}<time datetime="${new Date(r.startAt).toISOString()}">${esc(t)}</time>${note ? `<small>${esc(note)}</small>` : ''}</p>
     <div class="sh-r__w"><h3 class="sh-r__t"><a class="sh-r__a" href="${esc(r.href)}">${esc(r.title)}</a></h3><p class="sh-r__who">${whoHtml(r)}</p>${why && !r.seat ? `<p class="sh-r__why">${esc(why)}</p>` : ''}
-      <p class="sh-r__m">${bits([placeHtml(r), away ? esc(zoneLabel(r.tz)) : '', `${r.count} of ${r.capacity}`, doorHtml(r), mutualHtml(r), soundHtml(r)])}</p>${waitingHtml(r)}</div>
+      <p class="sh-r__m">${bits([placeHtml(r), away ? esc(zoneLabel(r.tz)) : '', ofHtml(r), doorHtml(r), mutualHtml(r), soundHtml(r)])}</p>${waitingHtml(r)}</div>
     ${crowdHtml(r, 3)}<div class="sh-r__go">${actHtml(r)}</div></article>`;
 }
 function upcomingHtml(d: HomeData, v: HomeView): string {
