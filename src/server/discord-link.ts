@@ -9,7 +9,7 @@
  *
  * What is kept: the member's Discord id and name, in KV (`dc:u:<user>` and `dc:d:<discord id>`, one Discord per
  * Opus account and the other way round). Their Discord access token is used once, to add them to the server, and
- * never stored. `discord_links` (migration 0055) is the rule that one Discord has one Opus account. A session's channel
+ * never stored. `discord_links` (migration 0056) is the rule that one Discord has one Opus account. A session's channel
  * is a row in `session_rooms` (rooms.ts), with its removal time.
  *
  * Nothing runs on a timer: channels past their time are removed when someone next looks at Sessions
@@ -108,7 +108,7 @@ async function addToServer(env: Env, id: string, token: string) {
   if (!jr || (jr.status !== 201 && jr.status !== 204)) console.error('discord add member', jr?.status);
 }
 /**
- * The Opus account that holds this Discord account, if any. `discord_links` alone decides once migration 0055 is there;
+ * The Opus account that holds this Discord account, if any. `discord_links` alone decides once migration 0056 is there;
  * before it, KV does, where one left behind by a deleted account holds nothing.
  */
 export async function holderOf(env: Env, discordId: string): Promise<string | null> {

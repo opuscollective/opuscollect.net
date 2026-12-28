@@ -1,7 +1,7 @@
 /**
  * Where a Session's Discord room is written down (Bogo 2026-12-28: "Avoid multiple competing sources of truth").
  *
- * One row per Session in `session_rooms` (migration 0055). Every change is made from the newest copy and only lands
+ * One row per Session in `session_rooms` (migration 0056). Every change is made from the newest copy and only lands
  * if nobody changed it meanwhile, so the listener, the timer and a host pressing a button cannot undo each other.
  * The database refuses a second open Session on one channel, so an event Discord repeats changes nothing.
  *

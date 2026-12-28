@@ -34,7 +34,7 @@ interface Env {
   DISCORD_BOT_TOKEN?: string;
   /** Optional: the Opus app's public key (Developer Portal, General Information). Not a secret. Without it the bot asks Discord once. */
   DISCORD_PUBLIC_KEY?: string;
-  /** The official Opus Discord server's id: its busy voice channels show as live sessions (syncVoice in src/server/discord.ts). Needs the server's Widget switched on. */
+  /** The official Opus Discord server's id, when it isn't the one in src/data/site.ts. Which of its rooms are Sessions is chosen at /account/access/discord. */
   DISCORD_VOICE_GUILD_ID?: string;
   /** Optional: the category on the Opus server that session voice channels are made under. */
   DISCORD_SESSIONS_CATEGORY_ID?: string;
