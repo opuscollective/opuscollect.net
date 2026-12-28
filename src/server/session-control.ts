@@ -12,6 +12,7 @@
  *  - The bot says four things in the room's own chat and nothing else (`roomNews`), without a ping, only in rooms Opus
  *    made, and rewrites its last line when the same thing changes again within a minute.
  */
+import { sharedReady } from './rooms';
 import { roomName } from '@/lib/discord-link';
 import { ROOM_MAX, ROOM_MIN, andList, discordProblem, roomChanges, roomNews, waitWords, type RoomNews } from '@/lib/session-room';
 import { runs, admitToRoom, askDiscord, botCheck, botUserId, closeRoom, errCode, getRoom, guildId, linkOn, myDiscord, keepBotIn, noLater, patchRoom, revokeDiscord, setVoiceMute, settleMute, voiceOf, voiceState, type CallPeople, type Later, type Room } from './discord-link';
@@ -120,7 +121,8 @@ export async function resizeSession(env: Env, user: SessionUser, id: string, to:
 
 /** Who a control is aimed at: an Opus member of this Session, or (`guest`) someone who walked in from Discord. Never the host or the bot. */
 async function target(env: Env, s: Mine, room: Room, who: { userId?: unknown; guest?: unknown }): Promise<{ discordId: string; userId: string | null }> {
-  const userId = str(who.userId, 60), guest = str(who.guest, 25);
+  const userId = str(who.userId, 60);
+  let guest = str(who.guest, 25);
   const host = await myDiscord(env, s.host_user_id);
   if (userId) {
     if (userId === s.host_user_id) throw new HttpError(400, 'Choose someone else.');
@@ -131,6 +133,8 @@ async function target(env: Env, s: Mine, room: Room, who: { userId?: unknown; gu
   }
   // Whoever walks into a channel Opus did not make isn't the host's guest: the server's moderators look after it.
   if (!runs(room)) throw new HttpError(403, 'This room belongs to the Opus Discord, so its moderators look after guests.');
+  if (await sharedReady(env.DB)) guest = (guest && (await env.DB.prepare('SELECT discord_id AS d FROM session_people WHERE session_id = ? AND key = ? AND left_at IS NULL').bind(s.id, guest).first<{ d: string }>())?.d) || '';
+  if (!guest) throw new HttpError(404, 'They aren’t in this room any more.');
   if (!/^\d{5,25}$/.test(guest) || guest === host?.id || guest === (await botUserId(env))) throw new HttpError(400, 'Choose someone else.');
   if ((await voiceOf(env, guest)) !== room.channel) throw new HttpError(404, 'They aren’t in this room any more.');
   return { discordId: guest, userId: null };
@@ -201,6 +205,7 @@ export async function handOver(env: Env, user: SessionUser, id: string, to: unkn
     db.prepare("UPDATE notifications SET user_id = ?1 WHERE user_id = ?2 AND ref_id = ?3 AND kind = 'session_request' AND EXISTS (SELECT 1 FROM open_sessions WHERE id = ?3 AND host_user_id = ?1)").bind(next, user.id, s.id),
   ]);
   if (!moved?.meta.changes) throw new HttpError(409, 'That changed a moment ago. Look again.');
+  if (await sharedReady(db)) await db.prepare('UPDATE session_people SET walked = 0 WHERE session_id = ?1 AND user_id = ?2').bind(s.id, user.id).run();
   // In a closed room both need their own way in.
   await Promise.all([admitToRoom(env, s.id, next), admitToRoom(env, s.id, user.id)].map((x) => x.catch(() => undefined)));
   await notify(env, next, 'session_host', user.id, s.id, { title: s.title });
@@ -237,7 +242,8 @@ export async function reconcile(env: Env, sessionId: string, call: Pick<CallPeop
   if (c.title !== undefined || c.spots !== undefined)
     await env.DB.prepare('UPDATE open_sessions SET title = COALESCE(?1, title), spots = COALESCE(?2, spots), updated_at = ?3 WHERE id = ?4').bind(c.title ?? null, c.spots ?? null, t, sessionId).run();
   if (c.locked !== undefined) {
-    await patchRoom(env, sessionId, () => ({ locked: c.locked, hand: c.locked || undefined }));
+    // Unless the host changed it from Opus in the meantime: then that is what the room says now.
+    await patchRoom(env, sessionId, (r) => (call.at <= (r.setAt ?? 0) || !!r.locked === c.locked ? {} : { locked: c.locked, hand: c.locked || undefined }));
     // Locked in Discord by hand: the people who belong in the Session keep their way in, as with a lock from Opus.
     if (c.locked) {
       await keepBotIn(env, sessionId).catch(() => undefined);

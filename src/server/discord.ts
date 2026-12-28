@@ -88,7 +88,7 @@ export async function discordFetch(url: string, init?: RequestInit, always = fal
   if (!always && discordDown()) throw new Error('discord unreachable (skipped)');
   if (mockBase) url = url.replace(/^https:\/\/discord\.com\/api(\/v10)?/, mockBase);
   try { return await fetch(url, init); }
-  catch (e) { discordDownUntil = Date.now() + DOWN_MS; throw e; }
+  catch (e) { console.error('discord unreachable', new URL(url).pathname.replace(/\d{5,}/g, 'id'), String(e)); discordDownUntil = Date.now() + DOWN_MS; throw e; }
 }
 
 export const discordOn = (env: Env) => !!env.DISCORD_BOT_TOKEN && !!env.DISCORD_CLIENT_SECRET && SNOWFLAKE.test(env.DISCORD_CLIENT_ID ?? '');

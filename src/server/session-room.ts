@@ -82,7 +82,7 @@ export async function roomView(env: Env, user: SessionUser | null, id: string, c
 }
 /** Someone in the call who isn't in the Session on Opus. A member who keeps to themselves is counted and not named. */
 function guestOf(g: { id: string; name: string; linked?: boolean; muted: boolean; hushed: boolean }, k: InCall | null, o: { mine: boolean; inside: boolean; may: ((u: string) => boolean) | null; unseen: Set<string> | null }): RoomGuest[] {
-  const base = { id: o.mine ? g.id : '', muted: g.muted, hushed: o.mine && g.hushed };
+  const base = { id: o.mine ? k?.key ?? '' : '', muted: g.muted, hushed: o.mine && g.hushed };
   // Not placed yet: someone outside is told a name only once it is certain it isn't a member's own Discord name.
   if (!k && (g.linked || (!g.id && !o.inside))) return [];
   if (!k?.userId) return [{ ...base, name: g.name, photo: k?.photo ?? null, handle: '' }];

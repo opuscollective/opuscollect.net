@@ -21,7 +21,7 @@ import { roomName } from '@/lib/discord-link';
 import { roomChanges, spotsOf } from '@/lib/session-room';
 import { AWAY_MS, HOST_AWAY_MS, NO_SCOPE, SETTLE_MS, eligible, emptyFor, hostOrder, idList, settled, titleOf, type Scope } from '@/lib/session-sync';
 import { DISCORD_INVITE } from '@/data/site';
-import { askDiscord, channelUrl, closeRoom, errCode, getRoom, guildId, linkOn, lobbyChannel, myDiscord, patchRoom, runs, type Room } from './discord-link';
+import { askDiscord, channelUrl, closeRoom, errCode, getRoom, guildId, linkOn, lobbyChannel, myDiscord, patchRoom, revokeFromRoom, runs, type MyDiscord, type Room } from './discord-link';
 import { discordFetch } from './discord';
 import { gatewayOn, wantGateway } from './gateway';
 import { addRoom, moveRooms, sharedReady } from './rooms';
@@ -61,9 +61,10 @@ export async function fillLinks(env: Env) {
   const db = env.DB, done = new Set((await db.prepare('SELECT what FROM discord_moved').all<{ what: string }>()).results.map((r) => r.what));
   if (!done.has('links')) {
     // Both sides of a link have to agree before it is carried over.
-    const { keys, list_complete } = await env.WAITLIST.list({ prefix: 'dc:u:', limit: 480 });
-    if (!list_complete) console.error('discord links: more than 480 to carry over');
-    const all = (await Promise.all(keys.map(async ({ name }) => { const u = name.slice(5), d = (await myDiscord(env, u))?.id; return d && (await env.WAITLIST.get(`dc:d:${d}`)) === u ? [{ u, d }] : []; }))).flat();
+    // Any failed read throws, so this is marked done only after every link was really looked at.
+    const names: string[] = [];
+    for (let cursor: string | undefined; ;) { const l = await env.WAITLIST.list({ prefix: 'dc:u:', cursor }); names.push(...l.keys.map((k) => k.name)); if (l.list_complete) break; cursor = l.cursor; }
+    const all = (await Promise.all(names.map(async (name) => { const u = name.slice(5), d = (await env.WAITLIST.get<MyDiscord>(name, 'json'))?.id; return d && (await env.WAITLIST.get(`dc:d:${d}`)) === u ? [{ u, d }] : []; }))).flat();
     await db.batch([
       db.prepare(`INSERT OR IGNORE INTO discord_links (discord_id, user_id, linked_at)
         SELECT json_extract(value, '$.d'), json_extract(value, '$.u'), ?2 FROM json_each(?1) WHERE EXISTS (SELECT 1 FROM users WHERE id = json_extract(value, '$.u')) AND NOT EXISTS (SELECT 1 FROM discord_moved WHERE what = 'links')`).bind(JSON.stringify(all), now()),
@@ -83,7 +84,8 @@ export async function accountsOf(env: Env, discordIds: string[]): Promise<Map<st
 
 /** May this account be shown as the host of a public Session that started in Discord? 'quiet' = they asked not to be. */
 async function hostAs(env: Env, userId: string, sessionId: string, t: number, open: (u: string) => boolean): Promise<'opus' | 'discord' | 'quiet' | 'busy'> {
-  const link = await myDiscord(env, userId);
+  // Read here, not through myDiscord: a quiet answer ends the Session, so a failed read must fail instead.
+  const link = await env.WAITLIST.get<MyDiscord>(`dc:u:${userId}`, 'json');
   if (link?.auto === false || !open(userId)) return 'quiet';
   const p = await env.DB.prepare("SELECT 1 FROM profiles WHERE owner_user_id = ? AND kind = 'musician' AND status = 'published'").bind(userId).first();
   if (!p || (await isRevoked(env, userId))) return 'discord';
@@ -128,7 +130,7 @@ export async function syncRooms(env: Env, pic: Picture, t = now()): Promise<{ ch
   for (const p of pic.people) inside.set(p.channel, [...(inside.get(p.channel) ?? []), p]);
 
   const [scope, lobby, open, rows, here] = await Promise.all([
-    readScope(env), lobbyChannel(env).catch(() => null), activityOpen(env),
+    readScope(env), lobbyChannel(env).catch(() => null), activityOpen(env, true),
     db.prepare(`SELECT r.session_id AS id, r.channel_id AS channel, r.data, r.created_at, r.synced_at, s.host_user_id AS host, s.title, s.spots, s.visibility, s.status, s.start_at, s.end_at,
         d.host_discord_id AS dhost, d.title AS dtitle, d.capacity AS dcap
       FROM session_rooms r LEFT JOIN open_sessions s ON s.id = r.session_id LEFT JOIN discord_sessions d ON d.id = r.session_id AND d.ended_at IS NULL
@@ -183,8 +185,8 @@ export async function syncRooms(env: Env, pic: Picture, t = now()): Promise<{ ch
       const now_ = new Set(people.map((p) => p.id)), writes: D1PreparedStatement[] = [];
       for (const p of people) {
         const acc = accounts.get(p.id) ?? null, k = was.get(p.id);
-        if (!k || k.left != null) writes.push(db.prepare(`INSERT INTO session_people (session_id, discord_id, user_id, first_at, last_at) VALUES (?1, ?2, ?3, ?4, ?4)
-          ON CONFLICT (session_id, discord_id) DO UPDATE SET left_at = NULL, last_at = ?4, user_id = COALESCE(user_id, ?3)`).bind(r.id, p.id, acc, t));
+        if (!k || k.left != null) writes.push(db.prepare(`INSERT INTO session_people (session_id, discord_id, user_id, first_at, last_at, key) VALUES (?1, ?2, ?3, ?4, ?4, ?5)
+          ON CONFLICT (session_id, discord_id) DO UPDATE SET left_at = NULL, last_at = ?4, user_id = COALESCE(user_id, ?3)`).bind(r.id, p.id, acc, t, randomId(12)));
         // Name and picture are kept only for someone with no Opus account: a member is shown as they are on Opus.
         const name = p.name || 'Someone on Discord', face = name + '|' + (p.avatar ?? '');
         if (!acc && faces.get(p.id) !== face) {
@@ -273,7 +275,8 @@ async function syncOpusHosted(env: Env, r: OpenRow, room: Room, ch: ChannelFact,
   // invitation to everything the Session holds. And never someone the host removed.
   // Nor someone the host declined, anyone blocked either way, or a member whose access ended: they are in the call, and
   // that is between them and Discord. A place that came from walking in goes when they walk out, so it is never a key.
-  const out = (await getRoom(env, r.id))?.out ?? [], maybe = r.visibility === 'invite' ? [] : people.flatMap((p) => { const u = accounts.get(p.id); return u && u !== r.host && !out.includes(p.id) ? [u] : []; });
+  // In a locked room only someone already let in has one.
+  const fresh = await getRoom(env, r.id), out = fresh?.out ?? [], maybe = r.visibility === 'invite' ? [] : people.flatMap((p) => { const u = accounts.get(p.id); return u && u !== r.host && !out.includes(p.id) && (!ch.locked || !!fresh?.let?.includes(p.id)) ? [u] : []; });
   const walked = maybe.length ? (await Promise.all(maybe.map(async (u) => ((await isRevoked(env, u)) ? [] : [u])))).flat() : [];
   if (walked.length) {
     const w = await db.prepare(`INSERT INTO open_session_joins (session_id, user_id, status, created_at, updated_at)
@@ -286,8 +289,13 @@ async function syncOpusHosted(env: Env, r: OpenRow, room: Room, ch: ChannelFact,
       await db.prepare("UPDATE notifications SET read_at = ?1 WHERE ref_id = ?2 AND kind = 'session_request' AND read_at IS NULL AND actor_id IN (SELECT value FROM json_each(?3))").bind(t, r.id, JSON.stringify(walked)).run().catch(() => undefined);
     }
   }
-  const gone = await db.prepare(`DELETE FROM open_session_joins WHERE session_id = ?1 AND status = 'accepted' AND user_id IN (SELECT user_id FROM session_people WHERE session_id = ?1 AND walked = 1 AND left_at <= ?2)`).bind(r.id, t - AWAY_MS).run();
-  if (gone.meta.changes) { hit = true; await db.prepare('UPDATE session_people SET walked = 2 WHERE session_id = ?1 AND walked = 1 AND left_at <= ?2').bind(r.id, t - AWAY_MS).run(); }
+  const gone = await db.prepare(`DELETE FROM open_session_joins WHERE session_id = ?1 AND status = 'accepted' AND user_id IN (SELECT user_id FROM session_people WHERE session_id = ?1 AND walked = 1 AND left_at <= ?2) RETURNING user_id`).bind(r.id, t - AWAY_MS).all<{ user_id: string }>();
+  if (gone.results.length) {
+    hit = true;
+    // With whatever a lock gave them in Discord while they were there.
+    for (const g of gone.results) await revokeFromRoom(env, r.id, g.user_id).catch((e) => console.error('walked out', e));
+    await db.prepare('UPDATE session_people SET walked = 2 WHERE session_id = ?1 AND walked = 1 AND left_at <= ?2').bind(r.id, t - AWAY_MS).run();
+  }
 
   // The host of a room that started in Discord went away: it passes to the member who has been there longest.
   if (room.run && people.length && r.host) {
@@ -301,6 +309,7 @@ async function syncOpusHosted(env: Env, r: OpenRow, room: Room, ch: ChannelFact,
           db.prepare('DELETE FROM open_session_joins WHERE session_id = ?1 AND user_id = ?2 AND EXISTS (SELECT 1 FROM open_sessions WHERE id = ?1 AND host_user_id = ?2)').bind(r.id, next),
           db.prepare("INSERT INTO open_session_joins (session_id, user_id, status, created_at, updated_at) SELECT ?1, ?2, 'accepted', ?3, ?3 WHERE EXISTS (SELECT 1 FROM open_sessions WHERE id = ?1 AND host_user_id = ?4) ON CONFLICT (session_id, user_id) DO UPDATE SET status = 'accepted', updated_at = ?3").bind(r.id, r.host, t, next),
           db.prepare("UPDATE notifications SET user_id = ?1 WHERE user_id = ?2 AND ref_id = ?3 AND kind = 'session_request' AND EXISTS (SELECT 1 FROM open_sessions WHERE id = ?3 AND host_user_id = ?1)").bind(next, r.host, r.id),
+          db.prepare('UPDATE session_people SET walked = 0 WHERE session_id = ?1 AND user_id = ?2').bind(r.id, r.host),
         ]);
         if (moved?.meta.changes) { await notify(env, next, 'session_host', r.host, r.id, { title: r.title ?? '' }).catch(() => undefined); hit = true; }
         break;

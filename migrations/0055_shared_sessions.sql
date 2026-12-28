@@ -72,6 +72,8 @@ CREATE TABLE session_people (
   left_at    INTEGER,
   -- 1 = this member's place in the Session came from walking into its open room. It goes when they walk out.
   walked     INTEGER NOT NULL DEFAULT 0,
+  -- What the host's screen calls them when it asks for something about them: random, never their Discord id.
+  key        TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (session_id, discord_id)
 );
 CREATE INDEX session_people_user ON session_people (user_id, last_at);

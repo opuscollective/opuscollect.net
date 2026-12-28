@@ -55,6 +55,13 @@ eq('which goes once they have walked out', await wait(() => (seat(id, WR) === nu
 eq('nothing of the room is theirs any more', (await room(W, id)).join, null);
 eq('locking it then keeps them out', (await act(B, id, 'lock')).s, 200); eq('… of the Session too', (await room(W, id)).role !== 'in', true); await act(B, id, 'unlock');
 
+console.log('\n--- a lock is no key for later ---');
+await voice('writer-test', ch); await wait(() => seat(id, WR)); await act(B, id, 'lock');
+await voice('writer-test', null); await wait(async () => (sql([`SELECT left_at FROM session_people WHERE session_id = '${id}' AND user_id = '${WR}'`], true)[0]?.left_at ? 1 : null));
+sql([`UPDATE session_people SET left_at = left_at - 200000 WHERE session_id = '${id}' AND user_id = '${WR}'`]); await nudge(R1); await wait(() => (seat(id, WR) === null ? 1 : null)); await sleep(1500);
+check('what the lock gave them in Discord goes with the place', !(await mockState()).channels.find((c) => c.id === ch).permission_overwrites.some((o) => o.id === DC['writer-test']) && !(data(id).let ?? []).includes(DC['writer-test']), JSON.stringify(data(id)));
+await act(B, id, 'unlock'); await sit(NIA, ch); await sleep(4000); check('and the host’s own screen carries nobody’s Discord id', (await room(B, id)).guests.some((g) => g.id) && !JSON.stringify(await room(B, id)).includes(NIA)); await sit(NIA, null);
+
 console.log('\n--- removed is removed ---');
 await voice('writer-test', ch); await wait(() => seat(id, WR));
 await ctl('fail', { mode: '500' }); const rem = act(B, id, 'remove', WR); await rem; await ctl('fail', { mode: null });
@@ -78,6 +85,7 @@ check('two hours in, it goes on while people are in it', !!(await wait(() => (da
 await ctl('channel', { id: R2, lock: true }); await wait(async () => ((await room(P, id)).locked ? 1 : null));
 let q = await act(P, id, 'unlock'); eq('a lock set in Discord is not undone from Opus', q.s, 409); check('… and Discord is untouched', (await mockState()).channels.find((c) => c.id === R2).permission_overwrites.some((o) => o.id === GUILD && BigInt(o.deny) & (1n << 20n)), q.t);
 await ctl('channel', { id: R2, lock: false }); await wait(async () => ((await room(P, id)).locked ? null : 1));
+await ctl('channel', { id: R2, lock: true }); await wait(async () => ((await room(P, id)).locked ? 1 : null)); await act(P, id, 'lock'); eq('nor by locking it again first', (await act(P, id, 'unlock')).s, 409); await ctl('channel', { id: R2, lock: false }); await wait(async () => ((await room(P, id)).locked ? null : 1));
 eq('their own lock is', [(await act(P, id, 'lock')).s, (await act(P, id, 'unlock')).s].join(), '200,200');
 const quiet = await post(P, '/api/discord/link', { auto: false }); await nudge(R2);
 check('switching Sessions from the server off takes it down', quiet.s === 200 && !!(await wait(async () => ((await seen(B, 'Guard Host')) ? null : 1))));

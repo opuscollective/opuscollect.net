@@ -116,8 +116,9 @@ export async function activityHidden(env: Env, userId: string): Promise<boolean>
  * For lists of a Session's people shown to someone outside it (face piles, the call list, "In this Session"): only
  * members whose setting is Everyone are drawn. Counts stay; nobody hidden is named or pictured. Most restrictive wins.
  */
-export async function activityOpen(env: Env): Promise<(userId: string) => boolean> {
-  const d = await readDoc(env, true).catch(() => null);
+/** `strict`: a failed read throws instead of answering no for everyone, where a no would end something. */
+export async function activityOpen(env: Env, strict = false): Promise<(userId: string) => boolean> {
+  const d = await readDoc(env, true).catch((e) => { if (strict) throw e; return null; });
   if (!d) return () => false;
   const q = hiddenIn(d), c = new Set(d.conn);
   return (u) => !q.has(u) && !c.has(u);

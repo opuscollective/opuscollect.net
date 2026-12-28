@@ -528,7 +528,7 @@ export async function actOnSession(env: Env, user: SessionUser, id: string, acti
     const who = str(target, 60);
     if (!who || who === user.id) throw new HttpError(400, 'Choose someone in the session.');
     if (!(await db.prepare("SELECT 1 FROM open_session_joins WHERE session_id = ? AND user_id = ? AND status = 'accepted'").bind(s.id, who).first())) throw new HttpError(404, 'They aren’t in this session.');
-    if (s.remote) await barFromRoom(env, s.id, who).catch((e) => console.error('session bar', e));
+    if (s.remote) await barFromRoom(env, s.id, who);
     await db.prepare("DELETE FROM open_session_joins WHERE session_id = ? AND user_id = ? AND status = 'accepted'").bind(s.id, who).run();
     // An invitation from before would be a way straight back in.
     await dropInvite(db, s.id, who);

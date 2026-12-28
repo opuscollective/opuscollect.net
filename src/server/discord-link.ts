@@ -488,6 +488,7 @@ export async function sweepRooms(env: Env, t = now(), timer = false) {
     if (ses === undefined) continue;
     // Ended or canceled on Opus, but Discord didn't confirm the room's end at the time: now.
     if (!ses || ses.status !== 'open' || (ses.end_at != null && ses.end_at <= t)) {
+      // Twelve hours is the longest a Session runs, people in it or not (LONGEST_MS).
       // Its time ran out while Discord wasn't giving a clear answer: people seen there lately may still be talking.
       const talking = ses?.status === 'open' && ses.end_at! > t - HOUR_MS && t - (room.seen ?? 0) < HOUR_MS;
       if (talking && (await roomState(env, id, room.channel).catch(() => 'unknown' as const)) === 'unknown') continue;
@@ -675,7 +676,10 @@ export async function setRoomLock(env: Env, user: SessionUser, sessionId: string
     if (deny & (CONNECT | VIEW)) throw new HttpError(409, 'This room is already limited in Discord, so Opus leaves it as it is.');
   }
   // Nor does it undo a lock someone set there: Discord said no, and Opus doesn't say yes over it.
-  if (!on && room.own === false && room.hand) throw new HttpError(409, 'This room was locked in Discord, so it is unlocked there.');
+  // `room.hand` may be a moment behind, so a deny Opus has no record of setting counts as well.
+  const theirs = room.own === false && (!!room.hand || (!room.locked && !!(deny & CONNECT)));
+  if (on && theirs) return { ok: true as const, locked: true };
+  if (!on && theirs) throw new HttpError(409, 'This room was locked in Discord, so it is unlocked there.');
   if (on && !(await rememberPrior(env, sessionId, room, ows))) await refuse(null, 'remember');
   const let_: string[] = [];
   if (on) {
@@ -891,14 +895,21 @@ export async function revokeDiscord(env: Env, sessionId: string, discordId: stri
   })).catch(() => undefined);
   return { shut, away };
 }
+/** The Discord account this member holds, from where that is decided. A failed read throws: "none" would let a removal pass as done. */
+async function discordIdOf(env: Env, userId: string): Promise<string | null> {
+  if (!linkOn(env)) return null;
+  if (!(await sharedReady(env.DB))) return (await myDiscord(env, userId))?.id ?? null;
+  await import('./session-sync').then((m) => m.fillLinks(env));
+  return (await env.DB.prepare('SELECT discord_id FROM discord_links WHERE user_id = ?').bind(userId).first<{ discord_id: string }>())?.discord_id ?? null;
+}
 /** Before someone's place is taken away: the sync must not give it back while Discord is being asked. */
 export async function barFromRoom(env: Env, sessionId: string, userId: string): Promise<void> {
-  const d = linkOn(env) ? await myDiscord(env, userId) : null;
-  if (d) await patchRoom(env, sessionId, (r) => ({ out: [...new Set([...(r.out ?? []), d.id])].slice(-60) }));
+  const d = await discordIdOf(env, userId);
+  if (d) await patchRoom(env, sessionId, (r) => ({ out: [...new Set([...(r.out ?? []), d])].slice(-60) }));
 }
 export async function revokeFromRoom(env: Env, sessionId: string, userId: string, bar = false): Promise<Revoked> {
-  const d = linkOn(env) ? await myDiscord(env, userId) : null;
-  return d ? revokeDiscord(env, sessionId, d.id, bar) : { shut: true, away: true };
+  const d = await discordIdOf(env, userId);
+  return d ? revokeDiscord(env, sessionId, d, bar) : { shut: true, away: true };
 }
 
 /**
