@@ -58,7 +58,7 @@ async function readBody(req) {
   try { return JSON.parse(t); } catch { return Object.fromEntries(new URLSearchParams(t)); }
 }
 
-async function api(method, path, body, res) {
+async function api(method, path, body, res, auth) {
   const send = (status, obj) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(obj === undefined ? '' : JSON.stringify(obj)); return status; };
   let m;
   if (method === 'GET' && path === '/applications/@me') return send(200, { id: S.app || BOT, name: 'Opus', flags: S.intent ? 1 << 13 : 0, interactions_endpoint_url: S.endpoint, ...(S.key ? { verify_key: S.key } : {}) });
@@ -68,9 +68,12 @@ async function api(method, path, body, res) {
     if (method === 'GET') return send(200, S.commands);
     if (method === 'POST') { S.commands = S.commands.filter((c) => c.name !== body.name); S.commands.push(body); return send(201, body); }
   }
+  // A person signing in: the code 'as-<id>[-<email>]' becomes a token for that person (an email here is one Discord confirmed; '!' before it = not confirmed).
+  const as = /^Bearer mock-as-(\d+)(?:-(.+))?$/.exec(auth ?? '');
+  if (method === 'GET' && path === '/users/@me' && as) return send(200, { id: as[1], username: S.usernames[as[1]] || 'user' + as[1].slice(-3), avatar: null, ...(as[2] ? { email: as[2].replace(/^!/, ''), verified: !as[2].startsWith('!') } : {}) });
   if (method === 'GET' && path === '/users/@me') return send(200, { id: BOT, username: 'Opus', bot: true });
-  if ((m = path.match(/^\/users\/(\d+)$/)) && method === 'GET') return send(200, { id: m[1], username: S.usernames[m[1]] || 'user' + m[1].slice(-3), avatar: null });
-  if (method === 'POST' && path === '/oauth2/token') return send(200, { access_token: 'mock-token', token_type: 'Bearer' });
+  if ((m = path.match(/^\/users\/(\d+)$/)) && method === 'GET') return send(200, { id: m[1], username: S.usernames[m[1]] || 'user' + m[1].slice(-3), avatar: S.avatars?.[m[1]] ?? null });
+  if (method === 'POST' && path === '/oauth2/token') return send(200, { access_token: String(body.code ?? '').startsWith('as-') ? 'mock-' + body.code : 'mock-token', token_type: 'Bearer' });
   if ((m = path.match(/^\/guilds\/(\d+)(\/.*)?$/))) {
     if (m[1] !== GUILD) return send(404, err(10004, 'Unknown Guild'));
     const rest = m[2] || '';
@@ -188,7 +191,7 @@ async function ctl(path, body, res) {
   const ok = (o = {}) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: true, ...o })); return 200; };
   if (path === '/__ctl/reset') { fresh(); return ok(); }
   if (path === '/__ctl/bot-perms') { S.roles.find((r) => r.id === BOT_ROLE).permissions = String(body.permissions); return ok(); }
-  if (path === '/__ctl/member') { if (body.in) S.members.add(String(body.user)); else { S.members.delete(String(body.user)); delete S.voice[String(body.user)]; } if (body.name) S.usernames[String(body.user)] = body.name; return ok(); }
+  if (path === '/__ctl/member') { if (body.in) S.members.add(String(body.user)); else { S.members.delete(String(body.user)); delete S.voice[String(body.user)]; } if (body.name) S.usernames[String(body.user)] = body.name; if (body.avatar) (S.avatars ??= {})[String(body.user)] = body.avatar; return ok(); }
   if (path === '/__ctl/name') { S.usernames[String(body.user)] = String(body.name); return ok(); }
   if (path === '/__ctl/voice') {
     const u = String(body.user);
@@ -232,7 +235,7 @@ async function ctl(path, body, res) {
 // acks, and a VOICE_STATE_UPDATE for every change to who is in voice, however it happened (control API or a bot move).
 // Control: /__ctl/gateway { close: <code> } drops every connection with that code; /__ctl/gateway {} reports counts.
 const GW = { clients: new Set(), identifies: 0, presenceIdentifies: 0, asked: [], sent: {}, chans: {}, seq: 0, refuse: 0 };
-const memberOf = (u) => ({ nick: null, user: { id: u, username: S.usernames[u] || 'user' + u.slice(-3), bot: u === BOT } });
+const memberOf = (u) => ({ nick: null, user: { id: u, username: S.usernames[u] || 'user' + u.slice(-3), avatar: S.avatars?.[u] ?? null, bot: u === BOT } });
 const voiceOf = (u) => ({ guild_id: GUILD, user_id: u, channel_id: S.voice[u]?.channel_id ?? null, ...stateOf(u), member: memberOf(u) });
 const presenceOf = (u) => ({ user: { id: u }, guild_id: GUILD, status: S.presence[u]?.status ?? 'offline', activities: S.presence[u]?.activities ?? [], client_status: {} });
 const gwSend = (ws, o) => { try { ws.send(JSON.stringify(o)); } catch { /* gone */ } };
@@ -294,7 +297,7 @@ const server = http.createServer(async (req, res) => {
     else if (S.fail === 'down') { /* hang past every timeout, then drop */ await new Promise((r) => setTimeout(r, 15_000)); res.destroy(); status = 0; }
     else if (S.fail === '429') { res.writeHead(429, { 'content-type': 'application/json', 'retry-after': '1' }); res.end(JSON.stringify({ message: 'You are being rate limited.', retry_after: 1, global: false })); status = 429; }
     else if (S.fail === '500') { res.writeHead(500, { 'content-type': 'application/json' }); res.end(JSON.stringify({ message: 'Internal Server Error' })); status = 500; }
-    else { S.calls.push(`${req.method} ${path}`); if (S.latency) await new Promise((r) => setTimeout(r, S.latency)); status = await api(req.method, path, body, res); }
+    else { S.calls.push(`${req.method} ${path}`); if (S.latency) await new Promise((r) => setTimeout(r, S.latency)); status = await api(req.method, path, body, res, req.headers.authorization); }
   } catch (e) { try { res.writeHead(500); res.end(String(e)); } catch { /* */ } status = 500; }
   syncGateway();
   log(req.method, u.pathname, status);

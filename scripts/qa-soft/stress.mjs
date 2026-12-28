@@ -10,7 +10,7 @@ for (const w of [1440, 820, 390]) {
   page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/ERR_TUNNEL|Failed to load resource/.test(m.text())) errs.push(m.text().slice(0, 160)); });
   await page.goto(B + '/account/world', { waitUntil: 'load' }); await page.waitForTimeout(700);
   await page.evaluate(() => { window.__mark = 1; });
-  const places = ['/discover', '/world', '/sounds', '/account', '/world?show=sessions', '/network', '/bogo-fixture', '/works', '/account/world', '/sounds?tab=library', '/events'];
+  const places = ['/discover', '/world', '/sounds', '/account', '/sessions', '/network', '/bogo-fixture', '/works', '/account/world', '/sounds?tab=library', '/events'];
   const regs = [];
   for (let i = 0; i < 36; i++) {
     const p = places[(i * 5 + (i >> 2)) % places.length];

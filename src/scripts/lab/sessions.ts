@@ -16,7 +16,7 @@ const api: StartApi & RoomApi = {
     await wait(220);
     const id = String(b.userId ?? ''), one = (f: (p: RoomView['people'][number]) => RoomView['people'][number]) => v.people.map((p) => (p.id === id ? f(p) : p));
     const next: Record<string, () => Partial<RoomView>> = {
-      lock: () => ({ locked: true }), unlock: () => ({ locked: false }), rename: () => ({ title: String(b.title) }), capacity: () => ({ capacity: Number(b.people) }),
+      lock: () => ({ locked: true, access: 'ask' as const }), unlock: () => ({ locked: false, access: 'open' as const }), describe: () => ({ note: String(b.note) }), rename: () => ({ title: String(b.title) }), capacity: () => ({ capacity: Number(b.people) }),
       mute: () => ({ people: one((p) => ({ ...p, muted: true, hushed: true })) }), unmute: () => ({ people: one((p) => ({ ...p, muted: false, hushed: false })) }),
       remove: () => ({ people: v.people.filter((p) => p.id !== id), count: v.count - 1 }), decline: () => ({ asking: [] }),
       accept: () => ({ asking: v.asking.filter((p) => p.id !== id), people: [...v.people, seat(id)], count: v.count + 1 }),
@@ -27,8 +27,8 @@ const api: StartApi & RoomApi = {
     v = { ...v, ...(next[String(b.action)]?.() ?? {}) };
     return { ok: true, status: 200, room: v };
   },
-  async likely() { return PEOPLE; }, async find(q) { return PEOPLE.filter((p) => p.name.toLowerCase().includes(q.toLowerCase())); }, async studios() { return []; }, async studio() { return null; },
-  async create(b) { await wait(420); v = { ...labRoom('alone', Date.now()), startAt: Date.now(), title: String(b.title), capacity: Number(b.spots) + 1, private: b.visibility === 'invite', invited: (b.invite as string[]).map(face) }; return { ok: true, href: '/lab/sessions', room: v }; },
+  async likely() { return PEOPLE; }, async find(q) { return PEOPLE.filter((p) => p.name.toLowerCase().includes(q.toLowerCase())); }, async studios() { return []; }, async studio() { return null; }, async card() { return { role: 'Producer', verified: false, tie: 'none' as const }; }, async connect() { return { ok: true }; },
+  async create(b) { await wait(420); v = { ...labRoom('alone', Date.now()), startAt: Date.now(), title: String(b.title), capacity: Number(b.spots) + 1, private: b.access === 'private', access: (b.access as 'open' | 'ask' | 'private') || 'ask', locked: b.access !== 'open', invited: (b.invite as string[]).map(face) }; return { ok: true, href: '/lab/sessions', room: v }; },
 };
 const form = page.querySelector<HTMLFormElement>('form[data-start]'), room = page.querySelector<HTMLElement>('.rm__room');
 if (form) mountStart(form, api); else if (room) mountRoom(room, v, api, true);

@@ -10,7 +10,7 @@
 .rm[data-rm='room'] { --rm-w: 620px; }
 
 /* ---- the light ---- */
-.rm__light { position: absolute; z-index: -1; inset: 0; overflow: hidden; pointer-events: none; -webkit-mask-image: linear-gradient(#000 40%, transparent 92%); mask-image: linear-gradient(#000 40%, transparent 92%); }
+.rm__light { position: absolute; z-index: -1; inset: 0; overflow: hidden; pointer-events: none; -webkit-mask-image: linear-gradient(transparent, #000 34%, #000 46%, transparent 92%); mask-image: linear-gradient(transparent, #000 34%, #000 46%, transparent 92%); }
 .rm__light::before, .rm__light i { content: ''; position: absolute; left: 50%; top: 50%; width: min(1100px, 190vw); aspect-ratio: 1; translate: -50% -58%; border-radius: 50%; transform: scale(.84); transition: opacity var(--m-ambient) var(--m-drift), transform var(--m-ambient) var(--m-drift);
   -webkit-mask-image: radial-gradient(closest-side, #000, rgb(0 0 0 / .62) 32%, rgb(0 0 0 / .2) 64%, transparent); mask-image: radial-gradient(closest-side, #000, rgb(0 0 0 / .62) 32%, rgb(0 0 0 / .2) 64%, transparent); }
 /* A room always has some light of its own; the picture gives it its tone. */
@@ -125,7 +125,7 @@
 .rs-f { min-width: 0; margin: 0 0 20px; padding: 0; border: 0; }
 .rs-f legend, .rs-f > span { padding: 0; margin-bottom: 8px; font-size: var(--fs-sub); color: var(--text-2); }
 .rs-f--row { display: flex; align-items: center; justify-content: space-between; } .rs-f--row > span { margin: 0; }
-.rs-seg { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--text) 7%, transparent); }
+.rs-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 3px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--text) 7%, transparent); }
 .rs-seg label { position: relative; cursor: pointer; }
 .rs-seg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .rs-seg span { display: grid; place-items: center; min-height: 40px; border-radius: var(--r-pill); font-size: var(--fs-sub); color: var(--text-2); transition: background-color var(--m-select) var(--m-ease), color var(--m-select); }
@@ -185,6 +185,17 @@ html[data-motion='fluid'] .is-new { animation: rm-in var(--m-card) var(--m-out) 
 .rm__lacks { max-width: 420px; margin-top: 20px; font-size: var(--fs-meta); }
 .rm__report { min-height: 44px; margin-top: 16px; padding: 0 12px; border: 0; background: none; color: var(--text-3); font: inherit; font-size: var(--fs-meta); cursor: pointer; }
 
+/* What it is for, in the host's words. */
+.rm__note { max-width: 46ch; margin: 8px auto 0; font-size: var(--fs-sub); color: var(--text-2); text-wrap: balance; overflow-wrap: anywhere; }
+/* Someone here through Discord alone: the same circle as everyone, with a small mark for where they are. */
+.rp__dc { position: absolute; right: 0; bottom: 0; display: grid; place-items: center; width: clamp(20px, calc(var(--p) * .24), 30px); aspect-ratio: 1; border-radius: 50%; background: var(--bg); font-size: 12px; font-style: normal; }
+.rp__mic ~ .rp__dc, .rp__dc ~ .rp__mic { right: auto; left: 0; }
+/* No picture: the quiet Opus mark, in the middle of the circle. */
+:is(.rm, .sh, .rm-sheet) .person__pic.st-blank { display: grid; place-items: center; }
+/* A look at someone, from their picture. */
+.rm-card { display: grid; justify-items: center; gap: 12px; text-align: center; } .rm-card .person__pic { width: 104px; height: 104px; } .rm-card p { margin: 0; font-size: var(--fs-sub); color: var(--text-2); }
+.rm-card__a { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 18px 0 12px; } .rm-card__a .btn-app { flex: 1 1 120px; } .rm-card__a [hidden] { display: none; }
+
 /* The controls: the one thing that floats here, so the one thing made of glass. */
 .rm__dock { position: sticky; z-index: 5; bottom: 20px; display: flex; gap: 2px; margin-top: 36px; padding: 8px; border-radius: 30px; background: color-mix(in srgb, var(--surface-raised) 74%, transparent); -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4); box-shadow: var(--shadow-pop); }
 .rm__c { display: grid; justify-items: center; gap: 5px; width: 72px; padding: 4px 0 2px; border: 0; border-radius: 20px; background: none; color: var(--text); font: inherit; font-size: 12px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -219,14 +230,14 @@ html[data-motion='fluid'] .is-entering :is(.rm__state, .rm__line, .rp:not(:first
 
 /* ---- phones: the room is a remote control. Its controls take the tab bar's place, under the thumb. ---- */
 @media (max-width: 960px) {
-  html.is-signed-in:has(.rm) { --rm-tabs: calc(var(--tabs-h, 0px) + env(safe-area-inset-bottom)); }
+  html.is-signed-in:has(.rm:not([data-stage])) { --rm-tabs: calc(var(--tabs-h, 0px) + env(safe-area-inset-bottom)); }
   .rm { min-height: calc(100svh - 56px - env(safe-area-inset-top) - var(--rm-tabs, 0px)); padding: 16px 20px 20px; }
   .rs__sw.tabs { margin-bottom: 28px; } .rs__sw .tabs__tab { min-height: 44px; }
   .rs__me .rp__p { --p: 132px; }
   .rs__name :is(textarea, [data-copy]), .rm__title { font-size: 28px; } .rs__name { --nx: 30px; } .rs__name i { right: 6px; }
   .rs__people { width: calc(100% + 40px); margin-inline: -20px; padding-inline: 20px; }
-  html:has(.rm[data-inside]) :is(#app-rail, .qplus), html:has(.rm[data-inside]) body::after { visibility: hidden; }
-  html.is-signed-in:has(.rm[data-inside]) { --tabs-h: 0px; }
+  html:has(.rm[data-inside]:not([data-stage])) :is(#app-rail, .qplus), html:has(.rm[data-inside]:not([data-stage])) body::after { visibility: hidden; }
+  html.is-signed-in:has(.rm[data-inside]:not([data-stage])) { --tabs-h: 0px; }
   .rm[data-inside] { padding-bottom: calc(128px + env(safe-area-inset-bottom)); }
   .rm__dock { position: fixed; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); width: min(440px, calc(100vw - 24px)); margin: 0; transform: translateX(-50%); justify-content: space-between; padding: 10px 8px; border-radius: 34px; }
   .rm__c { flex: 1; width: auto; } .rm__c i { width: 52px; height: 52px; font-size: 19px; }

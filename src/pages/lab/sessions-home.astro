@@ -1,0 +1,93 @@
+---
+/**
+ * Sessions with example people, one state at a time (?s=<state>&t=dark|light): the page as it is built, on Party, the
+ * foundation Bogo chose 2026-12-28. Preview and local builds only.
+ */
+import '@/styles/global.css';
+import '@/styles/app.css';
+import '@/styles/sessions.css';
+import '@/styles/sessions-home.css';
+import '@/styles/room.css';
+import '@/styles/lab/sessions.css';
+import { HOME_STATES, labHome, type HomeState } from '@/data/lab/sessions-home';
+import { tabCounts, tabHtml } from '@/lib/sessions-home-html';
+import { activeOf, TABS, type Tab } from '@/lib/sessions-home';
+import { labRoom } from '@/data/lab/sessions';
+import { PICK, decode, look, lookAttrs } from '@/lib/look';
+export const prerender = false;
+const env = (Astro.locals as { runtime?: { env?: { SITE_ENV?: string } } }).runtime?.env;
+if (env?.SITE_ENV !== 'preview' && env?.SITE_ENV !== 'development') return new Response(null, { status: 404, statusText: 'Not found' });
+const l = decode(PICK) ?? look('c'), q = Astro.url.searchParams;
+const theme = q.get('t') === 'light' ? 'light' : 'dark';
+const s = (HOME_STATES.find((x) => x[0] === q.get('s'))?.[0] ?? 'busy') as HomeState;
+const tab: Tab = s === 'upcoming' || s === 'clear' ? 'upcoming' : s === 'past' || s === 'new' ? 'past' : 'live';
+const now = Date.now(), data = labHome(s, now), n = tabCounts(data), here = activeOf(data.rooms);
+const stage = here ? { ...labRoom('four', now), id: here.id, title: here.title, href: '#' + here.id } : null;
+const to = (o: Record<string, string>) => '?' + new URLSearchParams({ s, t: theme, ...o }).toString();
+---
+<!doctype html>
+<html lang="en" data-theme={theme} data-theme-pref={theme} data-motion="fluid" data-look={l.id} {...lookAttrs(l)}>
+  <head>
+    <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" /><meta name="robots" content="noindex" />
+    <title>Sessions, every state · Opus</title>
+    <link rel="stylesheet" href={'/lab/identity/look.css?c=' + PICK} />
+  </head>
+  <body class="ls">
+    <header class="ls__bar">
+      <span>Sessions, on Party</span>
+      <span class="ls__r"><select class="input" data-lab-state aria-label="Screen">{HOME_STATES.map(([k, name]) => <option value={k} selected={k === s}>{name}</option>)}</select>
+      <a class="btn-app btn-app--soft btn-app--sm" href={to({ t: theme === 'dark' ? 'light' : 'dark' })}>{theme === 'dark' ? 'Light' : 'Dark'}</a></span>
+    </header>
+    <main class="app" id="main"><div class="pg sh" data-sh data-tab={tab} data-in={here ? '' : undefined} data-view={stage ? JSON.stringify(stage) : undefined} data-home={JSON.stringify(data)}>
+      <header class="pg-head"><h1 class="pg-title">Sessions</h1><nav class="tabs sh-tabs" data-tabs aria-label="Sessions">{TABS.map((t) => <a class="tabs__tab" href="#" data-go-tab={t.key} aria-current={t.key === tab ? 'page' : undefined}>{t.label}<span class="tabs__n" data-n-of={t.key} hidden={!n[t.key]}>{n[t.key]}</span></a>)}</nav>
+        <div class="pg-acts"><a class="btn-app btn-app--quiet sh-custom" href="/lab/sessions">Customize</a><a class="btn-app" href="/lab/sessions" data-start>Start Session</a></div></header>
+            <div class="sh-b" data-body set:html={tabHtml(tab, data, { now, tz: data.me.tz, stage })} />
+    </div></main>
+    <p class="ls__note">Example people. Nothing here is a real Session.</p>
+    <script>
+      import { initTabLens } from '@/scripts/tab-lens';
+      import { mountSessions } from '@/scripts/sessions-home';
+      import type { HomeData } from '@/lib/sessions-home';
+      import type { RoomView } from '@/lib/room-view';
+      import { labRoom } from '@/data/lab/sessions';
+      import '@/scripts/ui';
+      import { startAmbient } from '@/scripts/ambient';
+      startAmbient();
+      initTabLens();
+      const root = document.querySelector<HTMLElement>('[data-sh]')!;
+      const data = JSON.parse(root.dataset.home!) as HomeData;
+      const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+      let mine: RoomView | null = root.dataset.view ? (JSON.parse(root.dataset.view) as RoomView) : null;
+      const open = (title: string): RoomView => { const v = { ...labRoom('alone', Date.now()), id: 'started', title, access: 'ask' as const, locked: true, startAt: Date.now() }; mine = v; data.rooms = [{ ...structuredClone(data.rooms[0] ?? blank), id: 'started', href: '#started', title, seat: 'host', people: [{ ...data.me, handle: 'me', you: true, host: true }], count: 1, capacity: 5, state: 'live', startAt: Date.now(), waiting: 0, note: '', lookingFor: '', private: false, access: 'ask', remote: true, away: false, call: null, sound: null }, ...data.rooms]; return v; };
+      const blank = { tz: data.me.tz, endAt: null, city: '', cityHref: null, studio: null, mutual: 0, near: false, fits: false } as unknown as HomeData['rooms'][number];
+      // Answers are made up here: a press shows what the page does, and nothing leaves the browser.
+      mountSessions(root, {
+        live: false, load: async () => structuredClone(data), past: async () => ({ rooms: [], more: null }),
+        async room() { return mine; },
+        async start(b) { await wait(450); return { href: '#started', room: open(String(b.title)) }; },
+        async act(id, action) {
+          await wait(350);
+          const r = data.rooms.find((x) => x.id === id)!;
+          if (action === 'decline-invite') { data.rooms = data.rooms.filter((x) => x !== r); return {}; }
+          if (action === 'join' && r.access !== 'open') { r.seat = 'asked'; return {}; }
+          for (const x of data.rooms) if (x.seat === 'host' || x.seat === 'in') x.seat = null;
+          r.seat = 'in'; r.count++; r.people.push({ name: data.me.name, photo: data.me.photo, handle: 'me', you: true });
+          return { room: (mine = { ...labRoom('member', Date.now()), id, title: r.title, href: r.href }) };
+        },
+        controls: {
+          live: false, async look() { return mine; }, async card() { return { role: 'Producer', verified: false, tie: 'none' }; }, async connect() { return { ok: true }; }, async likely() { return []; }, async find() { return []; },
+          async act(_id, b) {
+            await wait(250); if (!mine) return { ok: true, status: 200, room: null };
+            if (b.action === 'lock' || b.action === 'unlock') mine = { ...mine, locked: b.action === 'lock', access: b.action === 'lock' ? 'ask' : 'open' };
+            else if (b.action === 'capacity') mine = { ...mine, capacity: Number(b.people) }; else if (b.action === 'rename') { mine = { ...mine, title: String(b.title) }; data.rooms.find((r) => r.id === mine!.id)!.title = mine.title; }
+            else if (b.action === 'describe') mine = { ...mine, note: String(b.note) };
+            else if (b.action === 'cancel' || b.action === 'leave') { data.rooms = data.rooms.filter((r) => r.id !== mine!.id); mine = null; return { ok: true, status: 200, room: null }; }
+            return { ok: true, status: 200, room: mine };
+          },
+        },
+      });
+      root.addEventListener('click', (e) => { const a = (e.target as HTMLElement).closest('a[href^="#"], a[href^="/sessions"], a[href^="/world"], a[href^="/account"]'); if (a) e.preventDefault(); });
+      document.querySelector<HTMLSelectElement>('[data-lab-state]')!.addEventListener('change', (e) => { const u = new URL(location.href); u.searchParams.set('s', (e.target as HTMLSelectElement).value); location.href = u.href; });
+    </script>
+  </body>
+</html>

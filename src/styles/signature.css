@@ -76,7 +76,7 @@
   html.is-signed-in.kb-open body::after, html:has(.sp__steps) body::after { content: none; }
   /* the session bar stands on the tab bar as the same glass */
   html.is-signed-in.has-sdock:not(.sdock-min) { --tabs-h: 134px; }
-  html.is-signed-in.has-sdock:has(.world[data-sessions]) { --tabs-h: 70px; }
+  html.is-signed-in.has-sdock:has(.sh[data-tab='live']) { --tabs-h: 70px; }
   html.is-signed-in .rail .sdock { bottom: calc(100% + 8px); border-radius: 22px; border: 0; background: color-mix(in srgb, var(--glass-tint) var(--glass-regular), transparent); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); box-shadow: var(--sig-glass-edge); overflow: hidden; }
 }
 
@@ -161,7 +161,7 @@ html:not([data-motion='fluid']).is-signed-in .rail .rail__i[aria-current] .rail_
   html.is-signed-in body::after { content: none; }
   /* the session bar stands at the foot of the page, beside the column */
   html.is-signed-in.has-sdock:not(.sdock-min) { --tabs-h: 76px; }
-  html.is-signed-in.has-sdock:has(.world[data-sessions]) { --tabs-h: 0px; }
+  html.is-signed-in.has-sdock:has(.sh[data-tab='live']) { --tabs-h: 0px; }
   html.is-signed-in .rail .sdock { left: calc(100% + 12px); right: auto; bottom: 0; width: min(460px, calc(100vw - var(--rail-w) - 36px)); }
   html.is-signed-in.sdock-min .rail .sdock { left: calc(100% + 12px); right: auto; bottom: 0; width: auto; }
   /* anything pinned to the bottom edge starts beside the column */

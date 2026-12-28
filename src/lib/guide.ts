@@ -71,7 +71,7 @@ export const GUIDES: GuideItem[] = [
   },
   {
     id: 'tour-world', version: 1, kind: 'hint', tour: true, order: 2,
-    anchor: '.world:not([data-sessions]) [data-search]',
+    anchor: '.world [data-search]',
     on: ['/world'],
     title: 'Everyone on Opus, by city',
     body: 'Search any city to see who creates there. Open a person to hear their work and connect.',
@@ -85,8 +85,8 @@ export const GUIDES: GuideItem[] = [
   },
   {
     id: 'tour-sessions', version: 1, kind: 'hint', tour: true, order: 4,
-    anchor: '.world[data-sessions] [data-sessions-panel] a[href="/sessions/new"]',
-    on: ['/world'],
+    anchor: '.pg-acts a[href="/sessions/new"]',
+    on: ['/sessions$'],
     title: 'Create together, live',
     body: 'A Session is a live voice room in the Opus Collective Discord. Start one now, or ask to join one that’s live.',
   },

@@ -18,7 +18,7 @@ const out = flag('out', '/tmp/design-audit');
 const stateFile = flag('state', '/tmp/qa/owner.json');
 fs.mkdirSync(out, { recursive: true });
 
-const MEMBER = ['/discover', '/account/world', '/world', '/world?show=sessions', '/demos', '/demos/new', '/demos/qa-d-ar', '/sessions/new', '/sessions/requests',
+const MEMBER = ['/discover', '/account/world', '/world', '/sessions', '/demos', '/demos/new', '/demos/qa-d-ar', '/sessions/new', '/sessions/requests',
   '/network', '/network?messages=1', '/works', '/works/add', '/works/mine', '/works/explore', '/account', '/account/profile', '/account/page', '/account/photos',
   '/account/availability', '/account/discord', '/account/invite', '/account/help', '/account/bookings', '/account/connections', '/events', '/events/new', '/events/mine',
   '/studios', '/business', '/business/services', '/bookings', '/services', '/services/mine', '/services/new', '/opportunities/new', '/clans', '/clans/mine', '/clans/new', '/about',

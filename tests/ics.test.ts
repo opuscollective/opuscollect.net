@@ -12,7 +12,7 @@ test('feed has timed sessions, all-day releases and escaped text', () => {
   assert.match(ics, /DTSTART:20261202T200000Z/);
   assert.match(ics, /DTEND:20261202T210000Z/);
   assert.match(ics, /DTSTART;VALUE=DATE:20270115\r\nDTEND;VALUE=DATE:20270116/);
-  assert.match(ics, /SUMMARY:Mixing\; "rough"\\, v2/);
+  assert.match(ics, /SUMMARY:Mixing\\; "rough"\\, v2/);
   assert.equal((ics.match(/BEGIN:VEVENT/g) ?? []).length, 2);
   assert.ok(ics.split('\r\n').every((l) => l.length <= 75));
 });

@@ -703,7 +703,7 @@ export async function initWorld(root: HTMLElement) {
     const row = (attrs: string, title: string, sub: string, lead = '') => `<li><${attrs} class="wq__row">${lead}<span class="wq__t"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></${attrs.split(' ')[0]}></li>`;
     // One action (bring someone in), the real sessions that are live, and the nearest places with people. Nothing else.
     const rows = [
-      liveTotal > 0 ? row('button type="button" data-quiet="sessions"', `${liveTotal.toLocaleString()} ${liveTotal === 1 ? 'session is' : 'sessions are'} live`, '', '<i class="live-dot" aria-hidden="true"></i>') : '',
+      liveTotal > 0 ? row('a href="/sessions"', `${liveTotal.toLocaleString()} ${liveTotal === 1 ? 'session is' : 'sessions are'} live`, '', '<i class="live-dot" aria-hidden="true"></i>') : '',
       ...cities.slice(0, 2).map((c, i) => row(`button type="button" data-quiet="city" data-i="${i}"`, c.name, `${c.n} on Opus${sample ? ' (sample)' : ''} · ${Math.round(km(at!, c) * 0.621).toLocaleString()} mi`)),
       row('button type="button" data-quiet="share"', `Invite someone from ${name}`, ''),
     ].filter(Boolean);
@@ -714,8 +714,7 @@ export async function initWorld(root: HTMLElement) {
   root.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-quiet]');
     if (!b) return;
-    if (b.dataset.quiet === 'sessions') window.dispatchEvent(new CustomEvent('opus:sessions', { detail: true }));
-    else if (b.dataset.quiet === 'city') { const c = quietCities[Number(b.dataset.i)]; if (c) goPlace(c); }
+    if (b.dataset.quiet === 'city') { const c = quietCities[Number(b.dataset.i)]; if (c) goPlace(c); }
     else if (b.dataset.quiet === 'share') {
       const url = location.origin + '/';
       if (navigator.share) void navigator.share({ title: 'Opus Collective', url }).catch(() => undefined);

@@ -50,7 +50,7 @@ export async function nextSteps(env: Env, user: SessionUser, max = 3): Promise<{
   const people: Step = { key: 'people', title: city ? `Meet people in ${city}` : 'Meet people near you', line: 'Tap Connect on someone’s page.', href: '/world', act: 'Open World' };
   const work: Step = { key: 'work', title: 'Add your first work', line: 'Search a song, tap what you did.', href: '/works/add', act: 'Add work' };
   const demo: Step = { key: 'demo', title: 'Upload sound', line: 'Private until you share it.', href: '/sounds/new', act: 'Upload' };
-  const session: Step = { key: 'session', title: 'Join a session', line: 'Live now, or start your own.', href: '/world?show=sessions', act: 'Sessions' };
+  const session: Step = { key: 'session', title: 'Join a session', line: 'Live now, or start your own.', href: '/sessions', act: 'Sessions' };
   const list: Step = { key: 'list', title: 'List your studio', line: 'Free. You approve bookings.', href: '/business', act: 'List it' };
   const studios: Step = { key: 'studios', title: 'Find a studio', line: 'Rooms by city.', href: '/studios', act: 'Studios' };
   const bio: Step = { key: 'bio', title: 'Add a short bio', line: 'People read it before they connect.', href: '/account/profile', act: 'Add bio' };

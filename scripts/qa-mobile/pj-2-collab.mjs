@@ -67,7 +67,7 @@ await step(W, 'B: finds the request (bell -> For you)', async () => { await bb.g
 await step(W, 'B: open request', async () => { await T(bb, 'a:has-text("Answer")'); await bb.waitForTimeout(2000); await sh(bb, 'b-request'); await dump(bb, 'request page'); }, bb);
 await step(W, 'B: Accept', async () => { await T(bb, 'button:has-text("Accept")'); await bb.waitForTimeout(2000); await sh(bb, 'b-accepted'); await dump(bb, 'accepted'); }, bb);
 await step(W, 'both see the session (Sessions tab)', async () => {
-  for (const p of [a, bb]) { await T(p, 'a.rail__i[href*="show=sessions"]:visible'); await p.waitForTimeout(2500); }
+  for (const p of [a, bb]) { await T(p, 'a.rail__i[href="/sessions"]:visible'); await p.waitForTimeout(2500); }
   await sh(a, 'a-sessions'); await sh(bb, 'b-sessions'); await dump(a, 'A sessions'); await dump(bb, 'B sessions');
 }, a);
 fs.writeFileSync(OUT + 'rows-2-partial.json', JSON.stringify(rows, null, 1));

@@ -30,13 +30,13 @@ await step(W, 'B: non-connected member cannot open the Demo (404)', async () => 
 }, a);
 // session end
 await step(W, 'B (host): open the session, cancel it', async () => {
-  await bb.goto(BASE + '/world?show=sessions'); await bb.waitForTimeout(2000); await T(bb, 'text=Production session'); await bb.waitForTimeout(2000); await sh(bb, 'a-session'); await dump(bb, 'session page');
+  await bb.goto(BASE + '/sessions'); await bb.waitForTimeout(2000); await T(bb, 'text=Production session'); await bb.waitForTimeout(2000); await sh(bb, 'a-session'); await dump(bb, 'session page');
   await bb.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await bb.waitForTimeout(500); await sh(bb, 'a-session-bottom'); console.log(await bb.evaluate(() => [...document.querySelectorAll('main button, main a')].filter(e => e.getBoundingClientRect().width).map(e => e.innerText.trim()).join(' | ')));
   await T(bb, 'button:has-text("Cancel session"), button:has-text("End session")'); await bb.waitForTimeout(800); await sh(bb, 'a-cancel-confirm'); await dump(bb, 'confirm');
   await T(bb, '.sheet button:has-text("Cancel session"), dialog button:has-text("Cancel session"), dialog button:has-text("End"), .sheet button:has-text("End")'); await bb.waitForTimeout(2000); await dump(bb, 'after');
 }, bb);
 await step(W, 'session gone from Sessions for both and for live API', async () => {
-  for (const p of [a, bb]) { await p.goto(BASE + '/world?show=sessions'); await p.waitForTimeout(2500); const t = await body(p, 1500); ok(!/Production session/.test(t), 'still listed: ' + t); }
+  for (const p of [a, bb]) { await p.goto(BASE + '/sessions'); await p.waitForTimeout(2500); const t = await body(p, 1500); ok(!/Production session/.test(t), 'still listed: ' + t); }
   const j = await (await a.request.get(BASE + '/api/live?mine=1')).text(); ok(!/Production session/.test(j), 'API still has it'); return 'gone';
 }, a);
 // sign out and back in

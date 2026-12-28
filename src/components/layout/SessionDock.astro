@@ -10,13 +10,13 @@
  */
 ---
 <aside class="sdock" data-sdock hidden aria-label="Your Session">
-  <a class="sdock__main" data-sdock-open href="/world?show=sessions">
+  <a class="sdock__main" data-sdock-open href="/sessions">
     <span class="sdock__k"><i class="live-dot" aria-hidden="true"></i><b data-sdock-k>In Session</b><span data-sdock-time></span></span>
     <span class="sdock__t" data-sdock-title></span>
     <span class="sdock__m"><span class="sdock__faces" data-sdock-faces aria-hidden="true"></span><span data-sdock-n></span></span>
   </a>
   <div class="sdock__acts">
-    <a class="btn-app btn-app--sm sdock__ret" data-sdock-return href="/world?show=sessions">Return</a>
+    <a class="btn-app btn-app--sm sdock__ret" data-sdock-return href="/sessions">Return</a>
     <button class="btn-app btn-app--sm btn-app--ghost" type="button" data-sdock-leave>Leave</button>
   </div>
   <button class="sdock__min" type="button" data-sdock-min aria-expanded="true" aria-label="Minimize Session"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
@@ -38,7 +38,7 @@
     id: string; href: string; title: string; role: 'host' | 'in'; host: { name: string; handle: string; photo: string | null }; startedAt: number; people: number; capacity: number;
     faces: { name: string; photo: string | null }[]; private: boolean; remote: boolean; locked: boolean | null; waiting: number; demo: { title: string; href: string } | null;
     joinUrl: string | null; appUrl: string | null; needs: 'connect' | 'server' | null;
-    call: { members: { userId: string; name: string; photo: string | null; host: boolean; muted: boolean; deaf: boolean }[]; others: string[]; me: boolean } | null;
+    call: { members: { userId: string; name: string; photo: string | null; host: boolean; muted: boolean; deaf: boolean }[]; others: string[]; guests?: { name: string; photo: string | null }[]; me: boolean } | null;
   }
   const dock = document.querySelector<HTMLElement>('[data-sdock]');
   const root = document.documentElement;
@@ -66,7 +66,7 @@
       $('[data-sdock-time]').textContent = liveFor(s.startedAt, Date.now());
       $('[data-sdock-title]').textContent = s.title;
       $('[data-sdock-n]').textContent = inCall === null ? `${s.people} ${s.people === 1 ? 'person' : 'people'}` : s.call!.me ? `${inCall} in the call` : inCall ? `${inCall} in the call · you’re not` : 'Nobody in the call yet';
-      const faces = (s.call?.members.length ? s.call.members : s.faces).slice(0, 3);
+      const there = s.call ? [...s.call.members, ...(s.call.guests ?? [])] : [], faces = (there.length ? there : s.faces).slice(0, 4);
       $('[data-sdock-faces]').replaceChildren(...faces.map((f) => { const i = document.createElement('i'); if (f.photo) i.style.backgroundImage = `url("${f.photo.replace(/"/g, '%22')}")`; else i.className = 'st-blank'; return i; }));
       $<HTMLAnchorElement>('[data-sdock-open]').href = s.href; $<HTMLAnchorElement>('[data-sdock-open]').title = `${s.role === 'host' ? 'Hosting' : 'In Session'}: ${s.title}`;
       const ret = $<HTMLAnchorElement>('[data-sdock-return]');
@@ -99,17 +99,17 @@
       if (!s || b.hasAttribute('data-busy')) return;
       const host = s.role === 'host';
       if (!(await confirmSheet(host
-        ? { title: 'End this session?', text: 'The call ends for everyone and the session leaves Live now.', yes: 'End session', no: 'Not now', danger: true }
-        : { title: 'Leave this session?', text: 'You step out and your spot goes back.', yes: 'Leave session', no: 'Not now' }))) return;
+        ? { title: 'End this Session?', text: 'The call ends for everyone.', yes: 'End Session', no: 'Not now', danger: true }
+        : { title: 'Leave this Session?', text: s.call?.me ? 'You leave the call in Discord too, and your spot opens up.' : 'Your spot opens up.', yes: 'Leave Session', no: 'Not now' }))) return;
       b.setAttribute('data-busy', '');
       try {
         const r = await fetch('/api/sessions/' + s.id, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: host ? 'cancel' : 'leave' }) });
-        const d = (await r.json().catch(() => ({}))) as { error?: string };
+        const d = (await r.json().catch(() => ({}))) as { error?: string; away?: boolean };
         if (!r.ok) throw new Error(d.error || 'Something went wrong. Try again.');
         draw(null); try { localStorage.removeItem('opus.sdock'); } catch { /* private window */ }
-        toast(host ? 'Session ended' : 'You left the session');
+        if (d.away === false) toast('Your spot is open again, but Discord still has you in the call. Leave it there too.', true); else toast(host ? 'Session ended' : 'You left the Session');
         // On the Session's own page, or in Sessions, the page settles on the new state.
-        if (location.pathname === s.href || new URLSearchParams(location.search).get('show') === 'sessions') location.reload();
+        if (location.pathname === s.href) location.reload(); // the Sessions page hears `opus:session-changed` by itself
       } catch (x) { toast((x as Error).message, true); }
       b.removeAttribute('data-busy');
     });
@@ -126,8 +126,8 @@
   .sdock__m { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: var(--fs-meta); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sdock__faces { display: inline-flex; flex: none; }
   .sdock__faces:empty { display: none; }
-  .sdock__faces i { width: 20px; height: 20px; border-radius: 50%; background: var(--surface-hover) center / cover no-repeat; box-shadow: 0 0 0 2px var(--fill); }
-  .sdock__faces i + i { margin-left: -6px; }
+  .sdock__faces i { width: 26px; height: 26px; border-radius: 50%; background: var(--surface-hover) center / cover no-repeat; box-shadow: 0 0 0 2px var(--fill); }
+  .sdock__faces i + i { margin-left: -8px; }
   .sdock__main { display: grid; gap: 3px; min-width: 0; color: inherit; text-decoration: none; border-radius: var(--r-sm); }
   .sdock__main:focus-visible, .sdock__min:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
   .sdock__acts { display: flex; gap: 8px; }
@@ -167,16 +167,14 @@
     html.is-signed-in.has-sdock:not(.sdock-min) { --tabs-h: 114px; }
     html.is-signed-in.has-sdock .rail { height: calc(58px + env(safe-area-inset-bottom)); }
     /* Sessions already opens on the active Session card: no second copy of it in the bar. */
-    html.is-signed-in.has-sdock:has(.world[data-sessions]) { --tabs-h: 58px; }
-    html:has(.world[data-sessions]) .sdock { display: none !important; }
     .is-signed-in .sdock { position: absolute; left: 0; right: 0; bottom: 100%; display: flex; align-items: center; gap: 10px; height: 56px; padding: 0 max(8px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left));
       background: var(--bg); border-top: 1px solid var(--line-faint); }
     .sdock__main { flex: 1; grid-template-columns: minmax(0, 1fr); gap: 1px; align-content: center; min-height: 44px; }
     .sdock__k { display: none; }
     .sdock__t { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sub); }
-    .sdock__t::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--now); box-shadow: 0 0 0 3px var(--now-soft); }
-    .sdock__m { padding-left: 16px; }
-    .sdock__faces { display: none; }
+    .sdock__t::before { content: ''; flex: none; width: 8px; height: 8px; margin-left: 3px; border-radius: 50%; background: var(--now); box-shadow: 0 0 0 3px var(--now-soft); }
+    .sdock__main { grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; } .sdock__m { display: contents; } .sdock__faces { grid-column: 1; grid-row: 1 / 3; align-self: center; } .sdock__t { grid-column: 2; grid-row: 1; } .sdock__m > [data-sdock-n] { grid-column: 2; grid-row: 2; overflow: hidden; text-overflow: ellipsis; }
+    .sdock__faces i:nth-child(n + 4) { display: none; }
     .sdock__acts .btn-app--ghost { display: none; }
     .sdock__ret { min-height: 36px; }
     .sdock__min { flex: none; width: 44px; height: 44px; }

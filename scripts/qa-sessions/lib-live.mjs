@@ -103,11 +103,16 @@ function reset() {
     `DELETE FROM open_session_invites WHERE session_id IN (SELECT id FROM open_sessions WHERE host_user_id IN ${inQa})`,
     `DELETE FROM open_session_joins WHERE session_id IN (SELECT id FROM open_sessions WHERE host_user_id IN ${inQa}) OR user_id IN ${inQa}`,
     `DELETE FROM open_sessions WHERE host_user_id IN ${inQa}`,
+    ...['session_people', 'discord_people', 'discord_sessions', 'session_rooms', 'discord_scope', 'discord_links'].map((t) => `DELETE FROM ${t}`),
+    `INSERT INTO discord_links (discord_id, user_id, linked_at) VALUES ${Object.entries(DC).map(([h, d]) => `('${d}', '${UID(h)}', 1)`).join(', ')}`,
     `DELETE FROM notifications WHERE user_id IN ${inQa}`,
     `DELETE FROM rate_limits WHERE key LIKE 'osession%' OR key LIKE 'discord-%'`,
   ]);
 }
 const made = [];
+/** The community's own category, chosen on Opus as one that holds Sessions (what an admin does at /account/access/discord). */
+const HALL = '820000000000000100';
+const openHall = async (skip = []) => { await ctl('seed', { channels: [{ id: HALL, type: 4, name: 'Voice Rooms' }] }); sql([`INSERT OR REPLACE INTO discord_scope (guild_id, categories, skip, updated_at) VALUES ('${GUILD}', '["${HALL}"]', '${JSON.stringify(skip)}', 1)`]); };
 
 const profiles = {};
 const PID = (h) => profiles[UID(h)];
@@ -132,4 +137,4 @@ Object.assign(profiles, Object.fromEntries(sql([`SELECT id, owner_user_id FROM p
   return { B, P, W, M };
 }
 
-export { BASE, MOCK, ROOT, CRED, UID, QA, inQa, GUILD, DISCORD_INVITE, DC, ALL_BOT, NO_ROLES, CONNECT, score, check, eq, sleep, wrangler, sql, kvPut, kvDel, kvList, linkMember, ctl, mockState, voice, voiceChannels, gwCtl, listenAs, ctxFor, get, post, act, active, room, until, startNow, reset, made, PID, prepare };
+export { HALL, openHall, BASE, MOCK, ROOT, CRED, UID, QA, inQa, GUILD, DISCORD_INVITE, DC, ALL_BOT, NO_ROLES, CONNECT, score, check, eq, sleep, wrangler, sql, kvPut, kvDel, kvList, linkMember, ctl, mockState, voice, voiceChannels, gwCtl, listenAs, ctxFor, get, post, act, active, room, until, startNow, reset, made, PID, prepare };

@@ -26,7 +26,7 @@ const LINES: [string, boolean][] = [
   ['Just got the masters back', false], [O + '/sessions/example01', false], ['On my way', true], ['https://example.com/reference-playlist', false], ['Happy to feature on it. What’s the timeline?', false],
 ];
 const sound: MsgCard = { kind: 'sound', href: '/sounds', title: 'Late Night (rough)', sub: 'Dre Halston', cover: '/images/scenic-cover.jpg', audio: { src: night, ms: 24_000, peaks: wave(160, 1) } };
-const session = (state: 'live' | 'upcoming' | 'ended'): MsgCard => ({ kind: 'session', href: '/world?show=sessions', title: 'Late Night Recording', sub: 'Hosted by Dre Halston', cover: null, session: { state, host: 'Dre Halston', faces: PICS.slice(0, 3).map((p) => '/images/placeholders/' + p + '.jpg'), count: 3, spots: 6, seat: state === 'live' ? 'invited' : null, when: 'Tonight, 9:00 PM', private: false } });
+const session = (state: 'live' | 'upcoming' | 'ended'): MsgCard => ({ kind: 'session', href: '/sessions', title: 'Late Night Recording', sub: 'Hosted by Dre Halston', cover: null, session: { state, host: 'Dre Halston', faces: PICS.slice(0, 3).map((p) => '/images/placeholders/' + p + '.jpg'), count: 3, spots: 6, seat: state === 'live' ? 'invited' : null, when: 'Tonight, 9:00 PM', private: false } });
 
 function person(i: number): Who {
   const first = FIRST[i % FIRST.length], last = LAST[(i * 7 + Math.floor(i / FIRST.length)) % LAST.length];

@@ -2,7 +2,8 @@
 /**
  * Start a Session. The screen is `StartSession.astro`; this page only gathers what it opens with. When the Session is
  * made the same page becomes its room (src/scripts/session-start.ts), so there is no second page to load.
- * Addresses that lead here with something already chosen: ?kind=place, ?studio=, ?demo=&request=, ?with=&thread=, ?private=1.
+ * Addresses that lead here with something already chosen: ?kind=place, ?studio=, ?demo=&request=, ?with=&thread=, ?private=1, ?with= alone (a connection),
+ * ?again=<a past Session>, ?when=later&day=YYYY-MM-DD.
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import StartSession from '@/components/sessions/StartSession.astro';
@@ -15,6 +16,8 @@ import { demosReady, sessionSeed } from '@/server/demos';
 import { PLACE_BY_ID } from '@/data/places';
 import { zoneAt } from '@/lib/tz-any';
 import { partnerOf } from '@/server/messages';
+import { startAgain } from '@/server/sessions-home';
+import { isDay } from '@/lib/booking-time';
 import '@/styles/app.css';
 import '@/styles/sessions.css';
 import '@/styles/room.css';
@@ -25,19 +28,24 @@ if (!user) return Astro.redirect('/sign-in?next=' + encodeURIComponent(here));
 const env = Astro.locals.runtime.env, db = env.DB, on = linkOn(env);
 const demoId = q.get('demo'), withHandle = q.get('with'), chat = q.get('thread'), preId = q.get('studio');
 // Everything at once: none of it needs another's answer.
-const [ready, more, profile, mine, likely] = await Promise.all([
+const [ready, more, profile, mine, known, again] = await Promise.all([
   sessionsReady(db), invitesReady(db), getMyProfile(db, user.id),
   on ? myDiscord(env, user.id) : null, likelyPeople(env, user, null, 12).catch(() => []),
+  q.get('again') ? startAgain(env, user, q.get('again')!).catch(() => null) : null,
 ]);
 const live = profile?.status === 'published';
-const kind = !more || q.get('kind') === 'place' ? 'place' as const : 'remote' as const;
+const kind = !more || (q.get('kind') ?? again?.kind) === 'place' ? 'place' as const : 'remote' as const;
+// Whoever was in that Session stands first, not chosen; then the people they usually make things with.
+const likely = again ? [...again.who.map((p) => known.find((k) => k.handle === p.handle) ?? p), ...known.filter((k) => !again.who.some((p) => p.handle === k.handle))].slice(0, Math.max(12, again.who.length)) : known;
+const asked = withHandle && !chat ? known.find((k) => k.handle === withHandle) : null;
+const day = isDay(q.get('day') ?? '') ? q.get('day') : null, later = q.get('when') === 'later' || !!day;
 const partner = async () => {
   const other = chat && withHandle && more ? await partnerOf(db, user.id, chat) : null;
   return other ? db.prepare("SELECT handle, display_name AS name, photo_key AS photo FROM profiles WHERE owner_user_id = ? AND handle = ? AND kind = 'musician' AND status = 'published'").bind(other, withHandle).first<{ handle: string; name: string; photo: string | null }>() : null;
 };
 const [face, pre, seed, mate] = await Promise.all([
   mine ? myDiscordFace(env, user.id, mine).catch(() => null) : null,
-  preId && more && kind === 'place' ? studioPick(env, preId).catch(() => null) : null,
+  (preId ?? again?.studioId) && more && kind === 'place' ? studioPick(env, (preId ?? again?.studioId)!).catch(() => null) : null,
   // A Session about a Sound carries it, with the person it is with already invited. Nothing here opens the Sound's files.
   DEMOS_ENABLED && demoId && more ? demosReady(db).then((ok) => (ok ? sessionSeed(db, user, demoId, q.get('request')) : null)).catch(() => null) : null,
   partner().catch(() => null),
@@ -57,10 +65,11 @@ if (can && on && mine && kind === 'remote') Astro.locals.runtime.ctx.waitUntil(w
         <article class="rm__room"><header class="rm__head"><h1 class="rm__title">{ready ? 'Your page comes first' : 'Sessions aren’t available right now'}</h1>{ready && <p class="rm__line">People see who is hosting before they come in.</p>}</header>
           {ready && <div class="rm__go"><a class="btn-app rm__cta" href={profile ? '/account/profile' : '/start'}>{profile ? 'Finish profile' : 'Set up profile'}</a></div>}</article>
       ) : (
-        <StartSession uid={user.id} name={profile.displayName} photo={photo} kind={kind} both={more} invites={more} placeId={profile.placeId}
-          title={(seed ? `${seed.title} Session` : `${profile.displayName}’s Session`).slice(0, 80)}
+        <StartSession uid={user.id} name={profile.displayName} photo={photo} kind={kind} both={more} invites={more} placeId={again?.placeId || profile.placeId}
+          again={again ? { note: again.note, lookingFor: again.lookingFor, people: again.people, all: again.who.length } : null} withOne={asked?.handle ?? null} later={later} day={day}
+          title={(again ? again.title : seed ? `${seed.title} Session` : `${profile.displayName}’s Session`).slice(0, 80)}
           tz={zoneAt(metro)} tzPlace={metro?.name ?? null}
-          discord={{ on, name: mine?.name ?? null, face }} likely={likely} closed={q.get('private') === '1'} next={here}
+          discord={{ on, name: mine?.name ?? null, face }} likely={likely} closed={q.get('private') === '1' || !!again?.closed} next={here}
           seed={seed} seedLine={seed ? { title: seed.title, href: '/sounds/' + seed.id, name: seed.invite?.name ?? null } : null} talk={talk} talkName={talk?.invite.name ?? null} pre={pre} />
       )}
     </div>

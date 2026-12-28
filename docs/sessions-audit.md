@@ -1,5 +1,7 @@
 # Sessions and Discord audit (2026-12-15)
 
+> Superseded in part on 2026-12-28: how rooms, access and people are kept, and what the bot needs, is `docs/sessions-home.md`.
+
 Superseded in part by `sessions-studio.md` (2026-12-25).
 
 Thread "Fix Sessions and live presence". Bogo's briefs of 2026-12-15: the Sessions functional audit and "Live Presence, Session Awareness & Discord Integration".

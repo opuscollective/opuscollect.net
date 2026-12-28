@@ -34,7 +34,7 @@ export function firstSteps(f: FirstFacts, intent = ''): FirstStep[] {
   const open: FirstStep[] = [
     ...make,
     { key: 'people', title: f.city ? 'Connect with someone in ' + f.city : 'Connect with someone', href: '/world', done: f.accepted > 0, ...(!f.accepted && f.asked ? { note: 'Request sent' } : {}) },
-    { key: 'session', title: 'Create in a Session', href: '/world?show=sessions', done: f.sessions > 0 },
+    { key: 'session', title: 'Create in a Session', href: '/sessions', done: f.sessions > 0 },
   ];
   const lead = LEADS[intent] ?? [];
   const rank = (s: FirstStep) => (s.done ? -1 : lead.includes(s.key) ? lead.indexOf(s.key) : 10);

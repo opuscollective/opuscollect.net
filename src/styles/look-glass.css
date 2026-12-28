@@ -12,7 +12,7 @@
   &[data-theme='light'] { --glass-tint: #ffffff; }
 
   /* ---------- groups and pictures ---------- */
-  & :is(.panel, .fa, .fr, .qa-tile, .qa-home__l .qa-it, .rows:not(.rows--plain), .sact) { box-shadow: var(--pane-edge); }
+  & :is(.panel, .fa, .fr, .qa-tile, .qa-home__l .qa-it, .rows:not(.rows--plain)) { box-shadow: var(--pane-edge); }
   & .pf-art, & :is(.fa__cover, .pdock__cover, .pnow__cover, .hj-t__pic, .dx-t) { box-shadow: inset 0 0 0 .5px rgb(255 255 255 / .1); }
   /* Anything that overlaps another picture must stay whole. */
   & .st-blank { background-color: color-mix(in srgb, var(--text) 9%, var(--bg)); }
@@ -91,7 +91,7 @@
   @media (max-width: 640px) {
     --tabs-h: calc(var(--bar-h) + 10px); --bar-x: 14px;
     &.has-sdock:not(.sdock-min) { --tabs-h: calc(var(--bar-h) + 74px); }
-    &.has-sdock:has(.world[data-sessions]) { --tabs-h: calc(var(--bar-h) + 10px); }
+    &.has-sdock:has(.sh[data-tab='live']) { --tabs-h: calc(var(--bar-h) + 10px); }
     & #app-rail { height: var(--bar-h); padding: 4px; bottom: var(--bar-b); border-radius: calc(var(--bar-h) / 2); right: calc(max(var(--bar-x), env(safe-area-inset-right)) + var(--bar-h) + 8px); }
     & #app-rail .rail__roomy { display: none; }
     & #app-rail .rail__i { border-radius: calc(var(--bar-h) / 2 - 4px); }

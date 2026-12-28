@@ -60,7 +60,7 @@ Invite-only rooms are hidden in Discord from the start, so they have no Lock. Th
 3. One pass against real Discord. Everything so far ran against `scripts/qa-sessions/mock-discord.mjs`. The preview already has Discord keys (seen 2026-12-25: its Discord sign-in answers with the app's address), so it acts on the real server; `<preview>/api/discord/linked` must be among the app's OAuth2 redirects. Bogo agreed to test Sessions there 2026-12-25. While testing, each tester switches off "Sessions from the server" on the LIVE site's `/account/discord`: production's five-minute check does not know a preview's room and would open a public Session under their name.
 4. Safari and a real iPhone, including the hand-over to the Discord app.
 
-No migration and no new paid service.
+No new paid service. Since 2026-12-28 rooms are kept in the database (migration 0056): `docs/sessions-home.md`.
 
 ## Checks
 

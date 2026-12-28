@@ -20,11 +20,16 @@
  * in memory, for a few minutes. If Discord refuses the intent, the connection goes back to voice only and the call
  * list is untouched.
  *
+ * Sessions follow Discord from here (session-sync.ts, 2026-12-28): a moment after anything changes, once a minute, and
+ * after every reconnect, the whole picture is handed over, one pass at a time. The Sessions page holds a socket here
+ * too (`home`), told only that something changed.
+ *
  * Only reachable through the Worker. If Discord refuses for good (bad token, intents), it stops trying for an hour
  * and the call list falls back to asking Discord every ten seconds, as before.
  */
 import type * as CF from '@cloudflare/workers-types';
 import { applyVoice, backoff, channelFact, sameFact, gatewayUrl, inChannel, intentsFor, snapshot, FATAL_CLOSE, GATEWAY_URL, INTENT_REFUSED, type ChannelFact, type RawChannel, type RawVoice, type VoiceMap } from '@/lib/discord-gateway';
+import { syncRooms } from './session-sync';
 import { studioFact, type StudioFact } from '@/lib/studio';
 
 declare const WebSocketPair: typeof CF.WebSocketPair;
@@ -36,6 +41,9 @@ const FATAL_MS = 3_600_000;
 const IDENTIFY_DAY = 150;
 /** A connection has to hold this long before earlier failures are forgiven (else a connect-then-drop loop retries every 2 s). */
 const STABLE_MS = 5 * 60_000;
+/** Several events close together (a move is two) are one pass, and with nothing happening there is still one a minute. */
+const SYNC_WAIT_MS = 1_200, SYNC_EVERY_MS = 60_000;
+const HOME = 'home';
 const SUBS_PER_CHANNEL = 200;
 /** A member is watched this long after their page last asked (pages ask every two minutes). */
 const WATCH_MS = 7 * 60_000;
@@ -75,6 +83,11 @@ export class GatewayRoom {
   /** Whether this connection was opened with the Presence intent. */
   private presence = false;
   private noPresenceUntil = 0;
+  private afk = '';
+  private syncing = false;
+  private syncAgain = false;
+  private syncAt = 0;
+  private syncTimer: { id: ReturnType<typeof setTimeout>; at: number } | null = null;
   /** When Discord was last asked about one member, so a page asking in a loop cannot flood the connection. */
   private askedAt = new Map<string, number>();
 
@@ -100,6 +113,7 @@ export class GatewayRoom {
     const url = new URL(req.url), t = Date.now();
     await this.load();
     if (url.pathname === '/gw/socket') return this.subscribe(req, url.searchParams.get('c') ?? '');
+    if (url.pathname === '/gw/news') { for (const s of this.ctx.getWebSockets(HOME)) try { s.send('v'); } catch { /* gone */ } return Response.json({ ok: true }); }
     const want = Number(url.searchParams.get('want') ?? 0), guild = url.searchParams.get('g') ?? '';
     // A member's own page asking about their own Discord: they are watched before the connection is (re)made, so it opens with the right intents.
     const who = url.pathname === '/gw/presence' ? url.searchParams.get('u') ?? '' : '';
@@ -127,7 +141,7 @@ export class GatewayRoom {
     }
     if (url.pathname === '/gw/channel') {
       const c = url.searchParams.get('c') ?? '', was = this.chans.get(c), q = url.searchParams;
-      if (was) this.chans.set(c, { name: q.get('name') ?? was.name, limit: q.has('limit') ? Number(q.get('limit')) || 0 : was.limit, locked: q.has('locked') ? q.get('locked') === '1' : was.locked });
+      if (was) this.chans.set(c, { ...was, name: q.get('name') ?? was.name, limit: q.has('limit') ? Number(q.get('limit')) || 0 : was.limit, locked: q.has('locked') ? q.get('locked') === '1' : was.locked });
       return Response.json({ ok: true });
     }
     if (url.pathname === '/gw/nudge') { const c = url.searchParams.get('c') ?? ''; if (ID.test(c)) this.notify([c]); return Response.json({ ok: true }); }
@@ -194,7 +208,31 @@ export class GatewayRoom {
     if (this.ws && this.ready && !this.presence && this.noPresenceUntil <= t && this.mayPresence(t) && this.watching(t) > 0) { this.drop(1000); this.notify(null); }
     if (!this.ws) { if (t >= this.retryAt) this.connect(t); }
     else if (beat && this.hello) this.beat();
+    if (this.ready && t - this.syncAt > SYNC_EVERY_MS) this.syncSoon(0);
     return true;
+  }
+
+  /** One pass in `ms`, unless an earlier one is already on its way. */
+  private syncSoon(ms = SYNC_WAIT_MS) {
+    const at = Date.now() + ms;
+    if (this.syncTimer) { if (this.syncTimer.at <= at) return; clearTimeout(this.syncTimer.id); }
+    this.syncTimer = { at, id: setTimeout(() => { this.syncTimer = null; void this.sync(); }, ms) };
+  }
+  /** The picture as it stands, handed to Sessions. Never two at once: what arrives meanwhile is the next pass. */
+  private async sync() {
+    if (!this.ready || !this.ws) return;
+    if (this.syncing) { this.syncAgain = true; return; }
+    this.syncing = true; this.syncAgain = false;
+    const t = Date.now();
+    try {
+      const out = await syncRooms(this.env, { guild: this.guild, at: t, afk: this.afk, chans: new Map(this.chans), people: [...this.voice.values()] }, t);
+      this.syncAt = t;
+      // Room pages were told when Discord spoke; what they need from the database exists only now.
+      if (out.changed) this.notify(null);
+      if (out.soon != null) this.syncSoon(out.soon);
+    } catch (e) { console.error('session sync', e); this.syncSoon(10_000); }
+    this.syncing = false;
+    if (this.syncAgain) this.syncSoon();
   }
 
   private connect(t: number) {
@@ -238,7 +276,7 @@ export class GatewayRoom {
     if (m.op !== 0) return;
     const d = (m.d ?? {}) as Record<string, unknown>;
     if (m.t === 'GUILD_CREATE' && String(d.id ?? '') === this.guild) {
-      this.voice = snapshot(d as never); this.ready = true; this.chans.clear();
+      this.voice = snapshot(d as never); this.ready = true; this.afk = String(d.afk_channel_id ?? ''); this.syncSoon(200); this.chans.clear();
       for (const c of Array.isArray(d.channels) ? (d.channels as RawChannel[]) : []) { const f = channelFact(c, this.guild); if (f) this.chans.set(String(c.id), f); }
       this.since = t; this.lastAck = t;
       if (this.fatal) this.clearFail();
@@ -259,14 +297,16 @@ export class GatewayRoom {
       const asked = [...(Array.isArray(d.members) ? d.members : []).map((x) => String((x as { user?: { id?: unknown } })?.user?.id ?? '')), ...(Array.isArray(d.not_found) ? d.not_found.map(String) : [])];
       for (const id of asked) if (!seen.has(id) && (this.watch.get(id) ?? 0) > t) this.facts.set(id, { id, app: null, live: false, at: t });
     } else if (m.t === 'VOICE_STATE_UPDATE' && String(d.guild_id ?? '') === this.guild) {
-      if (this.ready) this.notify(applyVoice(this.voice, d as RawVoice));
+      if (this.ready) { const hit = applyVoice(this.voice, d as RawVoice); if (hit.length) { this.notify(hit); this.syncSoon(); } }
     } else if ((m.t === 'CHANNEL_CREATE' || m.t === 'CHANNEL_UPDATE') && String(d.guild_id ?? '') === this.guild) {
       // Someone renamed, resized or locked a room in Discord itself (or this is the echo of what Opus just did).
       const id = String(d.id ?? ''), f = channelFact(d as RawChannel, this.guild);
-      if (f && !sameFact(this.chans.get(id), f)) { this.chans.set(id, f); this.notify([id]); }
+      if (f && !sameFact(this.chans.get(id), f)) { this.chans.set(id, f); this.notify([id]); this.syncSoon(); }
+    } else if (m.t === 'GUILD_UPDATE' && String(d.id ?? '') === this.guild) {
+      this.afk = String(d.afk_channel_id ?? '');
     } else if (m.t === 'CHANNEL_DELETE' && String(d.guild_id ?? '') === this.guild) {
       const id = String(d.id ?? '');
-      if (this.chans.delete(id)) { this.gone.add(id); if (this.gone.size > 200) this.gone = new Set([...this.gone].slice(-100)); this.notify([id]); }
+      if (this.chans.delete(id)) { this.gone.add(id); if (this.gone.size > 200) this.gone = new Set([...this.gone].slice(-100)); this.notify([id]); this.syncSoon(300); }
     } else if (m.t === 'GUILD_DELETE' && String(d.id ?? '') === this.guild) {
       this.ready = false; this.voice.clear(); this.notify(null);
     }
@@ -307,11 +347,11 @@ export class GatewayRoom {
 
   private subscribe(req: Request, channel: string): Response {
     if (req.headers.get('upgrade')?.toLowerCase() !== 'websocket') return new Response('Expected a WebSocket', { status: 426 });
-    if (!ID.test(channel)) return new Response('Not found', { status: 404 });
-    const mine = this.ctx.getWebSockets('c:' + channel);
-    for (const old of mine.slice(0, Math.max(0, mine.length - SUBS_PER_CHANNEL + 1))) try { old.close(4000, 'Too many'); } catch { /* gone */ }
+    if (!ID.test(channel) && channel !== HOME) return new Response('Not found', { status: 404 });
+    const tag = channel === HOME ? HOME : 'c:' + channel, mine = this.ctx.getWebSockets(tag);
+    for (const old of mine.slice(0, Math.max(0, mine.length - (channel === HOME ? 2000 : SUBS_PER_CHANNEL) + 1))) try { old.close(4000, 'Too many'); } catch { /* gone */ }
     const pair = new WebSocketPair();
-    this.ctx.acceptWebSocket(pair[1], ['c:' + channel]);
+    this.ctx.acceptWebSocket(pair[1], [tag]);
     pair[1].serializeAttachment({ gw: 1 });
     return new Response(null, { status: 101, webSocket: pair[0] } as ResponseInit);
   }

@@ -43,7 +43,7 @@ await shot('dock-desktop-1440.png', 1440, 900, '/discover', bs);
 await shot('dock-phone-390.png', 390, 844, '/discover', bs, { mobile: true });
 await shot('session-desktop-1440.png', 1440, 900, `/sessions/${id}`, bs, { full: true });
 await shot('session-phone-390.png', 390, 844, `/sessions/${id}`, bs, { mobile: true, full: true });
-await shot('sessions-top-phone-390.png', 390, 844, '/world?show=sessions', bs, { mobile: true, wait: 5000 });
+await shot('sessions-top-phone-390.png', 390, 844, '/sessions', bs, { mobile: true, wait: 5000 });
 await shot('connect-phone-390.png', 390, 844, `/sessions/connect?next=/sessions/${id}`, ms, { mobile: true });
 await browser.close();
 // leave the fixture clean

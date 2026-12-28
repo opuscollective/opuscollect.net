@@ -6,14 +6,15 @@
 import { keepForm } from '@/scripts/interact/drafts';
 import { localDay } from '@/lib/booking-time';
 import { esc } from '@/lib/html';
-import { clockText, dayName } from '@/lib/when';
+import { clockText, dayName, firstWhen } from '@/lib/when';
 import { facePic } from '@/lib/person';
 import { roomIcon as ic } from '@/lib/room-icons';
 import { ROOM_MAX, ROOM_MIN } from '@/lib/session-room';
+import { ACCESS, isAccess, type Access } from '@/lib/session-sync';
 import type { RoomView } from '@/lib/room-view';
 import { fillClocks } from '@/scripts/clock';
 import { studioCard, studioPreview, studioRow, type Studio, type StudioInfo } from '@/scripts/studio-pick';
-import { mountWhen } from '@/scripts/when';
+import { mountWhen, myZone } from '@/scripts/when';
 import { fluid, mountRoom, picker, roomApi, sheet, wireStepper, type Pick, type Room, type RoomApi } from './session-room';
 
 type Seed = { id: string; closed: boolean; requestId: string | null; invite: Pick | null };
@@ -41,6 +42,8 @@ export function mountStart(form: HTMLFormElement, api: StartApi = startApi): voi
   const invited = new Map<string, Pick>(), err = $('[data-err]')!, go = $<HTMLButtonElement>('[data-go]')!, opts = $<HTMLDialogElement>('[data-opts]')!, title = $<HTMLTextAreaElement>('[name="title"]')!;
   const seed = parse<Seed>(form.dataset.seed), talk = parse<{ chat: string; invite: Pick }>(form.dataset.chat);
   const remote = () => form.dataset.kind === 'remote', now = () => remote() && radio('start') !== 'later';
+  // A room in the world has no door Discord could hold open, so there the host always answers.
+  const access = (): Access => { const a = radio('access'); return !isAccess(a) || (a === 'open' && !remote()) ? 'ask' : a; };
   const say = (t: string) => { err.textContent = t; };
   let studio: Studio | null = null;
 
@@ -53,7 +56,7 @@ export function mountStart(form: HTMLFormElement, api: StartApi = startApi): voi
 
   // ---- When: one line, already answered. An online Session keeps the clock of the host's own city, a studio keeps its own.
   const home = { tz: form.dataset.tz || undefined, place: form.dataset.tzPlace || null };
-  const when = mountWhen($('[data-when-picker]')!, { tz: home.tz, place: home.place, changed: () => { say(''); tick(); } });
+  const when = mountWhen($('[data-when-picker]')!, { tz: home.tz, place: home.place, value: form.dataset.day ? { ...firstWhen(Date.now(), home.tz ?? myZone()), day: form.dataset.day } : undefined, changed: () => { say(''); tick(); } });
   let there: { tz: string; place: string } | null = null;
   const clocks = () => { const z = remote() ? null : there; when.zone(z?.tz ?? home.tz ?? when.tz(), z ? z.place : home.place); when.others([...invited.values()].filter((p) => p.tz).map((p) => ({ tz: p.tz!, place: p.city, name: p.name.split(' ')[0] }))); };
 
@@ -65,7 +68,7 @@ export function mountStart(form: HTMLFormElement, api: StartApi = startApi): voi
     // The date stands on the screen for a place, and inside the options for a call that starts later.
     const at = r ? $('[data-when-later]')! : $('[data-when-place]')!; if (box.parentElement !== at) at.append(box);
     const people = Number(val('people')) || 5, w = when.value(), day = `${dayName(w.day, localDay(Date.now(), when.tz()), true)}, ${clockText(w.start)}`;
-    $('[data-sum]')!.textContent = [radio('visibility') === 'invite' ? 'Invite only' : 'Anyone can ask', `${people} people`, ...(r ? [later ? day : 'Now'] : [])].join(' · ');
+    $('[data-sum]')!.textContent = [ACCESS[access()].name, `${people} people`, ...(r ? [later ? day : 'Now'] : [])].join(' · ');
     if (!form.hasAttribute('data-starting')) go.querySelector('span')!.textContent = now() ? 'Start Session' : 'Open Session';
   };
   form.addEventListener('input', tick); form.addEventListener('change', tick);
@@ -97,7 +100,10 @@ export function mountStart(form: HTMLFormElement, api: StartApi = startApi): voi
   };
   if (seed?.invite) invited.set(seed.invite.handle, seed.invite);
   if (talk) invited.set(talk.invite.handle, talk.invite);
+  const one = likely.find((p) => p.handle === form.dataset.with); if (one) invited.set(one.handle, one);
   drawPeople(); clocks();
+  // Start again: the people from last time, in one press. Nobody is asked until the Session starts.
+  $('[data-all]')?.addEventListener('click', (e) => { for (const p of likely.slice(0, Number(form.dataset.again) || 0)) invited.set(p.handle, p); (e.currentTarget as HTMLElement).hidden = true; drawPeople(); clocks(); tick(); });
   $('[data-find]')?.addEventListener('click', () => {
     const d = sheet('Invite', '<div data-pick></div>');
     picker(d.querySelector('[data-pick]')!, api, null, (p, b) => { invited.set(p.handle, p); b.textContent = 'Added'; b.disabled = true; drawPeople(); clocks(); tick(); }, (h) => invited.has(h));
@@ -157,10 +163,10 @@ export function mountStart(form: HTMLFormElement, api: StartApi = startApi): voi
   opts.querySelectorAll('[data-opts-x]').forEach((b) => b.addEventListener('click', () => opts.close()));
   opts.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') { e.preventDefault(); opts.close(); } });
   wireStepper(opts.querySelector('.rm-step')!, Number(val('people')) || 5, ROOM_MIN, ROOM_MAX, (n) => { f('people')!.value = String(n); tick(); });
-  if ((seed && (seed.closed || seed.invite)) || talk || form.hasAttribute('data-private')) { const i = form.querySelector<HTMLInputElement>('input[name="visibility"][value="invite"]'); if (i) i.checked = true; }
+  if ((seed && (seed.closed || seed.invite)) || talk || form.hasAttribute('data-private')) { const i = form.querySelector<HTMLInputElement>('input[name="access"][value="private"]'); if (i) i.checked = true; }
   tick();
 
-  const sent = !api.live || seed || talk ? () => undefined : keepForm(form, form.dataset.uid, 'session.start', ['title', 'note', 'lookingFor']);
+  const sent = !api.live || seed || talk || form.dataset.again !== undefined ? () => undefined : keepForm(form, form.dataset.uid, 'session.start', ['title', 'note', 'lookingFor']);
   grow();
   // One press is one Session, even if the answer is lost and the press is repeated.
   const once = crypto.randomUUID?.() ?? String(Date.now()) + Math.random();
@@ -175,7 +181,7 @@ export function mountStart(form: HTMLFormElement, api: StartApi = startApi): voi
     const isNow = now(), rem = remote();
     const body = { title: val('title'), note: val('note'), lookingFor: val('lookingFor'), now: isNow, date: val('date'), time: val('time'), endTime: val('endTime'), spots: String((Number(val('people')) || 5) - 1),
       where: rem ? 'remote' : 'place', studioId: rem ? '' : studio?.id ?? '', placeId: typed ? val('placeId') : '', studio: typed ? val('studio') : '', address: typed && val('studio') ? val('address') : '',
-      visibility: radio('visibility') || 'public', invite: [...invited.keys()], demoId: seed?.id ?? '', demoRequest: seed?.requestId ?? '', key: once };
+      access: access(), invite: [...invited.keys()], demoId: seed?.id ?? '', demoRequest: seed?.requestId ?? '', key: once };
     quiet(true); go.querySelector('span')!.textContent = isNow ? 'Opening your room' : 'Saving';
     let d: Created;
     try { d = await api.create(body); } catch { d = { ok: false, error: 'You’re offline. Nothing was started.' }; }

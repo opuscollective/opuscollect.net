@@ -22,10 +22,10 @@ const path = (Astro.originPathname || Astro.url.pathname).replace(/\/$/, '') || 
 const under = (r: string) => path === r || path.startsWith(r + '/');
 
 // The pages a tab opens carry no Back. Everything deeper does.
-const ROOTS: Record<string, string> = { '/account/world': 'Home', '/world': 'World', '/search': 'Discover' };
+const ROOTS: Record<string, string> = { '/account/world': 'Home', '/world': 'World', '/sessions': 'Sessions', '/search': 'Discover' };
 const root = ROOTS[path]; // your own profile is one too; the bar learns that from the address (AppRail's __railMe sets data-own)
 // Where Back goes when there is no page behind this one (a link opened from outside, a fresh tab).
-const parent = path === '/sounds' || path === '/demos' ? '/search' : under('/demos') || under('/sounds') ? '/sounds' : under('/sessions') ? '/world?show=sessions' : path === '/network' ? '/me'
+const parent = path === '/sounds' || path === '/demos' ? '/search' : under('/demos') || under('/sounds') ? '/sounds' : under('/sessions') ? '/sessions' : path === '/network' ? '/me'
   : ['/account', '/works', '/events', '/business', '/bookings', '/clans/mine', '/clans/new', '/world/cities', '/party'].some(under) ? '/me' : '/world';
 const label = root ?? title ?? 'Opus';
 ---
@@ -85,17 +85,8 @@ const label = root ?? title ?? 'Opus';
         io.observe(h1);
       }
     };
-    // Sessions is World's other face: the bar says which one is showing.
-    let seen: MutationObserver | null = null;
-    const face = () => {
-      seen?.disconnect(); seen = null;
-      const world = document.querySelector<HTMLElement>('[data-world]');
-      if (!world?.querySelector('[data-sessions-panel]')) return;
-      const name = () => { t.textContent = world.hasAttribute('data-sessions') ? 'Sessions' : (t.dataset.label ?? 'World'); };
-      seen = new MutationObserver(name); seen.observe(world, { attributes: true, attributeFilter: ['data-sessions'] }); name();
-    };
-    title(); face();
-    addEventListener('opus:page', () => { title(); face(); }); // a change of page without a reload
+    title();
+    addEventListener('opus:page', title); // a change of page without a reload
   }
 
   // ---- Typing: the tab bar steps aside while the keyboard is up, so a form keeps the whole screen (and on Android the
@@ -183,7 +174,6 @@ const label = root ?? title ?? 'Opus';
     /* World's list ends above its floating Map button. */
     .is-signed-in .world[data-view='list'] .world__panel { padding-bottom: 76px; }
     /* One title, one way back: the bar already says Sessions, and its Back is the way out of a Demo. */
-    .is-signed-in .wses__title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .is-signed-in .dm__back { display: none; }
     /* Messages' own Back is a full-size target. */
     .is-signed-in .om__head .om__icon { min-width: 44px; min-height: 44px; }

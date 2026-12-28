@@ -8,7 +8,7 @@
  * a role or a channel, edits one that exists, or messages anyone. What is chosen is one KV document, `dc:server:v1`.
  */
 import { discordFetch } from './discord';
-import { botUserId, guildId, linkOn, linkedMembers, myDiscord } from './discord-link';
+import { botUserId, guildId, holderOf, linkOn, linkedMembers, myDiscord } from './discord-link';
 import { hiddenOwners, publicMusicians } from './directory';
 import { getPageConfig } from './page-config';
 import { earlyAccess, findInvite, newCode } from './access';
@@ -196,7 +196,7 @@ export const CARD = 'dc:card:';
 /** The Opus member behind a Discord id, only if both sides of the link agree, the account is in and access hasn't ended. */
 export async function memberOf(env: Env, discordId: string): Promise<{ id: string; name: string; shown: boolean } | null> {
   if (!ID.test(discordId)) return null;
-  const userId = await env.WAITLIST.get(`dc:d:${discordId}`);
+  const userId = await holderOf(env, discordId);
   if (!userId) return null;
   const [mine, u, out, card] = await Promise.all([
     myDiscord(env, userId),
@@ -249,7 +249,7 @@ export async function doorFor(env: Env, who: { id: string; name: string; roles: 
   const none = { path: null, used: false }, set = await serverSettings(env), db = env.DB;
   if (!earlyAccess(env) || !set.door || !set.map.core || !who.roles.includes(set.map.core) || !(await hasTable(db, 'access_invites'))) return none;
   if (!(await db.prepare("SELECT id FROM users WHERE id = ? AND role = 'admin'").bind(set.door.by).first())) return none;
-  for (const owner of await Promise.all([env.WAITLIST.get(`dc:d:${who.id}`), env.WAITLIST.get(WAS + who.id)])) {
+  for (const owner of await Promise.all([holderOf(env, who.id), env.WAITLIST.get(WAS + who.id)])) {
     if (owner && await db.prepare('SELECT 1 FROM users WHERE id = ?').bind(owner).first()) return none;
   }
   const t = now(), theirs = 'Discord:%(' + who.id + ')';
@@ -325,7 +325,7 @@ export async function sweepRoles(env: Env, t = now()): Promise<number> {
   if (tick % 6 === 0) {
     const { keys } = await env.WAITLIST.list({ prefix: 'dc:clear:', limit: 3 });
     for (const k of keys) {
-      const id = k.name.slice(9), back = await env.WAITLIST.get(`dc:d:${id}`);
+      const id = k.name.slice(9), back = await holderOf(env, id);
       // Linked again, or linked still but out of Opus: bring that member in line instead. The note goes only once it is done.
       if (back ? await syncMember(env, back) : await apply(env, id, new Set(), set).catch(() => false)) await env.WAITLIST.delete(k.name);
     }
