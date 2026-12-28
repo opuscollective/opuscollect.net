@@ -578,12 +578,22 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - The sticky tabs stand at z-index 20 and the header's menus at 30; a new menu in the header goes at 30 too.
 - Checks: `scripts/qa-profiles/blueprint.mjs`, `blueprint-review.mjs`, `menus.mjs`. Chromium only.
 
+## Explore (Bogo 2026-12-28; PREVIEW ONLY until he picks a direction; full detail `docs/explore.md`)
+- His words: "transition Search into Explore, with powerful universal search built into the experience"; "All recommendations must use real platform data"; "Home is where I see what the people I know are doing. Explore is where I find the people I should know." Once `EXPLORE_LIVE` is true this wins over every Search and Discover text in this file.
+- **Three directions** at `/lab/explore?x=a|b|c` (Stage, Front page, Wall). My recommendation: B. The real page is `/explore`; while `EXPLORE_LIVE` is false only admins open it on production and `/search` is unchanged.
+- **The unit is a person with their work attached**: one true reason, something to play, one action. A part with too little to say is not drawn. No trending until the rule in the doc is met. Nothing about what anyone looks at is stored.
+- **One engine**: rules in `src/lib/explore.ts` and `explore-search.ts`, data in `src/server/explore.ts`, markup in `explore-html.ts`. Anything that depends on the reader is read on every request, never held.
+- My choices, unconfirmed: filters from six results, saved releases in KV and on Home's Saved tab, the 20 second hold on public facts.
+- Checks: `scripts/qa-explore/verify.mjs`. Chromium only.
+
 ## Native integration (Bogo 2026-12-25; long-term roadmap, NOTHING BUILT; `docs/native-integration.md`)
 - Dynamic Island, Live Activities, widgets, push, calendar and deep links will read **one activity lifecycle** (requested, upcoming, active, ending, completed, canceled), derived from start, end, status and now, with one adapter per kind. Never a separate system per feature.
 - **Rule for new work now**: anything with a time has a start, an end where known, a zone, a status and a permanent address, announces itself through `notify()`, and appears in the calendar feed.
 - Do not start a native app or imitate system surfaces inside the website.
 
 # Part 2 — Reference and decision history
+
+- 2026-12-28 (11:00 AM CT): Bogo: Search "accomplishes very little"; rethink it as Explore, with three directions and a recommendation. Built on a preview (Part 1, "Explore"). Nothing in production changed.
 
 - 2026-12-26 (5:03 PM CT): Bogo: "The new profile direction is significantly better. Preserve this foundation and refine it further." Three numbers, no About, text posts designed, two ways to read Posts. Supersedes the four numbers and the About sheet. My choices, unconfirmed: one view button instead of a pair, carousels in Home too, old About facts kept in Edit profile, the linked Spotify artist as a plain icon without "Self-reported".
 

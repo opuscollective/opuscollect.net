@@ -81,6 +81,12 @@ export const FEED_ENABLED = true;
  */
 export const DISCOVER_ENABLED = true;
 /**
+ * Explore (`/explore`, docs/explore.md; Bogo 2026-12-28) takes Search's place when this is true: the bar and the phone tab
+ * say Explore and `/search` leads there with its query. While false nothing about Search changes, and on production only
+ * an admin can open `/explore` (previews: everyone), so it can be judged with real members before anybody else sees it.
+ */
+export const EXPLORE_LIVE: boolean = false;
+/**
  * Where a signed-in member lands (`/`, after signing in with no destination of their own). Bogo 2026-12-14: Home is the
  * landing and the first phone tab (Home, Search, World, Demos, Sessions); a sign-in that came from a shared link keeps
  * its `next` destination. Supersedes "Home gives up its tab" above.

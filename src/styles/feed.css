@@ -334,3 +334,6 @@ dialog.fpv[open] { display: grid; place-items: center; }
 [data-run] { overflow-anchor: none; }
 @media (max-width: 960px) { .fpg__top { display: none; } }
 @media (min-width: 961px) { html.is-signed-in:has(.fpg--run) body::before { content: none; } .fpg--run .fpg__top { position: sticky; top: 0; z-index: 5; margin-inline: -16px; padding: 14px 16px 6px; background: linear-gradient(var(--bg) 72%, transparent); } }
+
+/* Saved releases, over the saved posts. */
+.fd-kept { margin-bottom: 28px; } .fd-kept a { display: grid; width: 132px; color: inherit; text-decoration: none; line-height: 1.35; } .fd-kept img { width: 132px; height: 132px; object-fit: cover; margin-bottom: 8px; border-radius: var(--r-md); background: var(--fill); } .fd-kept :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .fd-kept b { font-size: var(--fs-sub); font-weight: var(--fw-ui); } .fd-kept small { font-size: var(--fs-meta); color: var(--text-2); }

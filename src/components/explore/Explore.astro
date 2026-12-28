@@ -1,0 +1,33 @@
+---
+/** Explore: the field and its three states (src/lib/explore-html.ts draws, src/scripts/explore.ts moves). The opening is
+ *  made on the server, so the first thing seen is people, never a spinner. Mounted by the page that uses it. */
+import { openingHtml, XI, type Direction } from '@/lib/explore-html';
+import type { XPage } from '@/lib/explore';
+import '@/styles/explore.css';
+interface Props { page: XPage; x: Direction }
+const { page, x } = Astro.props;
+// The page's own facts, for the browser: only what is already drawn on it. "<" is written so that it can never close the tag.
+const data = JSON.stringify(page).replaceAll('<', '\\u003c');
+---
+<div class="xp" data-explore data-x={x} data-state="open">
+  <h1 class="sr-only">Explore</h1>
+  <search class="xp__head" data-xhead>
+    <div class="xp__field">
+      <Fragment set:html={XI.find} />
+      <input type="search" name="q" placeholder="Search people, sounds, places" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Search Opus" data-xfield />
+      <button class="x-ic" type="button" aria-label="Clear" data-xclear hidden set:html={XI.x} />
+    </div>
+    <button class="xp__cancel" type="button" data-xcancel hidden>Cancel</button>
+  </search>
+  <p class="sr-only" role="status" data-xsaid></p>
+  <div class="xp__comp" data-xcomp hidden></div>
+  <div class="xp__state" data-xopening set:html={openingHtml(x, page)} />
+  <div class="xp__state" data-xfocus hidden></div>
+  <div class="xp__state xp__results" data-xresults hidden></div>
+</div>
+<dialog class="sheet" id="x-filters" aria-labelledby="x-filters-t">
+  <header class="sheet__head"><h2 id="x-filters-t">Filters</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close" set:html={XI.x} /></header>
+  <div class="sheet__body" data-xsheet></div>
+  <footer class="sheet__foot"><button class="btn-app btn-app--block" type="button" data-sheet-close data-xshow>Show results</button></footer>
+</dialog>
+<script type="application/json" data-explore-page set:html={data} is:inline />

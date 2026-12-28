@@ -14,7 +14,7 @@ export type { Hit, SearchResult };
 /** The pin a place carries where other results carry a picture. */
 export const PIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.200-7-11.500a7 7 0 0 1 14 0C19 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg>';
 
-const townHit = (t: { name: string; region: string; country: string; lat: number; lng: number }): Hit => {
+export const townHit = (t: { name: string; region: string; country: string; lat: number; lng: number }): Hit => {
   // One of Opus's own cities has a page of its own; any other town is opened at its own point.
   const own = CITIES.find((c) => foldGeo(c.name) === foldGeo(t.name) && kmBetween(c, t) < 25);
   return { key: 'place:' + (own ? citySlug(own.name) : t.name + ':' + t.lat + ',' + t.lng), type: 'places', title: own?.name ?? t.name,

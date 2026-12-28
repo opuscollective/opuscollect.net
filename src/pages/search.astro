@@ -12,6 +12,7 @@ import Atmosphere from '@/components/ui/Atmosphere.astro';
 import { lookingLine } from '@/lib/discover';
 import { SCOPES } from '@/lib/discover-search';
 import { soundCover } from '@/lib/sound-cover';
+import { EXPLORE_LIVE } from '@/lib/features';
 import { INTENTS } from '@/lib/intent';
 import { discover, type DemoItem } from '@/server/discover';
 import { liveNow } from '@/server/circle';
@@ -20,6 +21,7 @@ import '@/styles/app.css';
 import '@/styles/discover.css';
 export const prerender = false;
 
+if (EXPLORE_LIVE) return Astro.redirect('/explore' + Astro.url.search);
 const user = Astro.locals.user;
 if (!user) return Astro.redirect('/sign-in?next=' + encodeURIComponent('/search' + Astro.url.search));
 const env = Astro.locals.runtime.env;

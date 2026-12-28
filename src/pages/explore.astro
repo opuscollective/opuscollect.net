@@ -1,0 +1,52 @@
+---
+/**
+ * Explore: what is beyond the member's own network, with the search for all of Opus in it (docs/explore.md; Bogo
+ * 2026-12-28). `?x=a|b|c` picks one of the three directions while he is choosing. Nothing on this page is an example:
+ * data and its rules are src/server/explore.ts, order is src/lib/explore.ts, markup is src/lib/explore-html.ts.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Explore from '@/components/explore/Explore.astro';
+import { EXPLORE_LIVE } from '@/lib/features';
+import type { Direction } from '@/lib/explore-html';
+import { explorePage } from '@/server/explore';
+import '@/styles/app.css';
+export const prerender = false;
+const user = Astro.locals.user, env = Astro.locals.runtime.env, q = Astro.url.searchParams.get('x') ?? '';
+if (!user) return Astro.redirect('/sign-in?next=' + encodeURIComponent('/explore' + Astro.url.search));
+if (!EXPLORE_LIVE && env.SITE_ENV !== 'preview' && env.SITE_ENV !== 'development' && user.role !== 'admin') return Astro.redirect('/search' + Astro.url.search);
+const x = (['a', 'b', 'c'].includes(q) ? q : 'b') as Direction;
+const page = await explorePage(env, user).catch((e) => { console.error('explore', e); return null; });
+if (!page) Astro.response.status = 503;
+---
+<BaseLayout title="Explore" noindex hideFooter>
+  <section class="app">
+    {page ? <Explore page={page} x={x} /> : <div class="state"><h2>Explore didn’t load.</h2><p>Nothing is lost. Try again in a moment.</p><div class="state__acts"><a class="btn-app" href="/explore">Try again</a></div></div>}
+  </section>
+</BaseLayout>
+<script>
+  import { mountExplore, type Answer } from '@/scripts/explore';
+  import { geoTowns } from '@/scripts/geo-lookup';
+  import { foldGeo } from '@/lib/geo-place';
+  import { townHit } from '@/scripts/search-client';
+  import { find } from '@/scripts/play-preview';
+  import type { XPage } from '@/lib/explore';
+  import type { XRow } from '@/lib/explore-search';
+  const root = document.querySelector<HTMLElement>('[data-explore]'), data = document.querySelector('[data-explore-page]')?.textContent;
+  /** A town nobody here is in yet still opens in World: the bundled list answers when Opus itself knows no such place. */
+  async function towns(q: string, res: Answer): Promise<Answer> {
+    if (q.trim().length < 3 || res.chips.length || res.sections.some((s) => s.type === 'place') || res.top?.type === 'place') return res;
+    const list = (await geoTowns(q, 3).catch(() => [])).filter((t) => !res.total || foldGeo(t.name) === foldGeo(q));
+    const rows = list.map((t): XRow => { const h = townHit(t); return { key: h.key, type: 'place', title: h.title, sub: h.sub, href: h.href, img: null, round: false }; });
+    return rows.length ? { ...res, near: null, total: res.total + rows.length, sections: [...res.sections, { type: 'place', label: 'Places', total: rows.length, rows }] } : res;
+  }
+  if (root && data) mountExplore(root, JSON.parse(data) as XPage, {
+    ask: async (a, settled, signal) => {
+      const p = new URLSearchParams({ q: a.q }); if (a.type) p.set('type', a.type); if (a.on.length) p.set('on', a.on.join('|')); if (settled) p.set('count', '1');
+      const r = await fetch('/api/explore?' + p, { credentials: 'same-origin', signal });
+      if (!r.ok) throw new Error('search');
+      const res = (await r.json()) as Answer;
+      return a.type && a.type !== 'place' ? res : towns(a.q, res);
+    },
+    clip: find,
+  });
+</script>

@@ -11,7 +11,7 @@
  * Badges are the header's own real counts (data-hdr-msg, data-hdr-home; see SiteHeader's unread script), drawn by src/lib/badge.ts.
  */
 import OpusMark from '../ui/OpusMark.astro';
-import { HAPPENING_ENABLED, DISCOVER_ENABLED } from '@/lib/features';
+import { HAPPENING_ENABLED, DISCOVER_ENABLED, EXPLORE_LIVE } from '@/lib/features';
 import { DEMOS_ENABLED } from '@/lib/demos';
 import { SOUNDS_ENABLED } from '@/lib/sounds';
 import ThemeSwitch from '../ui/ThemeSwitch.astro';
@@ -45,7 +45,7 @@ const at = {
   // Sounds (was Demos): both addresses keep it lit, and so does a Sound's own page at /<handle>/sounds/<slug>.
   demos: under('/demos', '/sounds') || /^\/[^/]+\/(sounds|demos)\/[^/]+$/.test(path),
   messages: under('/messages'),
-  search: under('/search', '/discover'),
+  search: under('/search', '/discover', '/explore'),
   sessions: under('/sessions'),
   future: under('/future'),
 };
@@ -74,9 +74,9 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
     <span class="rail__l">Home</span>
   </a>
   {/* Search is also what Discover was (Bogo 2026-12-23): the field, and suggested content under it. Cmd/Ctrl+K opens the same search over any page. */}
-  {DISCOVER_ENABLED && <a aria-label="Search and Discover" aria-keyshortcuts="Meta+K Control+K" data-tip="Search" class="rail__i" data-go="search" href="/search" aria-current={cur(at.search)} data-rail-search-open>
+  {DISCOVER_ENABLED && <a aria-label={EXPLORE_LIVE ? 'Explore' : 'Search and Discover'} aria-keyshortcuts="Meta+K Control+K" data-tip={EXPLORE_LIVE ? 'Explore' : 'Search'} class="rail__i" data-go="search" href={EXPLORE_LIVE ? '/explore' : '/search'} aria-current={cur(at.search)} data-rail-search-open>
     <span class="rail__ic"><Fragment set:html={ic('search')} /></span>
-    <span class="rail__l">Search</span>
+    <span class="rail__l">{EXPLORE_LIVE ? 'Explore' : 'Search'}</span>
     <kbd class="rail__kbd rail__desk" aria-hidden="true" data-rail-kbd></kbd>
   </a>}
   <a aria-label="World" data-tip="World" class="rail__i" data-go="world" href="/world" aria-current={cur(at.world)}>
