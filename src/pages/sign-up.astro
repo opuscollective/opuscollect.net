@@ -7,6 +7,7 @@ import ConfirmCode from '@/components/auth/ConfirmCode.astro';
 import WayNote from '@/components/auth/WayNote.astro';
 import DiscordContinue from '@/components/auth/DiscordContinue.astro';
 import SpotifyContinue from '@/components/auth/SpotifyContinue.astro';
+import RequestAccess from '@/components/auth/RequestAccess.astro';
 import ConsentRow from '@/components/auth/ConsentRow.astro';
 import { earlyAccess, findInvite, rememberedInvite } from '@/server/access';
 import { passesGate } from '@/server/private-gate';
@@ -56,30 +57,20 @@ const asking = Astro.url.searchParams.get('ask') === '1';
 
 ---
 <BaseLayout title="Join Opus" description="Create your Opus account to build your profile and connect with creatives around the world." noindex assistant={false} messages={false} hideFooter>
-  <AuthFrame short={gated && !adminDoor && !asking}>
+  <AuthFrame>
       {gated && !adminDoor && asking ? (
-        <div data-ask-view>
-          <h1 class="au__t">Request access</h1>
-          <p class="au__lead">We’ll email your invitation as places open.</p>
-          <form class="au__form" data-ask novalidate>
-            <label class="field"><span>Email</span><input class="input" name="email" type="email" autocomplete="email" autocapitalize="none" inputmode="email" required /></label>
-            <label class="field check su__consent"><input type="checkbox" name="consent" required /><span>Email me about my Opus invitation. How we use it: <a class="link" href="/legal/privacy" target="_blank">Privacy Policy</a>.</span></label>
-            <div data-status class="form-status"></div>
-            <button class="btn-app btn-app--lg btn-app--block" type="submit">Request access</button>
-          </form>
-          <a class="btn-app btn-app--soft btn-app--lg btn-app--block au__other" data-su-other href="/sign-up">I have an invitation code</a>
-        </div>
+        <RequestAccess />
       ) : gated && !adminDoor ? (
         <div class="su__gate">
           <h1 class="au__t">Join Opus</h1>
           <p class="au__lead">Enter your invitation code to get started.</p>
           {note && <p class="au__err" role="status" style="margin-top:20px">{note}</p>}
           <form class="au__form" data-code novalidate>
-            <label class="field"><span>Invitation code</span>
-              <input class="input" name="code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="16" required />
-            </label>
+            <div class="au__line">
+              <label class="field"><span>Invitation code</span><input class="input" name="code" placeholder="Invitation code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="16" enterkeyhint="go" required /></label>
+              <button class="btn-app btn-app--lg btn-app--block au__go" type="submit">Continue</button>
+            </div>
             <div data-status class="form-status"></div>
-            <button class="btn-app btn-app--lg btn-app--block" type="submit">Continue</button>
           </form>
           <a class="btn-app btn-app--soft btn-app--lg btn-app--block au__other" href="/sign-up?ask=1">Request access</a>
         </div>
@@ -96,7 +87,7 @@ const asking = Astro.url.searchParams.get('ask') === '1';
                     {o.key === 'group' && <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="17" cy="16" r="6.5"/><circle cx="32" cy="18" r="5.5"/><path d="M4 41c0-7.5 5.8-12.5 13-12.5S30 33.500 30 41"/><path d="M30.500 29c6.500-.6 13.500 3.500 13.500 11.500"/></svg>}
                   </span>
                   <span><b>{o.title}</b><small>{o.line}</small></span>
-                  <span class="au__go" aria-hidden="true">→</span>
+                  <span class="au__to" aria-hidden="true"></span>
                 </>
               );
               return (
@@ -115,12 +106,14 @@ const asking = Astro.url.searchParams.get('ask') === '1';
           <WayNote />
           {viaDiscord && <><div class="su__first"><ConsentRow /></div><DiscordContinue next={after} terms first /></>}
           <form class="au__form" data-signup data-next={after} data-invite={joining ? inviteToken : ''} novalidate>
-            <label class="field"><span>Email</span>
-              <input class="input" name="email" type="email" autocomplete="email" autocapitalize="none" required inputmode="email" />
+            <div class="au__stack">
+            <label class="field"><span>Email address</span>
+              <input class="input" name="email" type="email" placeholder="Email address" autocomplete="email" autocapitalize="none" required inputmode="email" />
             </label>
             <div class="field"><label for="su-pw">Password</label>
-              <span class="pw-box"><input class="input" id="su-pw" name="password" type="password" autocomplete="new-password" aria-describedby="su-pw-note" required minlength="10" /><Fragment set:html={peekButton} /></span>
+              <span class="pw-box"><input class="input" id="su-pw" name="password" type="password" placeholder="Password" autocomplete="new-password" aria-describedby="su-pw-note" required minlength="10" /><Fragment set:html={peekButton} /></span>
               <small id="su-pw-note">At least 10 characters.</small>
+            </div>
             </div>
             {!viaDiscord && <ConsentRow />}
             {turnstileKey && <div class="cf-turnstile" data-sitekey={turnstileKey} data-theme="auto" data-size="flexible" data-action="signup"></div>}
@@ -133,9 +126,9 @@ const asking = Astro.url.searchParams.get('ask') === '1';
           <!-- Step two, in the same breath: the code we just emailed. Confirmed here, live in World minutes later. -->
           <div class="su__code" data-su-code hidden>
             <h1 class="au__t" tabindex="-1" data-su-code-title>Check your email</h1>
-            <p class="au__lead">Enter the six-digit code we sent to <b data-su-email></b></p>
+            <p class="au__lead au__sent"><b data-su-email></b></p>
             <ConfirmCode />
-            <p class="au__fine" style="margin-top:4px"><a class="au__quiet" href={after} data-su-later>Confirm later</a></p>
+            <div class="au__foot"><p><a href={after} data-su-later>Confirm later</a></p></div>
           </div>
         </>
       )}
@@ -150,15 +143,10 @@ const asking = Astro.url.searchParams.get('ask') === '1';
 </BaseLayout>
 <script>
   import { bindForm, values } from '@/scripts/form';
+  import { step } from '@/scripts/auth-motion';
   // Early access: a typed code is checked and remembered, then the page reloads on the form.
   const codeForm = document.querySelector<HTMLFormElement>('[data-code]');
   if (codeForm) bindForm(codeForm, { url: '/api/access', body: (f) => ({ action: 'check', code: String(new FormData(f).get('code') ?? '').trim().toLowerCase() }), busyLabel: 'Checking…', onSuccess: () => { location.href = '/sign-up?setup=individual'; } });
-  const askForm = document.querySelector<HTMLFormElement>('[data-ask]');
-  if (askForm) bindForm(askForm, { url: '/api/waitlist', body: (f) => ({ ...values(f), source: 'early-access' }), busyLabel: 'Sending…',
-    onSuccess: () => { 
-      document.querySelector<HTMLElement>('[data-ask-view]')!.innerHTML = '<h1 class="au__t" tabindex="-1">You’re on the list</h1><p class="au__lead">We’ll email your invitation as places open.</p>';
-      document.querySelector('[data-su-other]')?.remove();
-      document.querySelector<HTMLElement>('[data-ask-view] h1')!.focus({ preventScroll: true }); } });
   const form = document.querySelector<HTMLFormElement>('[data-signup]');
   const consentBox = document.querySelector<HTMLInputElement>('[data-consent]');
   const consentRow = document.querySelector<HTMLElement>('[data-consent-row]');
@@ -186,8 +174,7 @@ const asking = Astro.url.searchParams.get('ask') === '1';
       const next = (d.joined as { href?: string } | null)?.href || (form.dataset.invite ? `/clans/invite/${form.dataset.invite}` : form.dataset.next || '/start');
       // The account exists and the code is on its way: show the code box right here.
       const box = document.querySelector<HTMLElement>('[data-su-code]')!;
-      document.querySelector<HTMLElement>('[data-su-account]')!.hidden = true;
-      box.hidden = false; document.querySelector<HTMLElement>('[data-su-under]')!.hidden = true;
+      step(box, () => { document.querySelector<HTMLElement>('[data-su-account]')!.hidden = true; box.hidden = false; document.querySelector<HTMLElement>('[data-su-under]')!.hidden = true; });
       box.querySelector('[data-su-email]')!.textContent = String((form.elements.namedItem('email') as HTMLInputElement).value).trim();
       box.querySelector<HTMLAnchorElement>('[data-su-later]')!.href = next;
       box.querySelector('[data-cc]')!.dispatchEvent(new CustomEvent('opus:cc', { detail: { emailStatus: d.emailStatus, devCode: d.devCode, next } }));

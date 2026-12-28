@@ -1,202 +1,292 @@
-/* Horizon: the sign-in family's own place (Bogo 2026-12-15; recomposed 2026-12-25 from the first Opus sign-in's
-   lightness and Atmospheric Black). These screens only.
+/* The sign-in family's own place (Bogo 2026-12-28: Option D as the foundation). These screens only.
 
-   Three layers. The Earth: a picture first and a slow turning one after it. The form: one light heading, one question,
-   one warm button, everything on the same left edge. The name and the theme, in the corners of the screen itself.
+   One line to fill in, with its arrow inside it, and the planet beside it. The line is the whole interface: it takes an
+   email, then the code, then a password or a request, and it never moves while it does.
 
-   Two rules hold every state together. The top of the form never moves (`--top` belongs to the screen, not to what the
-   form holds), and the Earth hangs from the form (`--rise`), so its bright edge never runs behind anything to press. */
+   Three rules hold every state together. The line stands at the same height on every screen (`--top` belongs to the
+   screen, not to what the form holds). Beside the form the planet belongs to the window; under it, it hangs from the
+   form, so its bright edge never runs behind anything to press. And nothing has an edge that isn't something to press:
+   no card, no panel, no side to the picture.
+
+   What is drawn here is D2 (Glass). D1 and D3 are sets of values over it: styles/lab/auth-directions.css. */
 @font-face { font-family: 'Geist'; font-weight: 100 900; font-style: normal; font-display: swap; src: url('/fonts/geist-var.woff2') format('woff2'); }
 
-/* ── The material: dark first. Hierarchy is made with surfaces, not with lines. ── */
+/* ── The material ── */
 .auk {
   --font-sans: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
-  --sky: #0d0d0f;
-  --pane: rgba(27, 27, 29, .94); --pane-solid: #1b1b1d; --pane-blur: blur(24px); --edge: rgba(255, 255, 255, .055); --pane-shadow: 0 40px 80px -40px rgba(0, 0, 0, .8);
-  --in: #111113; --in-hover: #0e0e10; --in-focus: #0c0c0e; --in-line: rgba(255, 255, 255, .07);
-  --go: #f2f1ec; --go-on: #151515; --go-hover: #e3e2dc;
-  --soft: #2a2a2d; --soft-hover: #333337;
-  --text: #f3f3f1; --text-2: #aeaeaf; --text-3: #98989c; --danger: #ff9a92;
-  --ring: 0 0 0 3px rgba(255, 255, 255, .13);
-  --press: 90ms; --hov: 140ms; --foc: 170ms; --swap: 220ms; --arrive: 420ms; --sky-in: 800ms; --e: cubic-bezier(.2, .8, .2, 1);
+  --sky: #0d0d0f; --pane-solid: #17171a; --edge: rgba(255, 255, 255, .06);
+  --h: 54px; --pad: 22px; --gap: 12px;
+  /* A pane of glass: lit along its upper edge, thinner toward the bottom, a breath of shade beneath. */
+  --glass: linear-gradient(180deg, rgba(255, 255, 255, .082), rgba(255, 255, 255, .044));
+  --glass-hover: linear-gradient(180deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .056));
+  --glass-press: linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .07));
+  --rim: inset 0 1px .5px rgba(255, 255, 255, .13), inset 0 0 0 1px rgba(255, 255, 255, .075), inset 0 -10px 18px -14px rgba(255, 255, 255, .10), 0 16px 32px -20px rgba(0, 0, 0, .7);
+  --rim-focus: inset 0 1px .5px rgba(255, 255, 255, .22), inset 0 0 0 1px rgba(255, 255, 255, .34), inset 0 -10px 18px -14px rgba(255, 255, 255, .14), 0 0 0 4px rgba(255, 255, 255, .06), 0 16px 32px -20px rgba(0, 0, 0, .7);
+  --frost: blur(18px) saturate(1.15);
+  --go: linear-gradient(180deg, #fbfaf6, #e4e2da); --go-on: #131313; --go-rim: inset 0 1px 0 #fff, 0 4px 14px -4px rgba(255, 255, 255, .22);
+  --idle: rgba(255, 255, 255, .075); --idle-on: #a2a2a7;
+  --soft: rgba(255, 255, 255, .075); --in: rgba(255, 255, 255, .05);
+  --text: #f4f4f2; --text-2: #a9a9ad; --text-3: #96969b; --danger: #ff9a92;
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.500 12h15M13 5.500 19.500 12 13 18.500'/%3E%3C/svg%3E");
+  --press: 110ms; --hov: 180ms; --foc: 220ms; --swap: 300ms; --arrive: 760ms; --e: cubic-bezier(.2, .8, .2, 1);
   font-family: var(--font-sans); color: var(--text);
 }
 [data-theme="light"] .auk {
-  --sky: linear-gradient(180deg, #f1f1f3, #e7e8eb);
-  --pane: rgba(253, 253, 253, .94); --pane-solid: #fdfdfd; --edge: rgba(24, 24, 27, .05); --pane-shadow: 0 34px 70px -40px rgba(24, 28, 36, .38);
-  --in: #f0f0f2; --in-hover: #ececef; --in-focus: #f6f6f7; --in-line: rgba(24, 24, 27, .09);
-  --go: #1b1a18; --go-on: #f7f6f2; --go-hover: #33312d;
-  --soft: #ececef; --soft-hover: #e2e2e6;
-  --text: #18181b; --text-2: #55555c; --text-3: #65656c; --danger: #b3261e;
-  --ring: 0 0 0 3px rgba(24, 24, 27, .10);
+  --sky: linear-gradient(180deg, #f1f1f3, #e9e9ec); --pane-solid: #f6f6f8; --edge: rgba(24, 24, 27, .05);
+  --glass: linear-gradient(180deg, rgba(255, 255, 255, .92), rgba(255, 255, 255, .66)); --glass-hover: linear-gradient(180deg, #fff, rgba(255, 255, 255, .84)); --glass-press: rgba(255, 255, 255, .6);
+  --rim: inset 0 1px .5px #fff, inset 0 0 0 1px rgba(24, 24, 27, .10), 0 14px 28px -20px rgba(24, 28, 36, .40);
+  --rim-focus: inset 0 1px .5px #fff, inset 0 0 0 1px rgba(24, 24, 27, .46), 0 0 0 4px rgba(24, 24, 27, .06), 0 14px 28px -20px rgba(24, 28, 36, .40);
+  --go: linear-gradient(180deg, #2b2a28, #121211); --go-on: #f7f6f2; --go-rim: inset 0 1px 0 rgba(255, 255, 255, .18), 0 6px 14px -6px rgba(24, 24, 27, .4);
+  --idle: rgba(24, 24, 27, .07); --idle-on: #6a6a71;
+  --soft: rgba(24, 24, 27, .06); --in: rgba(255, 255, 255, .7);
+  --text: #18181b; --text-2: #55555c; --text-3: #63636a; --danger: #b3261e;
 }
 
-/* ── The place ── */
+/* ── The place: beside the planet on a wide window, over it everywhere else ── */
 .au--world {
-  --bar: 72px; --w: 408px; --mark: 52px; --lift: 58px;
-  --top: max(calc(var(--bar) + var(--mark) + var(--lift)), calc(50svh - 214px));
-  --d: 176vw; --rise: -30px; --sun: .26 .96; --turn: -1.42;
+  --w: 384px; --mark: 40px; --title: 2.625rem;
+  --top: clamp(64px, 13.5svh, 172px);
+  --d: max(980px, 134vw); --limb: 67svh; --clear: 40px;
   position: relative; isolation: isolate; overflow: hidden; overflow: clip; background: var(--sky);
   min-height: 100vh; min-height: 100svh; align-items: start; justify-items: center;
-  padding: var(--top) 16px max(56px, env(safe-area-inset-bottom) + 32px);
+  padding: var(--top) max(24px, env(safe-area-inset-right)) max(132px, env(safe-area-inset-bottom) + 112px) max(24px, env(safe-area-inset-left));
 }
-@media (max-aspect-ratio: 1/1) { .au--world { --d: 250vw; } }
-@media (min-aspect-ratio: 2/1) { .au--world { --d: 200vw; } }
-@media (min-aspect-ratio: 28/10) { .au--world { --d: 250vw; } }
 .au--world .au__grid { position: relative; width: 100%; max-width: var(--w); margin: 0; display: block; }
-.au--world .au__main { position: relative; z-index: 2; max-width: none; margin: 0; padding: 36px 38px 28px; border-radius: 26px; background: var(--pane-solid); box-shadow: inset 0 0 0 1px var(--edge), var(--pane-shadow); transition: opacity 260ms var(--e), transform 260ms var(--e); }
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .au--world .au__main { background: var(--pane); -webkit-backdrop-filter: var(--pane-blur); backdrop-filter: var(--pane-blur); }
+.au--world .au__main { position: relative; z-index: 2; max-width: none; margin: 0; text-align: center; transition: opacity 240ms var(--e); }
+.au--world .au__brand { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; margin: 0 0 14px; color: var(--text); border-radius: 12px; }
+.au__brand svg { display: block; width: var(--mark); height: auto; }
+.au__brand:focus-visible { outline: var(--focus-ring); outline-offset: 4px; }
+/* The same condition as SIDE in lib/auth-earth.ts. */
+@media (min-width: 1240px) and (min-aspect-ratio: 5/4) {
+  .au--world { --top: max(56px, calc(50svh - 232px)); --cx: calc(50vw + min(52vw, 83.5svh)); --cy: 99svh; --d: min(118vw, 189svh); justify-items: start; padding-bottom: 56px; }
+  .au--world .au__grid { position: static; margin-left: max(24px, calc(50vw - min(37.5vw, 86svh))); }
+  .au--world .au__main { width: var(--w); text-align: left; }
+  .au--world .au__brand { justify-items: start; min-width: 0; margin-bottom: 18px; }
 }
-@media (prefers-reduced-transparency: reduce) { .au--world .au__main { background: var(--pane-solid); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 
 /* ── The Earth ── */
-.au__globe { position: absolute; z-index: 0; pointer-events: none; width: var(--d); aspect-ratio: 1; left: 50%; top: var(--rise); transform: translateX(-50%); }
-/* The opening frame as a picture: STILL.box in lib/auth-earth.ts, in halves of the diameter (centre 0, .72; 1.3 by .86). */
-.au__globe i { position: absolute; left: 17.5%; top: -7.5%; width: 65%; height: 43%; background: url(/images/earth/auth-still-dark.webp) center / 100% 100% no-repeat; transition: opacity var(--sky-in) ease; }
-[data-theme="light"] .au__globe i { background-image: url(/images/earth/auth-still-light.webp); }
-.au__globe canvas { position: absolute; display: block; opacity: 0; transition: opacity var(--sky-in) ease; }
+.au__globe { position: absolute; z-index: 0; pointer-events: none; width: var(--d); aspect-ratio: 1; left: 50%; margin-left: calc(var(--d) / -2); top: max(calc(100% + var(--clear)), calc(var(--limb) - var(--top))); }
+.au__sky { position: absolute; inset: 0; transform-origin: 50% 0; }
+/* The opening frame as a picture: STILLS in lib/auth-earth.ts, as shares of the diameter. */
+.au__globe i { position: absolute; left: 0; top: -16%; width: 100%; height: 56%; background: var(--still) center / 100% 100% no-repeat; transition: opacity 900ms ease; --still: url(/images/earth/auth-d2-low-dark.webp); }
+[data-theme="light"] .au__globe i { --still: url(/images/earth/auth-d2-low-light.webp); }
+/* A picture holds 256 greys, and the air falls through a dozen of them: a grain too fine to see keeps the steps from showing. */
+.au__globe i::after { content: ''; position: absolute; inset: 0; background: url(/images/earth/auth-grain.png); }
+.au__globe canvas { position: absolute; display: block; opacity: 0; transition: opacity 900ms ease; }
 .au__globe canvas.is-on { opacity: 1; }
-.au__globe:has(canvas.is-on) i { opacity: 0; }
+@media (min-width: 1240px) and (min-aspect-ratio: 5/4) {
+  .au__globe { position: fixed; left: var(--cx); top: calc(var(--cy) - var(--d) / 2); }
+  .au__globe i { left: -16%; width: 132%; height: 83.5%; --still: url(/images/earth/auth-d2-side-dark.webp); }
+  [data-theme="light"] .au__globe i { --still: url(/images/earth/auth-d2-side-light.webp); }
+}
 
-/* ── The corners: always at the edges of the screen, however wide it is ── */
-.au__bar { position: absolute; z-index: 3; inset: 0 0 auto; height: calc(var(--bar) - 8px); padding: env(safe-area-inset-top) max(24px, env(safe-area-inset-right)) 0 max(24px, env(safe-area-inset-left)); box-sizing: content-box; display: flex; align-items: center; justify-content: space-between; }
-.au__name { display: inline-flex; align-items: center; min-height: 44px; font-size: 12px; color: var(--text-2); text-decoration: none; transition: color var(--hov) ease; }
-@media (hover: hover) { .au__name:hover { color: var(--text); } }
-.au__name:focus-visible { outline: var(--focus-ring); outline-offset: 6px; border-radius: 4px; }
-.au__bar .theme__btn { width: 44px; height: 44px; margin-right: -13px; color: var(--text-2); }
-
-/* ── The symbol: in the sky, over the horizon, apart from the form ── */
-.au__brand { position: absolute; left: 50%; bottom: calc(100% + var(--lift)); transform: translateX(-50%); color: var(--text); }
-.au__brand svg { display: block; width: var(--mark); height: auto; }
+/* ── The one corner that is used ── */
+.au__bar { position: absolute; z-index: 3; top: max(10px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); }
+.au__bar .theme__btn { width: 44px; height: 44px; color: var(--text-3); }
 
 /* ── The words ── */
-.auk .au__t { margin: 0; font-size: 1.875rem; font-weight: 380; letter-spacing: -.032em; line-height: 1.15; text-align: left; color: var(--text); text-wrap: balance; }
+.auk [hidden] { display: none !important; }
+.auk .au__lead:empty { display: none; }
+/* A screen with nothing to say under its name keeps the line where the next step's will be. */
+.au--world .au__main:has(> [data-signin-view]:not([hidden]) [data-si-lead]:empty):not([data-code]) { padding-top: calc(10px + 1.5rem); }
+.auk .au__t { margin: 0; font-size: var(--title, 1.75rem); font-weight: 340; letter-spacing: -.042em; line-height: 1.08; text-align: inherit; color: var(--text); text-wrap: balance; }
 .auk .au__t:focus { outline: none; }
-.auk .au__lead { margin: 10px 0 0; font-size: .9375rem; font-weight: 400; line-height: 1.5; letter-spacing: -.003em; text-align: left; color: var(--text-2); }
-.auk .si__f > .au__lead { margin-bottom: 10px; }
+.auk .au__lead { margin: 10px 0 0; font-size: 1rem; font-weight: 400; line-height: 1.5; letter-spacing: -.008em; text-align: inherit; color: var(--text-2); }
 .auk .au__lead b { font-weight: 450; color: var(--text); word-break: normal; overflow-wrap: anywhere; }
 .auk .au__lead + .au__lead, .auk .au__lead + .si .au__lead { margin-top: 4px; }
-.auk :is(.au__form, .au__opts, .au__acts) { margin-top: 26px; }
-.auk .au__form { gap: 16px; }
+.auk .au__sent { display: flex; justify-content: center; align-items: center; gap: 10px; }
+.auk .au__sent b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
+.auk .au__sent .au__link { margin-block: -10px; flex: none; }
+.auk :is(.au__opts, .au__acts) { margin-top: 28px; }
+.auk .au__form { gap: 0; margin-top: 0; display: flex; flex-direction: column; }
 
-/* The quiet lines that end every screen, on the form's own two edges. */
-.auk .au__foot, .auk .au__each { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 16px; }
-.auk .au__each { flex: 1; }
-.auk .au__foot { margin-top: 10px; font-size: .875rem; color: var(--text-2); }
-.auk .au__foot p { margin: 0; }
-.auk .au__link, .auk .au__foot a { display: inline-flex; align-items: center; min-height: 44px; padding: 0; font-family: inherit; font-size: .875rem; font-weight: 450; font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--text) 80%, var(--text-3)); text-decoration: none; transition: opacity var(--hov) ease, color var(--hov) ease; }
-.auk .au__link:disabled { opacity: 1; color: var(--text-3); }
-@media (hover: hover) { .auk :is(.au__link:not(:disabled), .au__foot a):hover { opacity: 1; color: var(--text); } }
-.auk :is(.au__link, .au__foot a):focus-visible { outline: var(--focus-ring); outline-offset: -4px; border-radius: 8px; box-shadow: 0 0 0 6px transparent; }
-.auk .au__new { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-/* While the code is being typed there is one thing to do. */
-.auk[data-code] :is(.dcc, .spc, .au__foot [data-si-switch]), .auk [data-code] :is(.dcc, .spc, .au__foot [data-si-switch], .dcc__note) { display: none; }
-.auk[data-code] .au__foot, .auk [data-code] .au__foot { justify-content: flex-start; margin-top: -4px; }
-.auk[data-code] .au__new, .auk [data-code] .au__new { position: static; width: auto; height: auto; clip-path: none; margin-right: 5px; }
-.auk[data-code] .au__foot p, .auk [data-code] .au__foot p { display: flex; align-items: center; }
-
-/* ── What is filled in ── */
+/* ── The line ── */
+.auk .au__line { position: relative; display: grid; gap: var(--gap); margin-top: 28px; text-align: left; }
+.auk .au__lead + .au__line, .auk .au__form > .au__line:first-child, .auk .cc > .au__line { margin-top: 28px; }
+/* The name of each field is there for a screen reader; to the eye the field says it itself. */
 .auk .field { gap: 8px; }
-.auk .field:not(.check) > :is(span:not(.pw-box), label) { font-size: .8125rem; font-weight: 400; letter-spacing: 0; color: var(--text-2); }
-.auk .field small { font-size: .8125rem; color: var(--text-3); }
-.auk.auk .input { width: 100%; height: 48px; min-height: 48px; padding-inline: 16px; border: 1px solid var(--in-line); border-radius: 13px; background: var(--in); box-shadow: none; color: var(--text); font-family: inherit; font-size: 16px; font-weight: 400; letter-spacing: -.006em; outline: none; transition: background-color var(--foc) ease, border-color var(--foc) ease, box-shadow var(--foc) ease; }
-.auk.auk .pw-box .input { padding-right: 52px; }
-.auk.auk .input::placeholder { color: var(--text-3); }
-@media (hover: hover) { .auk.auk .input:hover { background: var(--in-hover); border-color: var(--in-line); } }
-.auk.auk .input:focus { background: var(--in-focus); border-color: color-mix(in srgb, var(--text) 46%, transparent); box-shadow: var(--ring); }
-.auk.auk .has-error .input { border-color: var(--danger); }
-.auk.auk .has-error .input:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 22%, transparent); }
-/* A browser that fills the field paints it its own colour; waiting forever to change to it leaves the material alone. */
-.auk.auk .input:is(:-webkit-autofill, :-webkit-autofill:hover, :-webkit-autofill:focus) { -webkit-text-fill-color: var(--text); caret-color: var(--text); transition: background-color 99999s ease 99999s, border-color var(--foc) ease, box-shadow var(--foc) ease; }
-.auk.auk .input:-webkit-autofill:not(:focus) { box-shadow: none; }
-.auk.auk .input:-webkit-autofill:focus { box-shadow: var(--ring); }
-.auk .field__error { margin: 0; font-size: .8125rem; color: var(--danger); }
+.auk .field:not(.check) > :is(span:not(.pw-box), label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.auk .field small { padding-inline: var(--pad); text-align: left; font-size: .8125rem; color: var(--text-3); }
+.auk :is(.input.input, .otp) { box-sizing: border-box; width: 100%; height: var(--h); min-height: var(--h); padding: 0 var(--pad); border: 0; border-radius: calc(var(--h) / 2); background: var(--glass); box-shadow: var(--rim); -webkit-backdrop-filter: var(--frost); backdrop-filter: var(--frost); color: var(--text); font-family: inherit; font-size: 1.0625rem; font-weight: 400; letter-spacing: -.012em; outline: none; transition: box-shadow var(--foc) ease, background-color var(--foc) ease; }
+.auk .au__line :is(.input.input, .otp) { padding-right: calc(var(--h) + 8px); }
+.auk .pw-box .input.input { padding-right: 56px; }
+.auk .au__line .pw-box .input.input { padding-right: calc(var(--h) + 44px); }
+.auk .au__line .pw-eye { right: calc(var(--h) - 4px); }
+.auk .input.input::placeholder { color: var(--text-3); opacity: 1; transition: opacity var(--foc) ease; }
+.auk .input.input:focus::placeholder { opacity: .72; }
+@media (hover: hover) { .auk .input.input:hover { background: var(--glass-hover); border-color: transparent; } }
+.auk .input.input:focus, .auk .otp.is-focus { background: var(--glass); box-shadow: var(--rim-focus); }
+.auk .has-error .input.input, .auk .otp.is-bad { box-shadow: var(--rim), inset 0 0 0 1px var(--danger); }
+.auk .has-error .input.input:focus, .auk .otp.is-bad.is-focus { box-shadow: var(--rim), inset 0 0 0 1px var(--danger), 0 0 0 4px color-mix(in srgb, var(--danger) 16%, transparent); }
+/* A browser that fills the field paints it its own colour; waiting forever to change to it leaves the glass alone. */
+.auk .input.input:is(:-webkit-autofill, :-webkit-autofill:hover, :-webkit-autofill:focus) { -webkit-text-fill-color: var(--text); caret-color: var(--text); transition: background-color 99999s ease 99999s, box-shadow var(--foc) ease; }
+.auk .input.input:-webkit-autofill:not(:focus) { box-shadow: var(--rim); }
+.auk .input.input:-webkit-autofill:focus { box-shadow: var(--rim-focus); }
+.auk .field__error { margin: 0; padding-inline: var(--pad); font-size: .8125rem; color: var(--danger); }
 
-/* ── What is pressed: one warm button, then its quieter neighbours ── */
-.auk :is(.btn-app, .dcc .dcc__btn, .spc .spc__btn) { min-height: 48px; border-radius: 24px; font-family: inherit; font-size: .9688rem; font-weight: 500; letter-spacing: -.008em; filter: none; transition: transform var(--press) var(--e), background-color var(--hov) ease, opacity var(--hov) ease; }
-.auk .btn-app:not(.btn-app--ghost, .btn-app--soft) { background: var(--go); color: var(--go-on); }
-.auk .btn-app[data-busy] { opacity: 1; background: var(--go-hover); }
-.auk :is(.btn-app--soft, .dcc .dcc__btn, .spc .spc__btn) { background: var(--soft); color: var(--text); }
+/* A request also needs its box ticked. */
+.auk .au__form:has(.check input:invalid) .au__line.au__line.au__line .au__go:not([data-busy])::after { opacity: 0; transform: scale(.82); }
+.auk .au__form:has(.check input:invalid) .au__line.au__line.au__line .au__go:not([data-busy])::before { background: var(--idle-on); }
+/* The arrow. Its words are there for a screen reader. At rest it is part of the glass; once what is typed can be sent, it
+   lights. It can always be pressed: pressed too early, it says what is missing. */
+.auk .au__go { --k: calc(var(--h) - 12px); position: absolute; z-index: 2; right: 6px; top: 6px; width: var(--k); min-width: 0 !important; height: var(--k); min-height: 0; padding: 0; border: 0; border-radius: 50%; font-size: 0; color: var(--go-on); background: var(--idle); box-shadow: none; transform: translateY(var(--at, 0px)) scale(var(--sc, 1)); transition: transform var(--swap) var(--e); cursor: pointer; }
+.auk .au__line:has(.sm__pw:not(.is-folded)) .au__go { --at: calc(var(--h) + var(--gap)); }
+.auk .au__go::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--go); box-shadow: var(--go-rim); opacity: 0; transform: scale(.82); transition: opacity var(--hov) ease, transform var(--foc) var(--e); }
+.auk .au__go::before, html:not([data-motion='off']) .auk .au__go[data-busy]::before { content: ''; position: absolute; z-index: 1; left: 50%; top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; border: 0; border-radius: 0; background: var(--idle-on); -webkit-mask: var(--arrow) center / contain no-repeat; mask: var(--arrow) center / contain no-repeat; transition: transform var(--hov) var(--e), background-color var(--hov) ease; animation: none; }
+.auk .au__line:not(:has(.field:not(.is-folded) .input:is(:invalid, :placeholder-shown), .otp input:invalid)) .au__go::after { opacity: 1; transform: none; }
+.auk .au__line:not(:has(.field:not(.is-folded) .input:is(:invalid, :placeholder-shown), .otp input:invalid)) .au__go:not([data-busy])::before { background: var(--go-on); }
+@media (hover: hover) { .auk .au__go:hover { background: var(--idle); filter: none; } .auk .au__go:hover::before { transform: translateX(2px); } .auk .au__go:not([data-busy]):hover::after { transform: scale(1.035); } }
+.auk .au__go:active { --sc: .92; transition-duration: var(--press); }
+.auk .au__go:active::before { transform: translateX(3px); }
+.auk .au__go:focus-visible { outline: var(--focus-ring); outline-offset: 3px; }
+/* Working: the arrow leaves the way it points and a fine ring turns in its place. */
+html:not([data-motion='off']) .auk .au__go[data-busy] { animation: none; }
+html:not([data-motion='off']) .auk .au__go[data-busy]::before { width: 20px; height: 20px; border-radius: 50%; background: conic-gradient(from 90deg, transparent 12%, var(--go-on)); -webkit-mask: radial-gradient(closest-side, transparent 80%, #000 84%); mask: radial-gradient(closest-side, transparent 80%, #000 84%); transition: none; animation: spin .8s linear infinite, au-fade 160ms ease backwards; }
+.auk .au__line .au__go[data-busy]::after { opacity: 1; transform: none; }
+@media (forced-colors: active) { .auk .au__go::before { background: CanvasText !important; } .auk :is(.input.input, .otp, .btn-app, .dcc__btn, .au__go) { border: 1px solid CanvasText; } }
+
+/* The code: the same line, holding six places. */
+.auk .otp { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; align-items: center; }
+.auk .au__line .otp { padding-inline: calc(var(--pad) - 8px) calc(var(--h) + 14px); }
+.auk .otp__c { position: relative; height: 32px; border: 0; border-radius: 0; background: none; font-size: 1.375rem; font-weight: 400; letter-spacing: 0; color: var(--text); }
+.auk .otp__c:empty::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--text-3); opacity: .55; }
+.auk .otp.is-focus .otp__c.is-on:empty::before { width: 1.5px; height: 24px; border-radius: 1px; background: var(--text); opacity: 1; animation: au-blink 1.1s steps(1) infinite; }
+.auk .otp input { width: calc(100% - var(--h)); border-radius: inherit; }
+@keyframes au-blink { 50% { opacity: 0; } }
+html:not([data-motion='fluid']) .auk .otp__c::before { animation: none !important; }
+
+/* Under the line: one row, always open, so nothing moves when it has something to say. */
+.auk .si__f { gap: 0; }
+.auk .si__under { min-height: 48px; padding: 9px var(--pad) 0; box-sizing: border-box; font-size: .8125rem; line-height: 1.4; text-align: left; }
+.auk .si__under p { margin: 0; padding: 0; border: 0; min-height: 0; background: none; font-size: inherit; line-height: inherit; color: var(--text-3); }
+.auk .si__under p:empty { display: none; }
+.auk .si__under .si__msg { color: var(--danger); }
+.auk .si__under .si__msg.is-ok { color: var(--text-2); }
+.auk .si__under .si__msg:not(:empty) ~ .si__hint { display: none; }
+.auk .si__under .sm__dev { color: var(--text-2); }
+.auk .field.sm__pw:not(.is-folded) { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.auk .sm__pw > .pw-box { grid-area: 1 / 1; }
+.auk .sm__pw > a { position: absolute; z-index: 1; right: var(--pad); top: calc(100% + 9px); grid-area: auto; font-size: .8125rem; line-height: 1.4; color: var(--text-2); }
+.auk .sm__pw > a::after { inset: -9px -12px -14px; }
+.auk .si__f:has(.sm__pw:not(.is-folded)) .si__under { padding-right: calc(var(--pad) + 124px); }
+
+/* ── Its neighbours: the same glass, a step quieter ── */
+.auk :is(.btn-app:not(.au__go), .dcc .dcc__btn, .spc .spc__btn) { position: relative; min-height: var(--h); padding-inline: var(--pad); border: 0; border-radius: calc(var(--h) / 2); font-family: inherit; font-size: 1rem; font-weight: 450; letter-spacing: -.012em; filter: none; transition: transform var(--press) var(--e), background-color var(--hov) ease, box-shadow var(--hov) ease, color var(--hov) ease; }
+.auk .btn-app:not(.btn-app--ghost, .btn-app--soft, .au__go) { background: var(--go); color: var(--go-on); box-shadow: var(--go-rim); font-weight: 500; }
+.auk .btn-app[data-busy] { opacity: 1; }
+.auk :is(.btn-app--soft, .dcc .dcc__btn, .spc .spc__btn) { background: var(--glass); box-shadow: var(--rim); -webkit-backdrop-filter: var(--frost); backdrop-filter: var(--frost); color: var(--text); }
+.auk .btn-app--soft:disabled { opacity: 1; color: var(--text-3); font-variant-numeric: tabular-nums; }
 @media (hover: hover) {
-  .auk .btn-app:not(.btn-app--ghost, .btn-app--soft):hover { background: var(--go-hover); filter: none; }
-  .auk :is(.btn-app--soft, .dcc .dcc__btn, .spc .spc__btn):hover { background: var(--soft-hover); filter: none; }
+  .auk .btn-app:not(.btn-app--ghost, .btn-app--soft, .au__go):hover { background: var(--go); filter: brightness(.95); }
+  .auk :is(.btn-app--soft:not(:disabled), .dcc .dcc__btn, .spc .spc__btn):hover { background: var(--glass-hover); filter: none; }
 }
-.auk :is(.btn-app, .dcc .dcc__btn, .spc .spc__btn):active { transform: scale(.985); }
-.auk :is(.btn-app, .dcc .dcc__btn, .spc .spc__btn):focus-visible { outline: var(--focus-ring); outline-offset: 3px; filter: none; }
-.auk [data-way][data-busy] { background: var(--soft-hover); }
-.auk [data-way][data-busy] i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; background: none; -webkit-mask: none; mask: none; animation: spin .7s linear infinite; }
+.auk :is(.btn-app:not(.au__go, :disabled), .dcc .dcc__btn, .spc .spc__btn):active { transform: scale(.985); }
+.auk :is(.btn-app--soft:not(:disabled), .dcc .dcc__btn, .spc .spc__btn):active { background: var(--glass-press); }
+.auk :is(.btn-app:not(.au__go), .dcc .dcc__btn, .spc .spc__btn):focus-visible { outline: var(--focus-ring); outline-offset: 3px; filter: none; }
+.auk [data-way][data-busy] i { width: 18px; height: 18px; border-radius: 50%; background: conic-gradient(from 90deg, transparent 12%, currentColor); -webkit-mask: radial-gradient(closest-side, transparent 78%, #000 83%); mask: radial-gradient(closest-side, transparent 78%, #000 83%); animation: spin .8s linear infinite; }
 .auk [data-way][data-busy] i::before { content: none; }
-.auk :is(.dcc, .spc, .au__other) { gap: 10px; margin: 12px 0 0; }
-.auk .dcc .dc-mark { font-size: 19px; }
-/* Someone who came through the Opus Discord: its button leads. The warm button stays with the form. */
-.auk .is-first { margin: 22px 0 -4px; }
+.auk :is(.dcc, .spc, .au__other) { gap: 10px; margin: 0; }
+.auk .au__form + :is(.dcc, .spc), .auk .dcc + .spc, .auk .au__acts > * + * { margin-top: var(--gap); }
+.auk .au__acts { gap: 0; }
+.auk .dcc .dc-mark { font-size: 18px; opacity: .92; }
+/* Someone who came through the Opus Discord: its button leads. */
+.auk .is-first { margin: 28px 0 0; }
+.auk .is-first + .si .au__lead { display: none; }
+.auk .is-first ~ .si .au__line { margin-top: var(--gap); }
 
-/* ── Answers, codes, choices, the box to tick ── */
-.auk :is(.au__err, .au__ok, .sm__dev, .dcc__note, .form-status.notice) { margin-block: 0; padding: 12px 14px; border: 0; border-radius: 13px; background: var(--in); box-shadow: none; font-size: .875rem; line-height: 1.45; color: var(--text); }
+/* The quiet lines that end every screen. */
+.auk .au__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 28px; margin-top: 14px; font-size: .9375rem; letter-spacing: -.006em; color: var(--text-3); }
+.auk .au__each { display: contents; }
+.auk .au__foot p { margin: 0; }
+.auk .au__link, .auk .au__foot a { display: inline-flex; align-items: center; min-height: 44px; padding: 0; font-family: inherit; font-size: .9375rem; font-weight: 400; color: var(--text-2); text-decoration: none; transition: color var(--hov) ease; }
+.auk .au__foot p a { color: var(--text); }
+.auk .au__link:disabled { opacity: 1; color: var(--text-3); }
+@media (hover: hover) { .auk :is(.au__link:not(:disabled), .au__foot a):hover { opacity: 1; color: var(--text); } .auk .au__foot p a:hover { opacity: .74; } }
+.auk :is(.au__link, .au__foot a):active { opacity: .6; }
+.auk :is(.au__link, .au__foot a):focus-visible { outline: var(--focus-ring); outline-offset: -4px; border-radius: 10px; }
+.auk .au__new { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.auk .au__foot > [data-su-under] .au__new, .auk .au__foot .au__say { position: static; width: auto; height: auto; clip-path: none; }
+@media (min-width: 1240px) and (min-aspect-ratio: 5/4) {
+  .au--world .au__foot { justify-content: space-between; padding-inline: var(--pad); }
+  .au--world .au__foot:not(:has(> :nth-child(2))):not(:has(.au__each > :nth-child(2))) { justify-content: flex-start; }
+  .au--world .au__sent { justify-content: flex-start; }
+}
+/* Two views of one screen share the last line. */
+.auk [data-on-ask], .auk [data-asking] [data-on-signin] { display: none; }
+.auk [data-asking] [data-on-ask] { display: block; }
+/* While the code is being typed there is one thing to do. */
+.auk[data-code] :is(.dcc, .spc), .auk [data-code] :is(.dcc, .spc, .dcc__note) { display: none; }
+
+/* ── Answers, choices, the box to tick ── */
+.auk :is(.au__err, .au__ok, .dcc__note, .form-status.notice) { margin: 14px 0 0; padding: 12px var(--pad); border: 0; border-radius: 18px; background: var(--in); box-shadow: none; font-size: .875rem; line-height: 1.45; text-align: left; color: var(--text); }
+.auk .au__line + .form-status.notice { margin-bottom: 14px; }
 .auk :is(.au__err, .dcc__note, .form-status.notice--error) { color: var(--danger); }
-.auk.auk .au__main .dcc__note { margin: 18px 0 4px; }
-.auk .sm__dev { color: var(--text-2); }
-.auk .otp { gap: 8px; }
-.auk .otp__c { height: 56px; border: 1px solid var(--in-line); border-radius: 13px; background: var(--in); font-size: 1.375rem; font-weight: 450; transition: border-color var(--foc) ease, background-color var(--foc) ease, box-shadow var(--foc) ease; }
-.auk .otp.is-focus .otp__c.is-on { border-color: color-mix(in srgb, var(--text) 46%, transparent); background: var(--in-focus); box-shadow: var(--ring); }
-.auk .otp.is-bad .otp__c { border-color: var(--danger); }
-.auk .cc { gap: 14px; margin-top: 24px; }
-.auk .cc__msg { font-size: .8125rem; text-align: left; }
-.auk .cc__alt { text-align: left; }
-.auk .au__fine { font-size: .8125rem; text-align: left; }
-.auk .au__opts { gap: 10px; }
-.auk .au__opt { min-height: 70px; padding: 10px 16px; border-radius: 16px; background: var(--in); transition: background-color var(--hov) ease; }
-@media (hover: hover) { .auk a.au__opt:hover { background: var(--soft); } }
-.auk .au__opt b { font-size: 1rem; font-weight: 500; }
+.auk .cc { gap: 0; margin-top: 0; }
+.auk .cc__msg { min-height: 48px; box-sizing: border-box; padding: 9px var(--pad) 0; font-size: .8125rem; line-height: 1.4; text-align: left; color: var(--text-3); }
+.auk .cc__msg.is-bad { color: var(--danger); }
+.auk .au__fine { margin-top: 14px; font-size: .8125rem; text-align: inherit; }
+.auk .au__opts { gap: var(--gap); text-align: left; }
+.auk .au__opt { min-height: 72px; padding: 10px var(--pad); border-radius: 24px; background: var(--glass); box-shadow: var(--rim); transition: transform var(--press) var(--e); }
+@media (hover: hover) { .auk a.au__opt:hover { background: var(--glass-hover); } }
+.auk a.au__opt:active { transform: scale(.985); }
+.auk .au__opt b { font-size: 1rem; font-weight: 450; }
+.auk .au__to { margin-left: auto; width: 20px; height: 20px; background: var(--text-3); -webkit-mask: var(--arrow) center / contain no-repeat; mask: var(--arrow) center / contain no-repeat; transition: transform var(--hov) var(--e); }
+@media (hover: hover) { .auk a.au__opt:hover .au__to { transform: translateX(2px); } }
 .auk .au__opt small { font-size: .875rem; }
-.auk .au__ico { width: 28px; height: 28px; color: var(--text-2); }
-.auk .check, .auk .check.su__consent { font-size: .8125rem; line-height: 1.5; gap: 12px; margin: 0; min-height: 0; color: var(--text-2); }
-.auk .au__form .check.su__consent { padding-block: 2px; }
+.auk .au__ico { width: 26px; height: 26px; color: var(--text-2); }
+.auk .check, .auk .check.su__consent { font-size: .8125rem; line-height: 1.5; gap: 12px; margin: 0; padding: 14px var(--pad) 16px; min-height: 0; text-align: left; color: var(--text-2); }
 .auk .check > span { font-size: inherit; font-weight: 400; color: inherit; }
-.auk .check :is(a, .link) { color: var(--text); font-weight: 450; text-decoration: none; }
-.auk .check input[type='checkbox'] { appearance: none; -webkit-appearance: none; width: 20px; height: 20px; margin: 0; flex: none; border: 1px solid color-mix(in srgb, var(--text) 38%, transparent); border-radius: 6px; background: var(--in) center / 12px no-repeat; cursor: pointer; }
-.auk .check input[type='checkbox']:checked { border-color: var(--go); background-color: var(--go); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23151515' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.4 6.4 4.9 8.9 9.8 3.4'/%3E%3C/svg%3E"); }
+.auk .check :is(a, .link) { color: var(--text); font-weight: 400; text-decoration: none; }
+.auk .check input[type='checkbox'] { appearance: none; -webkit-appearance: none; width: 20px; height: 20px; margin: 0; flex: none; border: 1px solid color-mix(in srgb, var(--text) 40%, transparent); border-radius: 7px; background: var(--in) center / 12px no-repeat; cursor: pointer; transition: background-color var(--press) ease, border-color var(--press) ease; }
+.auk .check input[type='checkbox']:checked { border-color: var(--text); background-color: var(--text); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23151515' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.4 6.4 4.9 8.9 9.8 3.4'/%3E%3C/svg%3E"); }
 :root[data-theme='light'] .auk .check input[type='checkbox']:checked { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.4 6.4 4.9 8.9 9.8 3.4'/%3E%3C/svg%3E"); }
 .auk .check input[type='checkbox']:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .auk .check a:focus-visible { outline: var(--focus-ring); outline-offset: 2px; border-radius: 3px; }
+/* An account needs two fields and an agreement, so its button stands on its own. */
+.auk .au__stack { display: grid; gap: var(--gap); margin-top: 28px; }
 
-/* ── Phones: no card at all. The planet stands behind the symbol and sinks into the ground the form is set on. ── */
+/* ── Phones: held in the hand, so a step larger to press and closer to the edges; the planet fills the foot of the screen ── */
 @media (max-width: 640px) {
-  .au--world { --bar: 56px; --w: none; --ground: #0d0d0f; --mark: 46px; --top: clamp(228px, 41svh, 372px); --in: #18181b; --in-hover: #1b1b1e; --in-focus: #141416; --in-line: transparent; --lift: calc(var(--top) * .62); --d: 250vw; --rise: calc(var(--top) * -.54); padding: var(--top) 0 0; align-items: stretch; }
-  .au__globe i { background-image: url(/images/earth/auth-still-dark-1280.webp); }
-  [data-theme="light"] .au__globe i { background-image: url(/images/earth/auth-still-light-1280.webp); }
-  [data-theme="light"] .au--world { --ground: #ececef; --sky: linear-gradient(180deg, #f3f3f5, #ececef 40svh); --in: #fdfdfd; --in-hover: #fff; --in-focus: #fff; --in-line: rgba(24, 24, 27, .13); --soft: rgba(24, 24, 27, .07); --soft-hover: rgba(24, 24, 27, .11); }
-  .au--world .au__main { min-height: 100%; padding: 0 max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom) + 12px) max(24px, env(safe-area-inset-left)); border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .au--world .au__main::before { content: ''; position: absolute; z-index: -1; inset: calc(var(--top) * -.46) 0 0; background: linear-gradient(color-mix(in srgb, var(--ground) 0%, transparent), color-mix(in srgb, var(--ground) 62%, transparent) calc(var(--top) * .24), var(--ground) calc(var(--top) * .44)); }
-  .auk :is(.btn-app, .dcc .dcc__btn, .spc .spc__btn) { min-height: 50px; border-radius: 25px; font-size: 1rem; }
-  .auk.auk .input { height: 50px; min-height: 50px; }
-  .au__bar { padding-inline: max(20px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right)); }
+  .auk { --h: 56px; }
+  .au--world { --w: 400px; --mark: 38px; --title: 2.125rem; --top: clamp(56px, 13svh, 132px); --limb: 68svh; }
 }
-@media (max-width: 340px) { .auk .otp { gap: 6px; } .au--world .au__main { padding-inline: 18px; } }
-/* Short windows and a phone on its side: the symbol steps aside so the question is on the first screen. */
-@media (max-height: 640px) and (min-width: 641px) { .au--world { --mark: 38px; --lift: 34px; --rise: -14px; } }
-@media (max-height: 520px) { .au--world { --bar: 48px; --top: 84px; --lift: 18px; --mark: 30px; --rise: -10px; } .au--world .au__main::before { content: none; } }
+@media (max-width: 360px) { .au--world { padding-inline: 18px; } .auk { --pad: 18px; } }
+/* Short windows, and a phone on its side: what is asked for stays on the first screen. */
+@media (max-height: 620px) { .au--world { --top: 40px; --title: 1.875rem; --mark: 32px; } .auk .au__line.au__line, .auk .au__stack { margin-top: 20px; } }
+@media (max-height: 480px) { .au--world { --top: 16px; } .au--world .au__brand { margin-bottom: 4px; } }
 /* A large monitor is sat further from: the form grows with it. */
-@media (min-width: 2200px) and (min-height: 1200px) { .au--world .au__main { zoom: 1.16; } .au--world { --w: 474px; --top: calc(50svh - 250px); } .au__bar { padding-inline: 36px; } .au__name { font-size: 13px; } }
+@media (min-width: 2200px) and (min-height: 1200px) { .au--world .au__main { zoom: 1.16; } .au--world { --top: calc(50svh - 268px); } }
 
-/* ── Arriving, stepping and leaving ── */
-@keyframes au-in { from { opacity: 0; transform: translateY(8px); } }
-@keyframes au-swap { from { opacity: 0; transform: translateY(4px); } }
-html[data-motion="fluid"].au-first .au--world .au__main > :not(.au__brand) { animation: au-in var(--arrive) var(--e) backwards; }
-html[data-motion="fluid"] .auk .si__f--code:not([hidden]) > *, html[data-motion="fluid"] .auk .sm__pw:not(.is-folded), html[data-motion="fluid"] .au--world [data-su-code]:not([hidden]) { animation: au-swap var(--swap) var(--e) backwards; }
-html[data-motion="fluid"] .au--world.is-leaving .au__main { opacity: 0; transition-delay: 60ms; }
-html:not([data-motion="fluid"]) :is(.au__globe i, .au__globe canvas, .au--world .au__main) { transition: none; }
+@media (prefers-reduced-transparency: reduce) { .auk :is(.input.input, .otp, .btn-app--soft, .dcc .dcc__btn, .spc .spc__btn) { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--pane-solid); } }
 
-/* From one of these screens to the next the corners hold still, the Earth settles and only the form changes. */
+/* ── Arriving, stepping and leaving. Steps within a page are moved by scripts/auth-motion.ts. ── */
+@keyframes au-in { from { opacity: 0; transform: translateY(10px); } }
+@keyframes au-swap { from { opacity: 0; transform: translateY(-6px); } }
+@keyframes au-fade { from { opacity: 0; } }
+@keyframes au-rise { from { opacity: 0; transform: translateY(1.2%); } }
+html[data-motion="fluid"].au-first .au__sky { animation: au-rise var(--dawn, 1300ms) cubic-bezier(.16, .8, .24, 1) backwards; }
+html[data-motion="fluid"].au-first .au--world .au__main > * { animation: au-in var(--arrive) var(--e) 80ms backwards; }
+html[data-motion="fluid"].au-first .au--world .au__main > .au__t { animation-delay: 140ms; }
+html[data-motion="fluid"].au-first .au--world .au__main > .au__t ~ * { animation-delay: 200ms; }
+html[data-motion="fluid"] .auk .sm__pw:not(.is-folded) { animation: au-swap var(--swap) var(--e) backwards; }
+html[data-motion="fluid"] .au--world.is-leaving .au__main { opacity: 0; }
+html[data-motion="fluid"] .au--world .au__sky { transition: transform 1400ms cubic-bezier(.3, 0, .1, 1); }
+html[data-motion="fluid"] .au--world.is-leaving .au__sky { transform: scale(var(--closer, 1.02)); }
+html:not([data-motion="fluid"]) :is(.au__globe i, .au__globe canvas, .au--world .au__main, .auk .au__go, .auk .au__go::after, .auk .au__go::before) { transition: none; }
+
+/* From one of these screens to the next the planet holds still and only the words change. */
 body:has(.au--world) .au__globe { view-transition-name: au-earth; }
 body:has(.au--world) .au__bar { view-transition-name: au-bar; }
+body:has(.au--world) .au__brand { view-transition-name: au-brand; }
 body:has(.au--world) .au__main { view-transition-name: au-pane; }
 ::view-transition-group(au-bar) { animation: none; }
-::view-transition-group(au-earth) { animation-duration: 320ms; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
-::view-transition-group(au-pane) { animation-duration: 240ms; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
-::view-transition-old(au-pane), ::view-transition-new(au-pane) { height: 100%; width: 100%; object-fit: none; object-position: top; animation-duration: 200ms; }
+::view-transition-group(au-earth), ::view-transition-group(au-brand) { animation-duration: 420ms; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+::view-transition-group(au-pane) { animation-duration: 300ms; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+::view-transition-old(au-pane), ::view-transition-new(au-pane) { height: 100%; width: 100%; object-fit: none; object-position: top; animation-duration: 240ms; }
 
-/* The site's own header, rail and phone bars have no part here. */
-body:has(.au--world) { padding: 0; }
+/* The site's own header, rail and phone bars have no part here, and the ground runs past every edge of the page. */
+html:has(.au--world) { background: #0d0d0f; }
+html[data-theme="light"]:has(.au--world) { background: #ececef; }
+body:has(.au--world) { padding: 0; background: none; }
+body:has(.au--world)::before, body:has(.au--world)::after { content: none; }
 body:has(.au--world) :is(.hdr, .mtop, #app-rail) { display: none; }

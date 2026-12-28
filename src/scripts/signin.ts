@@ -8,6 +8,7 @@ import '@/styles/auth.css';
 import { EMAIL_SENDING, PRIVATE_EARLY_ACCESS } from '@/lib/features';
 import { entryFor } from '@/lib/auth-entry';
 import { signinHtml, switchButton } from '@/lib/signin-html';
+import { step as move } from '@/scripts/auth-motion';
 
 /**
  * The form opens on the emailed code. Someone who last signed in here with a password finds the password field open:
@@ -90,7 +91,7 @@ export function mountSignin(root: HTMLElement, opts: Opts = {}) {
   const titleEl = opts.title ?? root.querySelector<HTMLElement>('[data-si-title]'), startTitle = titleEl?.textContent ?? '';
   const email = form.elements.namedItem('email') as HTMLInputElement, pw = form.elements.namedItem('password') as HTMLInputElement;
   const pwField = $('[data-si-pw]'), go = $<HTMLButtonElement>('[data-si-go]'), swap = $<HTMLButtonElement>('[data-si-switch]', opts.scope ?? root), lead = $('[data-si-lead]');
-  const msg = $('[data-si-msg]', form), msg2 = $('[data-si-msg]', codeForm), dev = $('[data-si-dev]');
+  const msg = $('[data-si-msg]', form), msg2 = $('[data-si-msg]', codeForm), dev = $('[data-si-dev]'), hint = $('[data-si-hint]'), startLead = lead.dataset.first ?? lead.textContent ?? '';
   const otp = bindOtp($('[data-otp]', codeForm), () => void verify());
   const hold = cooldown($<HTMLButtonElement>('[data-si-resend]'));
   bindPeek(root);
@@ -103,7 +104,7 @@ export function mountSignin(root: HTMLElement, opts: Opts = {}) {
     busy = on;
     // The fields stay enabled (a disabled field drops the phone's keyboard); `busy` stops a second send.
     f.setAttribute('aria-busy', String(on));
-    f.querySelector('.btn-app')!.toggleAttribute('data-busy', on);
+    f.querySelector('[type=submit]')!.toggleAttribute('data-busy', on);
   };
   const setMethod = (m: Method) => {
     method = m; quiet();
@@ -111,7 +112,7 @@ export function mountSignin(root: HTMLElement, opts: Opts = {}) {
     pwField.classList.toggle('is-folded', !open);
     if (open) pwField.removeAttribute('aria-hidden'); else pwField.setAttribute('aria-hidden', 'true');
     pwField.querySelectorAll('input, button, a').forEach((el) => { if (open) el.removeAttribute('tabindex'); else el.setAttribute('tabindex', '-1'); });
-    lead.textContent = open ? 'Use your email and password.' : 'We’ll email you a code.';
+    lead.textContent = open ? startLead.replace('email', 'password') : startLead;
     go.textContent = open ? 'Sign in' : 'Continue';
     swap.textContent = open ? 'Use an email code' : 'Use a password';
   };
@@ -125,6 +126,8 @@ export function mountSignin(root: HTMLElement, opts: Opts = {}) {
     (root.closest('.au__main') ?? root).toggleAttribute('data-code', code);
     if (titleEl) titleEl.textContent = code ? 'Check your email' : startTitle;
   };
+  /** From one state to another as one movement (auth-motion.ts). */
+  const morph = (change: () => void) => move(root, change);
 
   async function send(f: HTMLFormElement, into: HTMLElement): Promise<boolean> {
     if (busy) return false;
@@ -133,8 +136,8 @@ export function mountSignin(root: HTMLElement, opts: Opts = {}) {
       const d = await post('login-code', { email: email.value.trim() });
       $('[data-si-to]').textContent = email.value.trim();
       // Previews without an email provider return the code so the flow can be tested. Production never does.
-      dev.hidden = typeof d.devCode !== 'string';
-      dev.textContent = dev.hidden ? '' : `Preview only: email isn’t set up here yet. Your code is ${d.devCode}.`;
+      dev.hidden = typeof d.devCode !== 'string'; hint.hidden = !dev.hidden;
+      dev.textContent = dev.hidden ? '' : `Preview only, no email is sent. Your code is ${d.devCode}.`;
       sentAt = Date.now(); hold();
       return true;
     } catch (e) { say(into, (e as Error).message); return false; }
@@ -142,7 +145,7 @@ export function mountSignin(root: HTMLElement, opts: Opts = {}) {
   }
   async function toCode() {
     if (!emailOk() || !(await send(form, msg))) return;
-    step(true); otp.clear(); say(msg2, ''); otp.input.focus();
+    morph(() => { step(true); otp.clear(); say(msg2, ''); }); otp.input.focus({ preventScroll: true });
   }
   async function finish(action: 'login' | 'login-verify', body: object) {
     const d = await post(action, { email: email.value.trim(), ...body, ...(opts.invite ? { invite: opts.invite, join: true } : {}) });
@@ -178,18 +181,17 @@ export function mountSignin(root: HTMLElement, opts: Opts = {}) {
   // A password manager filled both halves: open the field it filled, so what will be sent is what is seen.
   // Someone who has just chosen codes meant it: a manager filling again doesn't turn the form back.
   let choseCode = false;
-  const filled = () => { if (choseCode) return; if (method === 'code' && pw.value) setMethod('password'); };
+  const filled = () => { if (choseCode) return; if (method === 'code' && pw.value) morph(() => setMethod('password')); };
   pw.addEventListener('input', filled); pw.addEventListener('change', filled);
   // Either way the address already typed stays, and nothing is sent until Continue is pressed.
   swap.addEventListener('click', () => {
     if (busy) return;
-    if (method === 'code') { choseCode = false; setMethod('password'); (email.value.trim() ? pw : email).focus(); return; }
-    pw.value = ''; choseCode = true; setMethod('code'); (email.value.trim() ? go : email).focus();
+    if (method === 'code') { choseCode = false; morph(() => { step(false); setMethod('password'); }); (email.value.trim() ? pw : email).focus({ preventScroll: true }); return; }
+    pw.value = ''; choseCode = true; morph(() => setMethod('code')); (email.value.trim() ? go : email).focus({ preventScroll: true });
   });
   codeForm.addEventListener('submit', (e) => { e.preventDefault(); void verify(); });
   $('[data-si-resend]').addEventListener('click', async () => { otp.input.readOnly = true; const sent = await send(codeForm, msg2); otp.input.readOnly = false; if (sent) { say(msg2, 'A new code is on its way.', true); otp.clear(); } otp.input.focus(); });
-  $('[data-si-email]').addEventListener('click', () => { if (busy) return; step(false); setMethod('code'); email.focus(); email.select(); });
-  $('[data-si-usepw]').addEventListener('click', () => { if (busy) return; step(false); setMethod('password'); pw.focus(); });
+  $('[data-si-email]').addEventListener('click', () => { if (busy) return; morph(() => { step(false); setMethod('code'); }); email.focus({ preventScroll: true }); email.select(); });
   // Back from the next page (Safari keeps pages whole): the form is ready again, not stuck on its spinner.
   addEventListener('pageshow', (e) => { if (e.persisted) { pw.value = ''; otp.clear(); setBusy(form, false); setBusy(codeForm, false); root.closest('.au')?.classList.remove('is-leaving'); } });
 

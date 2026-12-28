@@ -10,13 +10,15 @@ interface Props { next?: string }
 const { next = '' } = Astro.props;
 ---
 <form class="cc" data-cc data-next={next} novalidate>
+  <div class="au__line">
   <div class="otp" data-otp>
     <span class="otp__c" aria-hidden="true"></span><span class="otp__c" aria-hidden="true"></span><span class="otp__c" aria-hidden="true"></span><span class="otp__c" aria-hidden="true"></span><span class="otp__c" aria-hidden="true"></span><span class="otp__c" aria-hidden="true"></span>
-    <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" aria-label="Six-digit code" aria-describedby="cc-msg" required />
+    <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" aria-label="Six-digit code" aria-describedby="cc-msg" required />
+  </div>
+  <button class="btn-app btn-app--lg btn-app--block au__go" type="submit">Confirm</button>
   </div>
   <p class="cc__msg" id="cc-msg" data-cc-msg role="status"></p>
-  <button class="btn-app btn-app--lg btn-app--block" type="submit">Confirm</button>
-  <p class="cc__alt"><button type="button" class="au__link" data-cc-resend>Send a new code</button></p>
+  <p class="cc__alt"><button type="button" class="btn-app btn-app--soft btn-app--lg btn-app--block" data-cc-resend>Send a new code</button></p>
 </form>
 <script>
   import { bindOtp, cooldown } from '@/scripts/signin';
@@ -66,6 +68,7 @@ const { next = '' } = Astro.props;
 </script>
 <style is:global>
   .cc { display: flex; flex-direction: column; gap: 16px; margin-top: 28px; }
+  .au__line { display: grid; gap: 16px; } /* on the sign-in family it is one pill (styles/auth.css); in setup, a row and its button */
   .cc__msg { margin: 0; font-size: var(--fs-sub); line-height: 1.45; color: var(--text-2); }
   .cc__msg.is-bad { color: var(--danger); }
   

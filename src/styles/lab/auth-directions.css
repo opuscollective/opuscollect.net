@@ -1,59 +1,41 @@
-/* The four compositions Bogo asked to compare (2026-12-25), worn by the real screens with ?d=a|b|c|d. Previews and local
-   builds only: AuthFrame links this sheet nowhere else. Each is a set of positions and surfaces over styles/auth.css;
-   markup, words and behaviour are the same in all of them. C is auth.css itself. */
+/* The three refinements of Option D Bogo asked to compare (2026-12-28), worn by the real screens with ?d=1|2|3. Previews and
+   local builds only: AuthFrame links this sheet nowhere else. D2 is styles/auth.css itself. The words that differ are in
+   lib/auth-directions.ts; how each planet is lit and turned is SCENES in lib/auth-earth.ts. */
 
-/* ── A. Legacy Atmospheric: the first Opus sign-in, as it was, over the new Earth ── */
-html[data-dir="a"] .au--world {
-  --w: 420px; --mark: 38px; --d: 172vw; --top: max(calc(var(--bar) + 8px), calc(50svh - 300px));
-  --rise: max(calc(100% + 56px), 640px);
-  --pane: rgba(27, 27, 29, .97); --pane-blur: none;
+/* ── D1. Minimal: one hairline, one word, one line. Nothing shines but the planet's own edge. ── */
+html[data-dir="d1"] .auk {
+  --glass: linear-gradient(#141416, #141416); --glass-hover: linear-gradient(#18181a, #18181a); --glass-press: linear-gradient(#111113, #111113); --frost: none;
+  --rim: inset 0 0 0 1px rgba(255, 255, 255, .10); --rim-focus: inset 0 0 0 1px rgba(255, 255, 255, .46);
+  --go: linear-gradient(#f2f1ec, #f2f1ec); --go-rim: none; --idle: transparent;
 }
-html[data-dir="a"][data-theme="light"] .au--world { --pane: rgba(253, 253, 253, .98); }
-html[data-dir="a"] .au--world .au__main { padding: 38px 38px 22px; border-radius: 24px; }
-html[data-dir="a"] .au__brand { display: block; position: static; transform: none; margin-bottom: 30px; }
-html[data-dir="a"] .au--world .au__t { font-size: 1.75rem; font-weight: 350; }
-html[data-dir="a"] .au--world:has([data-si-form]) .au__main:not([data-code]) .au__foot { flex-direction: column; margin-top: 12px; }
-html[data-dir="a"] .au--world .au__new { position: static; width: auto; height: auto; clip-path: none; margin-right: 5px; }
-html[data-dir="a"] .au--world .au__foot p:has(.au__new) { display: flex; align-items: center; }
-html[data-dir="a"] .au--short { --rise: max(calc(100% + 56px), 520px); }
+html[data-dir="d1"][data-theme="light"] .auk { --glass: linear-gradient(#f8f8f9, #f8f8f9); --glass-hover: linear-gradient(#fff, #fff); --glass-press: linear-gradient(#f0f0f2, #f0f0f2); --rim: inset 0 0 0 1px rgba(24, 24, 27, .14); --rim-focus: inset 0 0 0 1px rgba(24, 24, 27, .6); --go: linear-gradient(#1b1a18, #1b1a18); }
+html[data-dir="d1"] .au--world { --title: 2.25rem; --mark: 34px; --d: max(940px, 128vw); --limb: 72svh; }
+/* Discord is a line of its own here, not a second surface. */
+html[data-dir="d1"] .auk :is(.dcc .dcc__btn, .spc .spc__btn, .btn-app--soft) { background: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .10); }
+html[data-dir="d1"][data-theme="light"] .auk :is(.dcc .dcc__btn, .spc .spc__btn, .btn-app--soft) { box-shadow: inset 0 0 0 1px rgba(24, 24, 27, .14); }
+@media (hover: hover) { html[data-dir="d1"] .auk :is(.dcc .dcc__btn, .spc .spc__btn, .btn-app--soft:not(:disabled)):hover { background: var(--soft); } }
+@media (min-width: 1240px) and (min-aspect-ratio: 5/4) { html[data-dir="d1"] .au--world { --cx: calc(50vw + min(50vw, 80svh)); --cy: 93svh; --d: min(106vw, 170svh); } }
 
-/* ── B. Borderless: no surface at all, only type standing in the dark ── */
-html[data-dir="b"] .au--world {
-  --w: 372px; --mark: 54px; --lift: 64px; --d: 176vw; --top: max(calc(var(--bar) + var(--mark) + var(--lift)), calc(50svh - 196px));
-  --rise: max(calc(100% + 60px), 520px);
-  --in: #1a1a1d; --in-hover: #1e1e21; --in-focus: #161618; --in-line: rgba(255, 255, 255, .09); --soft: rgba(255, 255, 255, .075); --soft-hover: rgba(255, 255, 255, .12);
+/* ── D3. Cinematic: closer to the planet, at first light; the glass is lit from its side. ── */
+html[data-dir="d3"] .auk {
+  --glass: linear-gradient(100deg, rgba(255, 255, 255, .035), rgba(255, 255, 255, .085)); --glass-hover: linear-gradient(100deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .115)); --glass-press: linear-gradient(100deg, rgba(255, 255, 255, .03), rgba(255, 255, 255, .06)); --frost: blur(26px) saturate(1.2);
+  --rim: inset -1px .5px .5px rgba(255, 255, 255, .17), inset 0 0 0 1px rgba(255, 255, 255, .06), 0 20px 40px -24px #000;
+  --rim-focus: inset -1px .5px .5px rgba(255, 255, 255, .4), inset 0 0 0 1px rgba(255, 255, 255, .26), 0 0 36px -8px rgba(255, 255, 255, .16), 0 20px 40px -24px #000;
+  --arrive: 1100ms; --swap: 380ms;
 }
-html[data-dir="b"][data-theme="light"] .au--world { --in: #fdfdfd; --in-hover: #fff; --in-focus: #fff; --in-line: rgba(24, 24, 27, .13); --soft: rgba(24, 24, 27, .065); --soft-hover: rgba(24, 24, 27, .11); }
-html:is([data-dir="b"], [data-dir="d"]) .au--world .au__main { min-height: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-html[data-dir="b"] .au--world .au__t { font-size: 2.375rem; font-weight: 350; letter-spacing: -.04em; }
-html[data-dir="b"] .au--short { --rise: max(calc(100% + 60px), 430px); }
+html[data-dir="d3"][data-theme="light"] .auk { --glass: linear-gradient(100deg, rgba(255, 255, 255, .62), rgba(255, 255, 255, .94)); --glass-hover: linear-gradient(#fff, #fff); --rim: inset 0 1px .5px #fff, inset 0 0 0 1px rgba(24, 24, 27, .09), 0 18px 34px -22px rgba(24, 28, 36, .45); --rim-focus: inset 0 1px .5px #fff, inset 0 0 0 1px rgba(24, 24, 27, .42), 0 18px 34px -22px rgba(24, 28, 36, .5); }
+html[data-dir="d3"] .au--world { --title: 3rem; --d: max(1260px, 168vw); --limb: 64svh; --dawn: 2600ms; --closer: 1.05; }
+@media (max-width: 640px) { html[data-dir="d3"] .au--world { --title: 2.375rem; } }
+@media (min-width: 1240px) and (min-aspect-ratio: 5/4) { html[data-dir="d3"] .au--world { --cx: calc(50vw + min(69.5vw, 111svh)); --cy: 148svh; --d: min(174vw, 278svh); } }
 
-/* ── D. Creative Director's Choice: the planet beside you, one line to fill in, and the button inside it ── */
-html[data-dir="d"] .au--world {
-  --w: 380px; --mark: 44px; --lift: 0px; --d: 176vw; --rise: max(calc(100% + 60px), 560px);
-  --top: max(calc(var(--bar) + 24px), calc(50svh - 212px));
-  --in: #1a1a1d; --in-hover: #1e1e21; --in-focus: #161618; --in-line: rgba(255, 255, 255, .09); --soft: rgba(255, 255, 255, .075); --soft-hover: rgba(255, 255, 255, .12);
-}
-html[data-dir="d"][data-theme="light"] .au--world { --in: #fdfdfd; --in-hover: #fff; --in-focus: #fff; --in-line: rgba(24, 24, 27, .13); --soft: rgba(24, 24, 27, .065); --soft-hover: rgba(24, 24, 27, .11); }
-html[data-dir="d"] .au__brand { display: block; position: static; transform: none; margin-bottom: 44px; }
-html[data-dir="d"] .au--world .au__t { font-size: 2.75rem; font-weight: 350; letter-spacing: -.045em; }
-@media (min-width: 1240px) {
-  html[data-dir="d"] .au--world { --sun: -.62 .78; --turn: -.62; --d: min(124vw, 196svh); justify-items: start; }
-  html[data-dir="d"] .au--world .au__grid { position: static; margin-left: max(24px, calc(50vw - min(37vw, 84svh, 860px))); }
-  html[data-dir="d"] .au__globe { left: calc(50vw + min(57vw, 88svh)); top: 13svh; }
-  html[data-dir="d"] .au__globe i { left: -6%; top: -6%; width: 112%; height: 66%; background-image: url(/images/earth/auth-still-side-dark.webp); }
-  html[data-dir="d"][data-theme="light"] .au__globe i { background-image: url(/images/earth/auth-still-side-light.webp); }
-}
-html[data-dir="d"] .au--world [data-si-form]:has(.is-folded) { position: relative; }
-html[data-dir="d"] .au--world [data-si-form]:has(.is-folded) .field:first-of-type .input { height: 58px; border-radius: 29px; padding-inline: 22px 66px; }
-html[data-dir="d"] .au--world [data-si-form]:has(.is-folded) [data-si-go] { position: absolute; right: 6px; bottom: 20px; width: 46px; min-height: 46px; height: 46px; padding: 0; font-size: 0; }
-html[data-dir="d"] .au--world [data-si-form]:has(.is-folded) [data-si-go]:not([data-busy])::before { content: ""; width: 20px; height: 20px; background: currentColor; -webkit-mask: var(--arrow) center / contain no-repeat; mask: var(--arrow) center / contain no-repeat; --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.500 12h15M13 5.500 19.500 12 13 18.500'/%3E%3C/svg%3E"); }
-
-@media (max-width: 640px) {
-  html:not([data-dir="c"])[data-dir] .au--world .au__main::before { content: none; }
-  html[data-dir="a"] .au--world { --mark: 34px; --d: 250vw; --top: max(92px, 12svh); --rise: max(calc(100% + 40px), calc(100svh - 252px)); align-items: start; padding: var(--top) 26px 40px; }
-  html[data-dir="a"] .au--world .au__main { min-height: 0; padding: 0; }
-  html[data-dir="b"] .au--world { --mark: 50px; --lift: 56px; --d: 250vw; --top: clamp(168px, 25svh, 230px); --rise: max(calc(100% + 40px), calc(75svh - 190px)); align-items: start; padding: var(--top) max(26px, env(safe-area-inset-right)) max(40px, env(safe-area-inset-bottom) + 24px) max(26px, env(safe-area-inset-left)); }
-  html[data-dir="d"] .au--world { align-items: start; --mark: 40px; --d: 230vw; --sun: .3 .95; --turn: -1.42; --top: max(92px, 13svh); --rise: max(calc(100% + 36px), 47svh); padding: var(--top) 26px 40px; }
-  html[data-dir="d"] .au__globe { left: 78%; }
+/* The opening frames. */
+html[data-dir="d1"] .au__globe i { --still: url(/images/earth/auth-d1-low-dark.webp); }
+html[data-dir="d1"][data-theme="light"] .au__globe i { --still: url(/images/earth/auth-d1-low-light.webp); }
+html[data-dir="d3"] .au__globe i { --still: url(/images/earth/auth-d3-low-dark.webp); }
+html[data-dir="d3"][data-theme="light"] .au__globe i { --still: url(/images/earth/auth-d3-low-light.webp); }
+@media (min-width: 1240px) and (min-aspect-ratio: 5/4) {
+  html[data-dir="d1"] .au__globe i { --still: url(/images/earth/auth-d1-side-dark.webp); }
+  html[data-dir="d1"][data-theme="light"] .au__globe i { --still: url(/images/earth/auth-d1-side-light.webp); }
+  html[data-dir="d3"] .au__globe i { --still: url(/images/earth/auth-d3-side-dark.webp); }
+  html[data-dir="d3"][data-theme="light"] .au__globe i { --still: url(/images/earth/auth-d3-side-light.webp); }
 }

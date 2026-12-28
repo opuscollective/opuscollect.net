@@ -1,25 +1,37 @@
 /**
- * The Earth behind the sign-in family (Glass and Horizon): one small shader and how it is lit. Pure strings and
- * numbers, read by the page (src/scripts/auth-globe.ts) and by scripts/make-auth-earth.mjs, which draws the stills
+ * The Earth behind the sign-in family: one small shader, and how it is lit and turned in each composition. Pure strings
+ * and numbers, read by the page (src/scripts/auth-globe.ts) and by scripts/make-auth-earth.mjs, which draws the stills
  * with the same code, so the picture that arrives first and the one that turns are the same picture.
  *
- * Units: the planet's radius is 1 and its centre 0, 0. `box` is the rectangle of that space being drawn.
+ * Units: the planet's radius is 1 and its centre 0, 0. `box` is the middle and half size of the rectangle being drawn.
+ * The three layers are NASA's own (public/images/earth/SOURCES.md): the surface, the lights at night, and the clouds.
  */
 
-/** The latitudes the horizon ever shows; the textures hold only these. */
-export const BAND = { north: 62, south: -28 };
+/** The latitudes the textures hold. */
+export const BAND = { north: 80, south: -60 };
+/** How far above the planet its light reaches, in radii (`win` in the shader). */
+export const AIR = 0.32;
 
-/** The page says where the sun stands (`--sun` on the Earth's frame, styles/auth.css): where along the limb the light is strongest (x to the right, y how high behind the planet it stands). */
-/** `turn` is the meridian facing us, in radians (`--turn` on the page). */
-export const LOOK = {
-  tilt: -0.55,
+export type Direction = 'd1' | 'd2' | 'd3';
+export interface Scene {
+  /** The meridian facing us, how far the pole leans toward us, and how far the planet leans over, in radians. */
+  pose: [number, number, number];
+  /** Where the sun stands: right, up, toward us. Behind the planet (negative) leaves a thin day and a wide night. */
+  sun: [number, number, number];
+  /** Strength of the air, the clouds, the city lights and the daylight. */
+  look: [number, number, number, number];
+}
+/** `side`: the planet stands beside the form. `low`: it rises from the foot of the screen (phones, tablets, narrow windows). */
+export const SCENES: Record<Direction, Record<'side' | 'low', Scene>> = {
+  d1: { side: { pose: [-1.18, 0.2, -0.12], sun: [-0.66, 0.6, -0.86], look: [0.9, 0.35, 1.1, 0.9] }, low: { pose: [-1.5, -0.12, 0], sun: [-0.2, 0.9, -1.05], look: [0.9, 0.35, 1.1, 0.9] } },
+  d2: { side: { pose: [-1.12, 0.24, -0.16], sun: [-0.66, 0.62, -0.74], look: [1.05, 0.65, 1.1, 1] }, low: { pose: [-1.5, -0.12, 0], sun: [-0.3, 0.9, -0.95], look: [1.05, 0.6, 1.1, 1] } },
+  d3: { side: { pose: [-0.86, 0.3, -0.2], sun: [-0.5, 0.8, -0.86], look: [1.25, 0.75, 1.15, 1.25] }, low: { pose: [-1.45, -0.05, -0.1], sun: [-0.55, 0.85, -0.85], look: [1.25, 0.7, 1.15, 1.2] } },
 };
+/** When the planet stands beside the form. The same condition as in styles/auth.css. */
+export const SIDE = '(min-width: 1240px) and (min-aspect-ratio: 5/4)';
 
-/** The opening frames. `box`: x and y of its middle, then its width and height, in radii; styles/auth.css places it (`.au__globe i`). */
-export const STILLS = [
-  { name: '', width: 2560, small: 1280, sun: [0.26, 0.96] as [number, number], turn: -1.42, box: [0, 0.72, 1.3, 0.86] as [number, number, number, number] },
-  { name: '-side', width: 2560, small: 0, sun: [-0.62, 0.78] as [number, number], turn: -0.62, box: [0, 0.46, 2.24, 1.32] as [number, number, number, number] }, // the comparison's D, seen from the side
-];
+/** The opening frames: x and y of the middle, then width and height, in radii. styles/auth.css places them (`.au__globe i`). */
+export const STILLS = { side: { width: 2560, box: [0, 0.485, 2.64, 1.67] }, low: { width: 1440, box: [0, 0.76, 2, 1.12] } } as const;
 
 export const VERT = 'attribute vec2 a;varying vec2 v;void main(){v=a;gl_Position=vec4(a,0.,1.);}';
 
@@ -29,58 +41,69 @@ precision highp float;
 precision mediump float;
 #endif
 varying vec2 v;
-uniform sampler2D day;uniform sampler2D night;
-uniform float rot;uniform float light;uniform float tl;uniform float px;uniform vec2 sun;uniform vec4 box;
+uniform sampler2D day;uniform sampler2D night;uniform sampler2D cloud;
+uniform vec4 box;uniform vec3 pose;uniform vec3 sun;uniform vec4 look;uniform float drift;uniform float px;uniform float light;uniform float fine;
 const float PI=3.14159265;
 const float TOP=${(BAND.north / 180).toFixed(6)};const float SPAN=${((BAND.north - BAND.south) / 180).toFixed(6)};
-float grain(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453)-.5;}
+float grain(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))))-.5;}
+float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453)-.5;}
 void main(){
-  vec2 p=box.xy+v*box.zw;float r=length(p);
-  // Along the limb: brightest where the sun stands behind it, falling away gently to both sides.
-  float along=dot(p/max(r,.001),normalize(sun));
-  float day0=smoothstep(.30,1.,along);
-  float dn=grain(gl_FragCoord.xy)/255.;
-  float d=max(r-1.,0.);
-  // The air above the planet, in three layers: a fine bright line, the glow, and a wide breath into the dark.
-  float out0=1.-smoothstep(.05,.15,d); // it ends inside the picture, never at its edge
-  float air=(.62*exp(-d*150.)+.25*exp(-d*42.)+.11*exp(-d*13.))*out0;
-  float edge=smoothstep(px*.75,-px*.75,r-1.);
-
-  float q=min(r,.99999);vec2 s=p*(q/max(r,.001));
-  float z=sqrt(1.-q*q);
-  float y=s.y*cos(tl)+z*sin(tl);float zz=-s.y*sin(tl)+z*cos(tl);
-  float lon=atan(s.x,zz)+rot;float lat=asin(clamp(y,-1.,1.));
+  vec2 p=box.xy+v*box.zw;float r=length(p);vec2 dir=p/max(r,.001);
+  vec3 S=normalize(sun);
+  float side=dot(dir,normalize(S.xy));
+  float h=max(r-1.,0.);
+  float arc=smoothstep(-.35,1.,side);arc*=arc;
+  float hot=pow(max(side,0.),9.);
+  // The air above the planet: a fine bright line, the glow, and two wide breaths into the dark. It has ended (win)
+  // well inside the picture's own edges, so there is no edge to see.
+  float win=1.-smoothstep(.10,.30,h);
+  float air=(.70*exp(-h*210.)+.26*exp(-h*62.)+.115*exp(-h*21.)+.05*exp(-h*8.5))*win;
+  float glow=air*(.10+.62*arc+.75*hot)*look.x;
+  float edge=smoothstep(px*.8,-px*.8,r-1.);
+  float q=min(r,.99999);vec2 s=dir*q;float z=sqrt(1.-q*q);vec3 n=vec3(s,z);
+  float cr=cos(pose.z),sr=sin(pose.z);vec2 t=vec2(s.x*cr+s.y*sr,s.y*cr-s.x*sr);
+  float y=t.y*cos(pose.y)+z*sin(pose.y);float zz=-t.y*sin(pose.y)+z*cos(pose.y);
+  float lon=atan(t.x,zz)+pose.x;float lat=asin(clamp(y,-1.,1.));
   vec2 uv=vec2(lon/(2.*PI)+.5,(TOP-lat/PI)/SPAN);
   float dt=texture2D(day,uv).r;float nt=texture2D(night,uv).r;
-  // The surface as it was photographed, its own relief kept, brought into one quiet range of grey.
-  float land=smoothstep(.09,.40,dt);
-  float geo=land*(.34+.66*smoothstep(.12,.78,dt));
-  float haze=pow(1.-z,4.2);          // looking through more air toward the edge
-  float rim=pow(1.-z,13.);
-  if(light<.5){
-    float k=.42+.58*day0;
-    float lit=(1.-smoothstep(.10,.80,z))*(.35+.65*day0);  // daylight reaching over the horizon
-    float dusk=1.-smoothstep(.0,.95,z);
-    float body=geo*(lit*.46+dusk*.07+.022)+.020*dusk;
-    float city=(smoothstep(.22,.85,nt)+smoothstep(.05,.22,nt)*.09)*smoothstep(.22,.62,z);
-    vec3 cool=vec3(.945,.968,1.);
-    vec3 col=vec3(.95,.97,1.)*body+cool*(haze*.13+rim*.46)*k+vec3(1.,.985,.955)*city*.72+vec3(.043,.043,.049); // its night is the page's own dark, not a hole in it
-    vec3 sky=cool*air*k*.62;
-    col=clamp(mix(sky,col,edge),0.,1.);
-    float solid=max(col.r,max(col.g,col.b)); // before the grain, or the picture's transparency is all noise
-    col=clamp(col+dn,0.,1.);
-    // Inside, the planet is solid; outside, only as solid as its light is bright, so it adds to the page's own black.
-    gl_FragColor=vec4(col,mix(solid,1.,edge));
-  }else{
-    float k=.55+.45*day0;
-    float lit=1.-smoothstep(.0,.95,z);
-    // On white the forests must count as land too, so the shore is found much nearer the sea's own tone.
-    float shore=smoothstep(.124,.172,dt);
-    float sea=.765+.085*lit;
-    float col=clamp(mix(sea,.885+.085*smoothstep(.15,.65,dt),shore*(.62+.38*geo)),0.,1.);
-    col=mix(col,1.,clamp(haze*.55+rim*.6,0.,1.)*k);
-    float air2=(.62*exp(-d*120.)+.38*exp(-d*15.))*out0;
-    float c=mix(1.,col,edge)+dn;float a=mix(air2,1.,edge);
-    gl_FragColor=vec4(vec3(clamp(c,0.,1.))*a,a);
+  vec2 cu=uv+vec2(drift,0.);
+  float cl=smoothstep(.06,1.02,texture2D(cloud,cu,.35).r);
+  float cs=smoothstep(.06,1.02,texture2D(cloud,cu+vec2(S.x,-S.y*2.)*.0022,.8).r);
+  // Day, dusk and night fall where the sun really stands, behind the planet's shoulder.
+  float mu=dot(n,S);
+  float lit=smoothstep(-.08,.55,mu);lit*=.55+.45*lit;
+  float dusk=smoothstep(-.42,.06,mu);
+  float land=smoothstep(.07,.34,dt);
+  float ground=mix(.045,.10+.62*smoothstep(.08,.85,dt),land);
+  float relief=clamp(1.+(cl-cs)*1.1,.35,1.6);
+  float white=cl*look.y;
+  float surf=mix(ground,.95*relief,white*.86)*lit;
+  float dark=(.012+.030*land*(.5+dt)+.030*white*relief)*(.35+.65*dusk)*smoothstep(0.,.35,z);
+  float c0=smoothstep(.16,1.05,nt);
+  float halo=smoothstep(.03,.7,texture2D(night,uv,3.2).r);
+  float city=(c0*c0*1.7+smoothstep(.05,.5,nt)*.20+halo*.24)*(1.-smoothstep(-.12,.16,mu))*smoothstep(.10,.5,z)*(1.-white*.72)*look.z;
+  float f=1.-z;
+  float haze=(pow(f,3.4)*.24+pow(f,11.)*.52)*(.10+.72*arc+.55*hot)*look.x;
+  vec3 cool=vec3(.93,.965,1.);
+  vec3 ink=vec3(.051,.051,.0588);
+  // A grain finer than the eye keeps the long dark gradients from breaking into bands.
+  float dn=(grain(gl_FragCoord.xy)+hash(gl_FragCoord.xy)*.6)*fine/255.;
+  if(light>.5){
+    // By day, on paper: the same planet in pale silver, its far edge lost in white air.
+    float up=clamp(dot(n,normalize(vec3(S.xy,.55))),0.,1.);
+    float tone=mix(.795,.875+.05*smoothstep(.2,.8,dt),land);
+    tone=mix(tone,.985*mix(1.,relief,.10),white*.8)*(.93+.07*up);
+    float air2=clamp(pow(f,2.6)*.55+pow(f,9.)*.7,0.,1.)*(.35+.65*arc);
+    float c=mix(tone,1.,air2)+dn;
+    float w=(.62*exp(-h*120.)+.38*exp(-h*15.))*win*(.35+.65*arc);
+    float a2=mix(w,1.,edge);float cc=mix(1.,clamp(c,0.,1.),edge);
+    gl_FragColor=vec4(vec3(cc*a2),a2);return;
   }
+  vec3 e=vec3(.97,.985,1.)*(surf*look.w+dark)+vec3(1.,.985,.95)*city+cool*haze;
+  e=1.-exp(-e*1.25);
+  vec3 body=ink*.72+e*(1.-ink*.72);
+  vec3 a=1.-exp(-cool*glow*1.1);
+  vec3 col=mix(a,body,edge);
+  float al=mix(max(a.r,max(a.g,a.b)),1.,edge);
+  gl_FragColor=vec4(clamp(col+dn,0.,1.),al);
 }`;

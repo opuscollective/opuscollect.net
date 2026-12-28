@@ -19,11 +19,11 @@ if (!pending) return Astro.redirect('/sign-up?note=' + encodeURIComponent('That 
     <h1 class="au__t">Welcome, {pending.name}</h1>
     <p class="au__lead">Add your email. We’ll send a code to confirm it.</p>
     <form class="au__form" data-sp-join novalidate>
-      <label class="field"><span>Email</span>
-        <input class="input" name="email" type="email" autocomplete="email" autocapitalize="none" required inputmode="email" />
-      </label>
+      <div class="au__line">
+        <label class="field"><span>Email address</span><input class="input" name="email" type="email" placeholder="Email address" autocomplete="email" autocapitalize="none" required inputmode="email" /></label>
+        <button class="btn-app btn-app--lg btn-app--block au__go" type="submit">Create account</button>
+      </div>
       <div data-status class="form-status"></div>
-      <button class="btn-app btn-app--lg btn-app--block" type="submit">Create account</button>
       <p class="au__fine">Connecting Spotify doesn’t verify you or make you an artist page’s owner.</p>
     </form>
     <p slot="foot">Already a member? <a href="/sign-in">Sign in</a>, then connect Spotify in Settings.</p>
