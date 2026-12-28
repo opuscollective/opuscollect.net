@@ -7,6 +7,7 @@
  * Kept current three ways, each covering for the others: the answer to every press, the room's socket (it says only
  * "look again"), and a check every ten seconds.
  */
+import { hear } from '@/scripts/session-socket';
 import { motion } from '@/lib/motion';
 import { clockFor } from '@/lib/clock';
 import { yourTime } from '@/lib/when';
@@ -309,19 +310,9 @@ export function mountRoom(box: HTMLElement, start: RoomView, api: RoomApi = room
   every(() => { const s = box.querySelector<HTMLElement>('[data-live-since]'); if (s) s.textContent = liveFor(Number(s.dataset.liveSince), Date.now()); }, 30_000);
   const seen = () => { if (!document.hidden && (v.state === 'live' || v.state === 'soon')) void look(); };
   document.addEventListener('visibilitychange', seen);
-  let ws: WebSocket | null = null, tries = 0;
-  const listen = () => {
-    if (stopped || v.state !== 'live' || !v.remote || !v.signedIn || tries++ > 6) return;
-    let up = 0, soon = 0;
-    try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/sessions/socket?id=' + encodeURIComponent(v.id)); } catch { return; }
-    const me = ws, ping = window.setInterval(() => { if (me.readyState === 1) me.send('ping'); }, 30_000);
-    me.addEventListener('open', () => { up = Date.now(); });
-    me.addEventListener('message', (e) => { if (e.data === 'v') { clearTimeout(soon); soon = window.setTimeout(look, 250); } });
-    // Asked for again after a pause that grows; the count starts over once a connection has held for a minute.
-    me.addEventListener('close', (e) => { clearInterval(ping); if (ws === me) ws = null; if (e.code === 4000 || stopped) return; if (up && Date.now() - up > 60_000) tries = 0; window.setTimeout(listen, 5_000 + Math.random() * 5_000 + 15_000 * tries); });
-  };
-  const back = () => { if (!ws) { tries = 0; listen(); } void look(); };
+  let soon = 0;
+  const ear = api.live ? hear('id=' + encodeURIComponent(v.id), () => { clearTimeout(soon); soon = window.setTimeout(look, 250); }, () => v.state === 'live' && v.remote && v.signedIn) : null;
+  const back = () => { ear?.back(); void look(); };
   addEventListener('online', back);
-  if (api.live) listen();
-  return { view: () => v, join, put, stop() { stopped = true; timers.forEach((t) => { clearInterval(t); clearTimeout(t); }); clearInterval(pulling); ws?.close(); box.removeEventListener('click', press); document.removeEventListener('visibilitychange', seen); removeEventListener('online', back); } };
+  return { view: () => v, join, put, stop() { stopped = true; timers.forEach((t) => { clearInterval(t); clearTimeout(t); }); clearInterval(pulling); clearTimeout(soon); ear?.stop(); box.removeEventListener('click', press); document.removeEventListener('visibilitychange', seen); removeEventListener('online', back); } };
 }

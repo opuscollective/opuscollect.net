@@ -25,11 +25,9 @@
 import { DISCORD_SERVERS_ENABLED } from '@/lib/features';
 import { appIdFromToken } from '@/lib/discord-link';
 import { PLACE_BY_ID } from '@/data/places';
-import { OPUS_DISCORD_GUILD_ID } from '@/data/site';
-import { fromDiscordEvent, voiceRooms, type DiscordEvent, type DiscordWidget } from '@/lib/discord-events';
+import { fromDiscordEvent, type DiscordEvent } from '@/lib/discord-events';
 import { HttpError, audit, now, randomId, str } from './util';
 import { limit } from './ratelimit';
-import { roomChannels } from './discord-link';
 import type { SessionUser } from './session';
 
 const API = 'https://discord.com/api/v10';

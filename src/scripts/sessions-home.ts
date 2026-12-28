@@ -1,12 +1,13 @@
 /**
  * The Sessions page once it is open: the three tabs change in place, rooms are asked for again every 20 seconds while
- * someone is looking, and an answer is only drawn when something in it changed. What is drawn is sessions-home-html.ts.
+ * someone is looking (and a moment after Opus hears of a change), and an answer is only drawn when something in it changed. What is drawn is sessions-home-html.ts.
  */
 import { confirmSheet } from '@/scripts/confirm-sheet';
 import { flip } from '@/scripts/interact/leave';
 import { esc } from '@/lib/html';
 import { dur, motion } from '@/lib/motion';
 import { myZone } from '@/scripts/when';
+import { hear } from '@/scripts/session-socket';
 import { mountRoom, roomApi, sheet, type Room, type RoomApi } from '@/scripts/session-room';
 import type { RoomView } from '@/lib/room-view';
 import { liveFor } from '@/lib/session-room';
@@ -233,6 +234,13 @@ export function mountSessions(root: HTMLElement, api: SessionsApi = realApi): { 
     const beat = setInterval(() => { if (!root.isConnected) { clearInterval(beat); return; } if (!document.hidden && !busy) void load(); }, POLL);
     const changed = () => { if (!root.isConnected) { removeEventListener('opus:active-session', changed); return; } const s = (window as unknown as { opusSession?: { id: string } | null }).opusSession, own = mine(); if (!busy && (s?.id ?? '') !== (own?.id ?? '')) void load(); };
     addEventListener('opus:active-session', changed);
+    // Heard of a change: asked about once it settles, at slightly different moments for everyone looking, and never more than once in four seconds.
+    let due = 0, asked = 0;
+    const heard = () => { if (due || document.hidden) return; due = window.setTimeout(() => { due = 0; if (!root.isConnected) return; if (busy) { heard(); return; } asked = Date.now(); void load(); }, Math.max(300 + Math.random() * 900, asked + 4_000 - Date.now())); };
+    const ear = hear('home', heard, () => root.isConnected);
+    const seen = () => { if (!root.isConnected) { document.removeEventListener('visibilitychange', seen); removeEventListener('online', seen); return; } if (!document.hidden) { ear.back(); heard(); } };
+    document.addEventListener('visibilitychange', seen); addEventListener('online', seen);
+    addEventListener('opus:going', () => { ear.stop(); clearTimeout(due); }, { once: true });
     addEventListener('opus:going', strike, { once: true });
     // A control in the room was used: the list says the same thing at once.
     const told = () => { if (!root.isConnected) { removeEventListener('opus:session-changed', told); return; } if (!busy) void load(); };
