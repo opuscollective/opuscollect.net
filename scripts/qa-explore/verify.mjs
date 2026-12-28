@@ -57,19 +57,34 @@ try {
     r = JSON.stringify([await ask('bogo fixture'), await ask('Late Light'), await ask('producers in birmingham'), await page()]); is('member ' + who + ' viewer: gone', !/bogo-fixture|qa-d-latelight|"Bogo Fixture"/.test(r), (r.match(/.{60}(bogo-fixture|qa-d-latelight|"Bogo Fixture").{40}/) ?? [])[0]);
     db.exec('DELETE FROM blocks');
   }
-  // Ended access: gone at once. The email no longer confirmed: not listed (after the hold).
+  // A credit on somebody else's release: found by name, never once either has blocked the other, or its owner keeps credits to themselves.
+  const other = db.prepare("SELECT id FROM releases WHERE owner_user_id = 'qa-u-disco-test' AND status = 'published' LIMIT 1").get().id;
+  const cols = db.prepare("SELECT sql FROM sqlite_master WHERE name = 'release_credits'").get().sql; void cols;
+  db.prepare("INSERT OR REPLACE INTO release_credits (id, release_id, name, role, user_id, status, created_at) VALUES ('qa-x-credit', ?, 'Bogo Fixture', 'producer', 'qa-u-bogo-fixture', 'confirmed', ?)").run(other, t);
+  // They also own a studio: its row must never stand in for their own settings.
+  db.exec("INSERT OR REPLACE INTO profiles (id, owner_user_id, kind, handle, display_name, status, created_at, updated_at) VALUES ('zz-qa-x-studio', 'qa-u-bogo-fixture', 'studio', 'qa-x-studio', 'QA Studio', 'published', 1, 1)");
+  const credited = async () => rows(await ask('produced by bogo fixture', '&type=release')).some((x) => x.key === 'work:' + other);
+  await wait(21000); is('found through a credit', await credited());
+  await send('POST', '/api/connections/block', { handle: 'writer-test' }); is('blocked: not found through a credit', !(await credited()) && !/Bogo Fixture/.test(JSON.stringify(await ask('dexter discography', '&type=release')))); db.exec('DELETE FROM blocks');
+  // A request waiting on the reader is theirs to answer, not one they sent.
+  db.exec("DELETE FROM connections WHERE id = 'qa-x-conn'"); db.prepare("INSERT INTO connections (id, requester_id, addressee_id, status, created_at) VALUES ('qa-x-conn', 'qa-u-one-test', 'qa-u-writer-test', 'pending', ?)").run(t);
+  is('asked, not pending', (await page()).people.find((p) => p.handle === 'one-test')?.tie === 'asked'); db.exec("DELETE FROM connections WHERE id = 'qa-x-conn'");
+  is('no join dates', !/"joined"/.test(JSON.stringify(await page())));
   // Works and credits kept to themselves, and not shown in World: gone once the catalogue is read again.
   const works = (await ask('bogo fixture', '&type=release')); is('works found through their maker', rows(works).length > 0);
-  await send('POST', '/api/profile/identity', { vis: { works: 'me', credits: 'me' } }); db.exec("UPDATE profiles SET in_world = 0 WHERE handle = 'mina-sato-test'");
+  await send('POST', '/api/profile/identity', { vis: { works: 'me', credits: 'me', demos: 'me', posts: 'me' } }); db.exec("UPDATE profiles SET in_world = 0 WHERE handle = 'mina-sato-test'");
   await wait(21000);
   r = await ask('bogo fixture', '&type=release'); is('hidden works leave search', !rows(r).some((x) => x.sub?.includes('Bogo Fixture')), JSON.stringify(rows(r).map((x) => x.title)));
   pg = await page(); is('hidden works leave the page', !pg.releases.some((x) => /Bogo Fixture/.test(x.artist)) && !pg.people.find((p) => p.handle === 'bogo-fixture')?.works.length);
+  is('credits kept to themselves, though they own a studio', !(await credited()));
+  is('a narrowed Library is not on their card', !pg.people.find((p) => p.handle === 'bogo-fixture')?.sound && !rows(await ask('bogo fixture', '&type=person'))[0]?.play);
+  is('narrowed posts are not on the page', !pg.posts.some((p) => p.by.href === '/bogo-fixture'));
   is('not in World = not in search', !rows(await ask('mina sato')).some((x) => x.handle === 'mina-sato-test')); is('nor on the page', !pg.people.some((p) => p.handle === 'mina-sato-test'));
   // Nothing private about anyone travels with the page.
   is('no emails, no user ids of others', !/@test\.local/.test(JSON.stringify(pg)) && !/"qa-u-(?!writer-test)/.test(JSON.stringify(pg)), (JSON.stringify(pg).match(/.{50}"qa-u-(?!writer-test).{30}/) ?? [])[0]);
   is('odd input', (await get('/api/explore?q=' + encodeURIComponent("%' OR 1=1 --") + '&type=zzz&on=%7C%7C')).s === 200); is('long input', (await get('/api/explore?q=' + 'a'.repeat(3000))).s === 200);
 } finally {
   await send('POST', '/api/profile/identity', { vis: was }); await send('PATCH', '/api/demos/qa-d-latelight', { audience: 'public' });
-  db.exec("UPDATE profiles SET in_world = 1 WHERE handle = 'mina-sato-test'"); db.exec('DELETE FROM blocks'); if (!process.env.KEEP) clear();
+  db.exec("UPDATE profiles SET in_world = 1 WHERE handle = 'mina-sato-test'"); db.exec('DELETE FROM blocks'); db.exec("DELETE FROM release_credits WHERE id = 'qa-x-credit'; DELETE FROM connections WHERE id = 'qa-x-conn'; DELETE FROM profiles WHERE id = 'zz-qa-x-studio'"); if (!process.env.KEEP) clear();
 }
 console.log(ok + ' ok, ' + bad + ' failed'); process.exit(bad ? 1 : 0);

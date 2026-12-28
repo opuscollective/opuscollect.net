@@ -264,7 +264,7 @@ export async function postViews(env: Env, viewer: SessionUser, ids: string[]): P
  * list (SHOWN). A member who keeps their Posts to fewer people is not found through them. The words are not stored.
  */
 export async function searchPosts(env: Env, viewer: SessionUser, q: string, max = 12): Promise<FeedPostView[]> {
-  const words = str(q, 120).toLowerCase().replace(/[%_\\]/g, ' ').split(/\s+/).filter((w) => w.length > 1).slice(0, 6);
+  const words = str(q, 120).toLowerCase().replace(/[%_\\]/g, ' ').split(/\s+/).filter((w) => w.length > 1).slice(0, 6).map((w) => w.slice(0, 15)); // D1 refuses a LIKE pattern over 50 bytes
   if (!words.length || !viewer.emailVerified || !(await socialReady(env.DB))) return [];
   const [{ results }, gone, vis] = await Promise.all([
     env.DB.prepare(`${POST_SELECT} WHERE ${SHOWN} ${words.map((_, i) => `AND (LOWER(o.body) LIKE '%' || ?${i + 2} || '%' OR LOWER(p.display_name) LIKE '%' || ?${i + 2} || '%')`).join(' ')} ORDER BY o.created_at DESC LIMIT ${max}`).bind(viewer.id, ...words).all<PostRow>(),

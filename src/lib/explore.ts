@@ -16,10 +16,11 @@ export interface XSession {
   spots: number; left: number; faces: (string | null)[]; seat: Seat;
 }
 export type Seat = 'none' | 'asked' | 'in' | 'invited' | 'full';
-export type Tie = 'none' | 'pending' | 'connected';
+/** `asked`: they asked this member, and are waiting for the answer. */
+export type Tie = 'none' | 'pending' | 'asked' | 'connected';
 export interface XPerson {
   pid: string; name: string; handle: string; href: string; /** Their own photograph; null when they have none. */ photo: string | null; role: string; roleKey: string; city: string; region: string; genres: string[]; verified: boolean;
-  why: string; tie: Tie; follows: boolean; mutual: number; joined: number; hire: { href: string; title: string; price: string } | null;
+  why: string; tie: Tie; follows: boolean; mutual: number; hire: { href: string; title: string; price: string } | null;
   works: XWork[]; sound: XSound | null; live: XSession | null;
 }
 export interface XPost { id: string; href: string; body: string; pic: string | null; by: { name: string; href: string; photo: string | null }; at: number }
@@ -71,7 +72,7 @@ export function rankPeople<T extends Rankable>(people: T[], me: Me, t: number): 
     const score = (p.live ? 9 : 0) + (sought ? 5 : 0) + (p.plays ? 4 : 0) + (pairs ? 3 : 0) + Math.min(p.mutual, 3) * 1.5 + (near ? 3 : 0) + Math.min(shared.length, 2) * 1.5 + (p.photo ? 2 : 0) + (fresh ? 1.5 : 0) + (p.hire ? 0.5 : 0) + (p.verified ? 0.25 : 0)
       + daily(p.key, t) - (p.tie === 'connected' ? 40 : p.tie === 'pending' ? 20 : 0);
     // One reason, the most human one. Nothing when there is none: never a made-up compliment.
-    const why = p.tie === 'connected' ? 'In your network' : p.mutual ? (p.mutual === 1 ? '1 mutual connection' : p.mutual + ' mutual connections') : near ? 'In ' + me.city + ', like you' : sought ? 'What you’re looking for'
+    const why = p.tie === 'connected' ? 'In your network' : p.tie === 'asked' ? 'Asked to connect with you' : p.mutual ? (p.mutual === 1 ? '1 mutual connection' : p.mutual + ' mutual connections') : near ? 'In ' + me.city + ', like you' : sought ? 'What you’re looking for'
       : shared.length ? (shared.length > 1 ? 'You both make ' + shared[0] + ' and ' + shared[1] : 'You both make ' + shared[0]) : fresh ? 'New on Opus' : '';
     return { item: p, why, score };
   }).sort((a, b) => b.score - a.score);

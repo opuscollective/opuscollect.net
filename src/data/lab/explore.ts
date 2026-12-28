@@ -65,7 +65,7 @@ const R = {
   drums: room('drums', 'Drums and nothing else', ['Marlon Reyes', 'marlon', marlon.src], { left: 1, spots: 4, lookingFor: 'anyone with a loop', faces: [marlon.src, kit.src, sol.src] }),
   mix: room('mix', 'Mix review, bring one song', ['Theo Banks', 'theo', theo.src], { live: false, when: 'Tomorrow, 7:00 PM', startAt: AT + DAY, left: 5, faces: [theo.src] }),
 };
-const person = (h: string, name: string, photo: string, roleKey: string, city: string, region: string, why: string, o: Partial<XPerson> = {}): XPerson => ({ pid: 'ex-' + h, name, handle: h, href: '/' + h, photo, role: roleLabel(roleKey), roleKey, city, region: stateName(region), genres: [], verified: false, why, tie: 'none', follows: false, mutual: 0, joined: AT - 90 * DAY, hire: null, works: [], sound: null, live: null, ...o });
+const person = (h: string, name: string, photo: string, roleKey: string, city: string, region: string, why: string, o: Partial<XPerson> = {}): XPerson => ({ pid: 'ex-' + h, name, handle: h, href: '/' + h, photo, role: roleLabel(roleKey), roleKey, city, region: stateName(region), genres: [], verified: false, why, tie: 'none', follows: false, mutual: 0, hire: null, works: [], sound: null, live: null, ...o });
 const PEOPLE: XPerson[] = [
   person('lena', 'Lena Ortiz', lena.src, 'producer', 'Atlanta', 'GA', '2 mutual connections', { genres: ['R&B'], sound: S.glass, live: R.late, mutual: 2 }),
   person('imani', 'Imani Cole', imani.src, 'vocalist', 'Atlanta', 'GA', 'You both make R&B', { genres: ['R&B', 'Soul'], sound: S.sketch }),
@@ -74,9 +74,9 @@ const PEOPLE: XPerson[] = [
   person('ada', 'Ada Quinn', ada.src, 'songwriter', 'Nashville', 'TN', '3 mutual connections', { genres: ['Pop'], sound: S.halo, mutual: 3 }),
   person('noa', 'Noa Calder', noa.src, 'photographer', 'Seattle', 'WA', '1 mutual connection', { mutual: 1, hire: { href: '/services/ex-noa', title: 'Cover shoot, half a day', price: 'From $200' } }),
   person('marlon', 'Marlon Reyes', marlon.src, 'instrumentalist', 'Birmingham', 'AL', 'In Birmingham, like you', { genres: ['Hip-Hop'], sound: S.low, live: R.drums }),
-  person('ines', 'Ines Carter', ines.src, 'vocalist', 'Chicago', 'IL', 'New on Opus', { genres: ['R&B'], joined: AT - 4 * DAY }),
+  person('ines', 'Ines Carter', ines.src, 'vocalist', 'Chicago', 'IL', 'New on Opus', { genres: ['R&B']}),
   person('kit', 'Kit Moreno', kit.src, 'dj', 'Chicago', 'IL', 'You both make Hip-Hop', { genres: ['Hip-Hop', 'House'] }),
-  person('jonah', 'Jonah Reed', jonah.src, 'videographer', 'Los Angeles', 'CA', 'New on Opus', { joined: AT - 9 * DAY, hire: { href: '/services/ex-jonah', title: 'Music video, one location', price: 'From $450' } }),
+  person('jonah', 'Jonah Reed', jonah.src, 'videographer', 'Los Angeles', 'CA', 'New on Opus', {hire: { href: '/services/ex-jonah', title: 'Music video, one location', price: 'From $450' } }),
   person('sol', 'Sol Avery', sol.src, 'recording-artist', 'Los Angeles', 'CA', '', { genres: ['House'], sound: S.remix }),
 ];
 const post = (id: string, body: string, h: string) => { const p = PEOPLE.find((x) => x.handle === h)!; return { id: 'ex-' + id, href: '/p/ex-' + id, body, pic: null, at: AT, by: { name: p.name, href: p.href, photo: p.photo } }; };
@@ -98,7 +98,7 @@ export function labDocs(quiet: boolean): XDoc[] {
   const x = labPage(quiet), sounds = [...new Set([...x.sounds, ...x.people.flatMap((p) => (p.sound ? [p.sound] : []))])] as (typeof S.glass)[], who = new Map(x.people.map((p) => [p.name, p]));
   const at = (p?: XPerson) => ({ city: p?.city, region: Object.entries({ GA: 'Georgia', AL: 'Alabama', TN: 'Tennessee', WA: 'Washington', IL: 'Illinois', CA: 'California' }).find(([, v]) => v === p?.region)?.[0] ?? '', country: 'United States' });
   return [
-    ...x.people.map((p): XDoc => ({ key: 'person:' + p.pid, type: 'person', title: p.name, handle: p.handle, sub: p.role + ' · ' + p.city, href: p.href, img: p.photo, at: p.joined, roles: [p.roleKey], genres: p.genres, ...at(p), mutual: p.mutual, hire: !!p.hire, live: !!p.live, ...(p.sound && { play: { src: p.sound.src, ms: p.sound.ms, title: p.sound.title, img: p.sound.cover } }) })),
+    ...x.people.map((p): XDoc => ({ key: 'person:' + p.pid, type: 'person', title: p.name, handle: p.handle, sub: p.role + ' · ' + p.city, href: p.href, img: p.photo, at: AT, roles: [p.roleKey], genres: p.genres, ...at(p), mutual: p.mutual, hire: !!p.hire, live: !!p.live, ...(p.sound && { play: { src: p.sound.src, ms: p.sound.ms, title: p.sound.title, img: p.sound.cover } }) })),
     ...sounds.map((s): XDoc => ({ key: 'demo:' + s.id, type: 'sound', title: s.title, sub: [s.by, s.kind, s.bpm + ' BPM', s.mkey].join(' · '), href: s.href, img: s.cover, at: AT, by: s.by, kind: s.kindKey, bpm: s.bpm, mkey: s.mkey, needs: s.needKeys, genres: [s.genre], text: s.kind, ...at(who.get(s.by)), play: { src: s.src, ms: s.ms } })),
     ...CATALOGUE.map((w): XDoc => ({ key: 'work:' + w.id, type: 'release', title: w.title, sub: [w.artist, w.kind].join(' · '), href: w.href, img: w.cover, at: AT, by: w.artist, credits: w.artist.split(' & ').map((name) => ({ name, role: 'primary-artist' })), text: w.kind, play: { work: w.id } })),
     ...[...x.live, ...x.soon].map((s): XDoc => ({ key: 'session:' + s.id, type: 'session', title: s.title, sub: [s.host.name, s.live ? '' : s.when, 'Remote'].filter(Boolean).join(' · '), href: s.href, img: s.host.photo, at: s.startAt, by: s.host.name, live: s.live, remote: true, text: s.lookingFor })),

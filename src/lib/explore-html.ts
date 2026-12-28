@@ -47,7 +47,7 @@ const wave = (s: XSound, n: number) => { const d = s.peaks?.length ? strokes(s.p
   return `<span class="x-wave" data-xseek role="slider" tabindex="0" aria-label="Position in ${esc(s.title)}" aria-valuemin="0" aria-valuemax="${Math.round(s.ms / 1000)}" aria-valuenow="0">${bars}<span class="x-wave__on">${bars}</span></span>`; };
 const saveBtn = (what: 'work' | 'sound', id: string, on: boolean, title: string) => `<button class="x-ic x-save" type="button" data-xsave="${what}" data-id="${esc(id)}" aria-pressed="${on}" aria-label="Save ${esc(title)}" title="Save">${XI.save}</button>`;
 /** Connect is mutual and asks; Follow is one way and quiet (CLAUDE.md, The universal profile). */
-const connect = (p: XPerson, cls = '') => p.tie === 'connected' ? `<a class="btn-app btn-app--soft ${cls}" href="/messages?to=${esc(p.handle)}">Message</a>` : p.tie === 'pending' ? `<a class="btn-app btn-app--soft ${cls}" href="${esc(p.href)}">Requested</a>`
+const connect = (p: XPerson, cls = '') => p.tie === 'connected' ? `<a class="btn-app btn-app--soft ${cls}" href="/messages?to=${esc(p.handle)}">Message</a>` : p.tie === 'pending' ? `<a class="btn-app btn-app--soft ${cls}" href="${esc(p.href)}">Requested</a>` : p.tie === 'asked' ? `<a class="btn-app ${cls}" href="/me#requests">Answer request</a>`
   : `<button class="btn-app ${cls}" type="button" data-xconnect="${esc(p.handle)}" data-name="${esc(p.name)}">Connect</button>`;
 const follow = (p: XPerson, cls = '') => `<button class="btn-app btn-app--soft ${cls}" type="button" data-xfollow="${esc(p.handle)}" aria-pressed="${p.follows}">${p.follows ? 'Following' : 'Follow'}</button>`;
 /** The one action a Session offers this member. Asking to join is the host's to answer, so it never says "Join". */

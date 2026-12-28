@@ -22,7 +22,7 @@ interface Track { src: string; title: string; by: string; cover: string; href: s
 interface PlayerState { src: string; playing: boolean; loading: boolean; t: number; d: number }
 type W = Window & { opusToast?: (t: string, o?: { error?: boolean }) => void; opusPlayer?: { play(t: Track): void; toggle(t?: Track): void; pause(): void; seek(f: number): void; state(): PlayerState }; opusGo?: (h: string, o?: { replace?: boolean }) => boolean; __soft?: { arrived?: string }; __explore?: Kept };
 /** What Back needs, for this visit only: the last answers, and where each row and the stage stood. */
-interface Kept { answers: Map<string, Answer>; rows: number[]; stage: number; at: string }
+interface Kept { answers: Map<string, Answer & { seen: number }>; rows: number[]; stage: number; at: string }
 const w = window as W;
 
 const RECENT = 'opus.recent.v1.search';
@@ -46,7 +46,7 @@ export function mountExplore(root: HTMLElement, page: XPage, source: Source): vo
   const field = $<HTMLInputElement>('[data-xfield]'), clear = $('[data-xclear]'), cancel = $('[data-xcancel]'), opening = $('[data-xopening]'), focus = $('[data-xfocus]'), results = $('[data-xresults]'), comp = $('[data-xcomp]'), said = $('[data-xsaid]');
   const kept: Kept = (w.__explore ??= { answers: new Map(), rows: [], stage: 0, at: '' });
   const off = new AbortController(), shell = { signal: off.signal };
-  addEventListener('opus:going', () => { keepPlace(); off.abort(); }, { once: true });
+  addEventListener('opus:going', () => { keepPlace(); off.abort(); /* a letter still on its way must not write into the next page's address */ turn++; clearTimeout(timer); clearTimeout(slow); flight?.abort(); near?.disconnect(); }, { once: true });
 
   // The stage runs edge to edge; its words stand on the column the field stands on.
   const column = () => root.style.setProperty('--x-col', root.clientWidth + 'px'); column(); addEventListener('resize', column, shell);
@@ -85,13 +85,14 @@ export function mountExplore(root: HTMLElement, page: XPage, source: Source): vo
     if (!asked(a)) { turn++; comp.hidden = true; if (document.activeElement === field) openFocus(); else show('open'); return; }
     const mine = ++turn, have = kept.answers.get(key(a));
     show('results');
-    if (have) { draw(have); if (!settled) return; }
+    // An answer stands for a moment; after that it is drawn at once and asked for again, so nobody meets a room that has closed.
+    if (have) { draw(have); if (!settled && Date.now() - have.seen < 15_000) return; }
     flight = new AbortController(); results.setAttribute('aria-busy', 'true');
     clearTimeout(slow); if (!have) slow = window.setTimeout(() => { if (mine === turn) root.dataset.slow = ''; }, 250);
     try {
       const res = await source.ask(a, settled, flight.signal);
       if (kept.answers.size > 60) kept.answers.clear();
-      kept.answers.set(key(a), res);
+      kept.answers.set(key(a), { ...res, seen: Date.now() });
       if (mine === turn) draw(res);
     } catch (e) {
       if (mine !== turn || (e as Error).name === 'AbortError') return;

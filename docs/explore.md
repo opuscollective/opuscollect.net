@@ -32,7 +32,7 @@ Plain points in `src/lib/explore.ts` (tested): live, something to hear, a specia
 Searches are never stored on the server; recent searches and recently viewed stay on the device.
 
 ## Privacy
-Two layers in `src/server/explore.ts`: a catalogue of public facts held 20 seconds per Worker, already cut to what each member shows everyone; and everything that depends on the reader (blocks, ended access, Sounds, Sessions, posts, services, connections) read on every request. So a block or a private Sound takes effect at once; hiding works or leaving World takes up to 20 seconds. Private Sessions appear in no form. Checks: `scripts/qa-explore/verify.mjs` (42).
+Two layers in `src/server/explore.ts`: a catalogue of public facts held 20 seconds per Worker, already cut to what each member shows everyone; and everything that depends on the reader (blocks, ended access, Sounds, Sessions, posts, services, connections) read on every request. So a block or a private Sound takes effect at once; hiding works or leaving World takes up to 20 seconds. Private Sessions appear in no form. Checks: `scripts/qa-explore/verify.mjs` (49).
 Saved releases: KV `saves:v1:<userId>`, private, removed with the account, shown on Home's Saved tab.
 
 ## What needs more engineering
@@ -40,6 +40,8 @@ Saved releases: KV `saves:v1:<userId>`, private, removed with the account, shown
 - **Audio**: Opus Sounds play in full through the shell player. Releases play Apple's 30-second preview when Apple has one; full tracks need a licence.
 - **Joining**: Ask to join waits for the host, by the existing rule. One-tap joining would need an "open door" Session setting.
 - **Trending** needs volume, not code.
+
+- **Search load**: no limit per member yet and mutual counts are read each time. Fine at today's size (about 7 ms); add a limit and a held vocabulary before a few thousand members.
 
 ## Checks
 `tests/explore.test.ts`, `tests/explore-search.test.ts`; `scripts/qa-explore/verify.mjs` against a local server with the profile fixtures. Local Chromium only (390, 820, 1440, dark and light). Not verified: Safari, a real iPhone, the deployed preview, Apple previews (not reachable from the sandbox).
