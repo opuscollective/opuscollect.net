@@ -237,7 +237,7 @@ export async function reconcile(env: Env, sessionId: string, call: Pick<CallPeop
   if (c.title !== undefined || c.spots !== undefined)
     await env.DB.prepare('UPDATE open_sessions SET title = COALESCE(?1, title), spots = COALESCE(?2, spots), updated_at = ?3 WHERE id = ?4').bind(c.title ?? null, c.spots ?? null, t, sessionId).run();
   if (c.locked !== undefined) {
-    await patchRoom(env, sessionId, () => ({ locked: c.locked }));
+    await patchRoom(env, sessionId, () => ({ locked: c.locked, hand: c.locked || undefined }));
     // Locked in Discord by hand: the people who belong in the Session keep their way in, as with a lock from Opus.
     if (c.locked) {
       await keepBotIn(env, sessionId).catch(() => undefined);

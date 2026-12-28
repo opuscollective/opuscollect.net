@@ -60,7 +60,7 @@ export async function roomView(env: Env, user: SessionUser | null, id: string, c
   const hasCall = !!room && inside && onDiscord(seat.address);
   // Who the others in the call are: a member as they are on Opus, anyone else by their Discord name and picture.
   const [known, unseen] = call?.guests?.length ? await Promise.all([callsNow(db, [s.id]).then((c) => new Map((c.in.get(sid) ?? []).map((p) => [p.discordId, p]))), user ? hiddenOwners(env, user.id).catch(() => null) : null]) : [null, null];
-  const guests = (inside || (user && !s.inviteOnly)) ? (call?.guests ?? call?.others.map((name) => ({ id: '', name, photo: null, muted: false, hushed: false })) ?? []).flatMap((g): RoomGuest[] => guestOf(g, known?.get(g.id) ?? null, { mine: host && !!room && runs(room), inside, may, unseen })) : [];
+  const guests = (inside || (user && !s.inviteOnly)) ? (call?.guests ?? call?.others.map((name) => ({ id: '', name, linked: false, muted: false, hushed: false })) ?? []).flatMap((g): RoomGuest[] => guestOf(g, known?.get(g.id) ?? null, { mine: host && !!room && runs(room), inside, may, unseen })) : [];
   const people = mergePeople(s.host, seat.going, call, user?.id ?? null, may);
   const url = hasCall && !needs ? seat.address : null, noRoom = host && s.remote && discord && seat.address === DISCORD_INVITE;
   return {
@@ -81,9 +81,11 @@ export async function roomView(env: Env, user: SessionUser | null, id: string, c
   };
 }
 /** Someone in the call who isn't in the Session on Opus. A member who keeps to themselves is counted and not named. */
-function guestOf(g: { id: string; name: string; photo?: string | null; muted: boolean; hushed: boolean }, k: InCall | null, o: { mine: boolean; inside: boolean; may: ((u: string) => boolean) | null; unseen: Set<string> | null }): RoomGuest[] {
+function guestOf(g: { id: string; name: string; linked?: boolean; muted: boolean; hushed: boolean }, k: InCall | null, o: { mine: boolean; inside: boolean; may: ((u: string) => boolean) | null; unseen: Set<string> | null }): RoomGuest[] {
   const base = { id: o.mine ? g.id : '', muted: g.muted, hushed: o.mine && g.hushed };
-  if (!k?.userId) return [{ ...base, name: g.name, photo: g.photo ?? null, handle: '' }];
+  // Not placed yet: someone outside is told a name only once it is certain it isn't a member's own Discord name.
+  if (!k && (g.linked || (!g.id && !o.inside))) return [];
+  if (!k?.userId) return [{ ...base, name: g.name, photo: k?.photo ?? null, handle: '' }];
   if (!k.handle || o.unseen?.has(k.userId) || (!o.inside && !(o.may?.(k.userId) ?? false))) return [];
   return [{ ...base, name: k.name, photo: k.photo, handle: k.handle }];
 }

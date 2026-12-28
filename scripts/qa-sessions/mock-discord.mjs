@@ -72,7 +72,7 @@ async function api(method, path, body, res, auth) {
   const as = /^Bearer mock-as-(\d+)(?:-(.+))?$/.exec(auth ?? '');
   if (method === 'GET' && path === '/users/@me' && as) return send(200, { id: as[1], username: S.usernames[as[1]] || 'user' + as[1].slice(-3), avatar: null, ...(as[2] ? { email: as[2].replace(/^!/, ''), verified: !as[2].startsWith('!') } : {}) });
   if (method === 'GET' && path === '/users/@me') return send(200, { id: BOT, username: 'Opus', bot: true });
-  if ((m = path.match(/^\/users\/(\d+)$/)) && method === 'GET') return send(200, { id: m[1], username: S.usernames[m[1]] || 'user' + m[1].slice(-3), avatar: null });
+  if ((m = path.match(/^\/users\/(\d+)$/)) && method === 'GET') return send(200, { id: m[1], username: S.usernames[m[1]] || 'user' + m[1].slice(-3), avatar: S.avatars?.[m[1]] ?? null });
   if (method === 'POST' && path === '/oauth2/token') return send(200, { access_token: String(body.code ?? '').startsWith('as-') ? 'mock-' + body.code : 'mock-token', token_type: 'Bearer' });
   if ((m = path.match(/^\/guilds\/(\d+)(\/.*)?$/))) {
     if (m[1] !== GUILD) return send(404, err(10004, 'Unknown Guild'));
@@ -191,7 +191,7 @@ async function ctl(path, body, res) {
   const ok = (o = {}) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: true, ...o })); return 200; };
   if (path === '/__ctl/reset') { fresh(); return ok(); }
   if (path === '/__ctl/bot-perms') { S.roles.find((r) => r.id === BOT_ROLE).permissions = String(body.permissions); return ok(); }
-  if (path === '/__ctl/member') { if (body.in) S.members.add(String(body.user)); else { S.members.delete(String(body.user)); delete S.voice[String(body.user)]; } if (body.name) S.usernames[String(body.user)] = body.name; return ok(); }
+  if (path === '/__ctl/member') { if (body.in) S.members.add(String(body.user)); else { S.members.delete(String(body.user)); delete S.voice[String(body.user)]; } if (body.name) S.usernames[String(body.user)] = body.name; if (body.avatar) (S.avatars ??= {})[String(body.user)] = body.avatar; return ok(); }
   if (path === '/__ctl/name') { S.usernames[String(body.user)] = String(body.name); return ok(); }
   if (path === '/__ctl/voice') {
     const u = String(body.user);
@@ -235,7 +235,7 @@ async function ctl(path, body, res) {
 // acks, and a VOICE_STATE_UPDATE for every change to who is in voice, however it happened (control API or a bot move).
 // Control: /__ctl/gateway { close: <code> } drops every connection with that code; /__ctl/gateway {} reports counts.
 const GW = { clients: new Set(), identifies: 0, presenceIdentifies: 0, asked: [], sent: {}, chans: {}, seq: 0, refuse: 0 };
-const memberOf = (u) => ({ nick: null, user: { id: u, username: S.usernames[u] || 'user' + u.slice(-3), bot: u === BOT } });
+const memberOf = (u) => ({ nick: null, user: { id: u, username: S.usernames[u] || 'user' + u.slice(-3), avatar: S.avatars?.[u] ?? null, bot: u === BOT } });
 const voiceOf = (u) => ({ guild_id: GUILD, user_id: u, channel_id: S.voice[u]?.channel_id ?? null, ...stateOf(u), member: memberOf(u) });
 const presenceOf = (u) => ({ user: { id: u }, guild_id: GUILD, status: S.presence[u]?.status ?? 'offline', activities: S.presence[u]?.activities ?? [], client_status: {} });
 const gwSend = (ws, o) => { try { ws.send(JSON.stringify(o)); } catch { /* gone */ } };

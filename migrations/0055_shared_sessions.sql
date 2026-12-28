@@ -1,5 +1,5 @@
 -- One Sessions system for Opus and Discord (Bogo 2026-12-28, "Sessions & Discord Integration").
--- Additive only: six new tables, nothing existing is changed or rebuilt. The code checks for them (sharedReady in
+-- Additive only: seven new tables, nothing existing is changed or rebuilt. The code checks for them (sharedReady in
 -- src/server/rooms.ts), so it is safe on a database this has not reached: rooms then stay in KV as before and
 -- Sessions started in Discord by someone without an Opus account are not listed.
 --
@@ -56,6 +56,8 @@ CREATE TABLE discord_people (
   discord_id TEXT PRIMARY KEY,
   name       TEXT NOT NULL,
   avatar     TEXT,
+  -- The address of their picture on Opus (/api/sessions/face/<face>): random, so it never says who they are on Discord.
+  face       TEXT NOT NULL UNIQUE,
   updated_at INTEGER NOT NULL
 );
 
@@ -68,6 +70,8 @@ CREATE TABLE session_people (
   first_at   INTEGER NOT NULL,
   last_at    INTEGER NOT NULL,
   left_at    INTEGER,
+  -- 1 = this member's place in the Session came from walking into its open room. It goes when they walk out.
+  walked     INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (session_id, discord_id)
 );
 CREATE INDEX session_people_user ON session_people (user_id, last_at);
@@ -80,4 +84,10 @@ CREATE TABLE discord_scope (
   skip       TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(skip)),
   updated_by TEXT,
   updated_at INTEGER NOT NULL
+);
+
+-- What was carried over from KV, once: 'links' and 'rooms'. From then on the tables above are the only word.
+CREATE TABLE discord_moved (
+  what TEXT PRIMARY KEY,
+  at   INTEGER NOT NULL
 );

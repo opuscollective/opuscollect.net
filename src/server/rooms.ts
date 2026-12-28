@@ -64,13 +64,19 @@ export async function changeRoom(env: Env, guild: string, id: string, change: (r
   throw new Error('room ' + id + ' kept changing');
 }
 
-/** The room is over. Its row stays, closed. */
+/** The room is over. Its row stays, closed, without anyone's Discord id in it. */
 export async function dropRoom(env: Env, id: string): Promise<void> {
   if (await sharedReady(env.DB)) await env.DB.batch([
-    env.DB.prepare('UPDATE session_rooms SET closed_at = ?1, updated_at = ?1, rev = rev + 1 WHERE session_id = ?2 AND closed_at IS NULL').bind(now(), id),
+    env.DB.prepare("UPDATE session_rooms SET closed_at = ?1, updated_at = ?1, rev = rev + 1, data = json_object('channel', channel_id, 'until', until_at) WHERE session_id = ?2 AND closed_at IS NULL").bind(now(), id),
     env.DB.prepare('UPDATE session_people SET left_at = ?1, last_at = ?1 WHERE session_id = ?2 AND left_at IS NULL').bind(now(), id),
   ]);
   await env.WAITLIST.delete(KEY + id).catch(() => undefined);
+}
+
+/** The rooms written in KV before the table existed, brought into it. Once (session-sync.ts `fillLinks`). */
+export async function moveRooms(env: Env, guild: string): Promise<void> {
+  const { keys } = await env.WAITLIST.list({ prefix: KEY, limit: 500 });
+  for (const k of keys) { const id = k.name.slice(KEY.length), r = await kvGet(env, id); if (r && (await addRoom(env, guild, id, r))) await env.WAITLIST.delete(k.name); }
 }
 
 export interface OpenRoom { id: string; channel: string; until: number; from: number | null; locked: boolean; own: boolean }

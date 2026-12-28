@@ -26,7 +26,7 @@ import type { SessionUser } from './session';
 import { confirmedOwner, hiddenOwners } from './directory';
 import { PLACES, PLACE_BY_ID } from '@/data/places';
 import { DISCORD_INVITE } from '@/data/site';
-import { admitToRoom, adoptRoom, closeRoom, getRoom, linkOn, lobbyChannel, myDiscord, openRoom, pullIntoRoom, requireDiscord, revokeFromRoom, stepOut, voiceOf, type Later, type Revoked } from './discord-link';
+import { admitToRoom, adoptRoom, barFromRoom, closeRoom, getRoom, linkOn, lobbyChannel, myDiscord, openRoom, pullIntoRoom, requireDiscord, revokeFromRoom, stepOut, voiceOf, type Later, type Revoked } from './discord-link';
 import { addDays, isDay, zonedToUtc } from '@/lib/booking-time';
 import { formatEventWhen } from '@/lib/events';
 import { zoneAt } from '@/lib/tz-any';
@@ -386,7 +386,8 @@ async function heldInDiscord(env: Env, sessionId: string, remote: boolean): Prom
 export async function myPastSessions(db: D1Database, userId: string, t = now(), max = 5, before = t + 1): Promise<OpenSession[]> {
   if (!(await sessionsReady(db))) return [];
   const { results } = await db.prepare(`${await select(db)} WHERE s.status = 'open' AND s.start_at < ?4 AND COALESCE(s.end_at, s.start_at + 14400000) < ?2
-      AND (s.host_user_id = ?1 OR EXISTS (SELECT 1 FROM open_session_joins j WHERE j.session_id = s.id AND j.user_id = ?1 AND j.status = 'accepted'))
+      AND (s.host_user_id = ?1 OR EXISTS (SELECT 1 FROM open_session_joins j WHERE j.session_id = s.id AND j.user_id = ?1 AND j.status = 'accepted')
+        ${(await sharedReady(db)) ? 'OR EXISTS (SELECT 1 FROM session_people w WHERE w.session_id = s.id AND w.user_id = ?1 AND w.walked > 0)' : ''})
     ORDER BY s.start_at DESC LIMIT ?3`).bind(userId, t, max, before).all<Row>();
   return results.map((r) => view(r, t));
 }
@@ -526,8 +527,9 @@ export async function actOnSession(env: Env, user: SessionUser, id: string, acti
     if (!isHost) throw new HttpError(403, 'Only the host can do that.');
     const who = str(target, 60);
     if (!who || who === user.id) throw new HttpError(400, 'Choose someone in the session.');
-    const r = await db.prepare("DELETE FROM open_session_joins WHERE session_id = ? AND user_id = ? AND status = 'accepted'").bind(s.id, who).run();
-    if (!r.meta.changes) throw new HttpError(404, 'They aren’t in this session.');
+    if (!(await db.prepare("SELECT 1 FROM open_session_joins WHERE session_id = ? AND user_id = ? AND status = 'accepted'").bind(s.id, who).first())) throw new HttpError(404, 'They aren’t in this session.');
+    if (s.remote) await barFromRoom(env, s.id, who).catch((e) => console.error('session bar', e));
+    await db.prepare("DELETE FROM open_session_joins WHERE session_id = ? AND user_id = ? AND status = 'accepted'").bind(s.id, who).run();
     // An invitation from before would be a way straight back in.
     await dropInvite(db, s.id, who);
     // Out of the call, and no way straight back in. What Discord confirmed is what the page says.

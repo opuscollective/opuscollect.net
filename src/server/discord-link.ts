@@ -37,7 +37,6 @@ import { BOT_NEEDS, andList, botExtrasMissing, botMissing, botPermissions, disco
 import type { SessionUser } from './session';
 import { gatewayLook, gatewayOn, tellGateway, wantGateway } from './gateway';
 import type { ChannelFact } from '@/lib/discord-gateway';
-import { discordFace } from '@/lib/discord-gateway';
 import { addRoom, changeRoom, dropRoom, openRooms, readRoom, sharedReady } from './rooms';
 
 const API = 'https://discord.com/api/v10';
@@ -109,13 +108,13 @@ async function addToServer(env: Env, id: string, token: string) {
   if (!jr || (jr.status !== 201 && jr.status !== 204)) console.error('discord add member', jr?.status);
 }
 /**
- * The Opus account that holds this Discord account, if any. `discord_links` decides (migration 0055); a link from
- * before it is still read from KV, and one left behind by a deleted account holds nothing.
+ * The Opus account that holds this Discord account, if any. `discord_links` alone decides once migration 0055 is there;
+ * before it, KV does, where one left behind by a deleted account holds nothing.
  */
 export async function holderOf(env: Env, discordId: string): Promise<string | null> {
   if (await sharedReady(env.DB)) {
-    const row = await env.DB.prepare('SELECT user_id FROM discord_links WHERE discord_id = ?').bind(discordId).first<{ user_id: string }>();
-    if (row) return row.user_id;
+    await import('./session-sync').then((m) => m.fillLinks(env));
+    return (await env.DB.prepare('SELECT user_id FROM discord_links WHERE discord_id = ?').bind(discordId).first<{ user_id: string }>())?.user_id ?? null;
   }
   const kv = await env.WAITLIST.get(`dc:d:${discordId}`);
   return kv && (await env.DB.prepare('SELECT 1 FROM users WHERE id = ?').bind(kv).first()) ? kv : null;
@@ -285,8 +284,8 @@ export async function forgetMember(env: Env, userId: string) {
   const all = await linked(env);
   const rest = withoutMember(all, userId);
   if (rest.length !== all.length) await env.WAITLIST.put(ALL_KEY, JSON.stringify(rest));
-  await dropLink(env, userId);
   await import('./session-sync').then((m) => m.forgetPeople(env, userId)).catch((e) => console.error('forget sessions', e));
+  await dropLink(env, userId);
   const mine = await myDiscord(env, userId);
   if (mine) await roles((m) => m.clearMember(env, mine.id));
   await import('./discord-ecosystem').then((m) => m.forgetDiscords(env, userId)).catch((e) => console.error('forget discords', e));
@@ -332,7 +331,7 @@ async function sessionsCategory(env: Env): Promise<string | null> {
   } catch (e) { console.error('discord category', e); return null; }
 }
 
-export interface Room { channel: string; until: number; /** Last time someone from the session was seen in the channel (or when it was made). */ seen?: number; /** Someone from the session has been in the call. */ joined?: boolean; /** The host locked the call: only people in the session can connect. */ locked?: boolean; /** Discord ids let into a locked call. */ let?: string[]; /** false = a channel the member was already in (not made by Opus): never removed. */ own?: boolean; /** When the session starts: the listener is not kept awake for a room that is still days away. */ from?: number; /** Invite only: the channel is hidden from the rest of the server, always. */ priv?: boolean; /** The channel could not be hidden, so it carries a plain name instead of the session's. */ plain?: boolean; /** Discord ids the host removed: they can't come back in unless let in again. */ out?: string[]; /** Discord ids the host muted. */ mute?: string[]; /** When Opus last locked or unlocked it: a look at Discord from before then says nothing about the lock. */ setAt?: number; /** Made in Discord inside a category that holds Sessions: its host runs it from Opus like any other, and Opus never deletes it. */ run?: boolean; /** Someone hid it from the server in Discord: until it is shown again it is invite only here. */ hid?: boolean; /** Since when nobody has been in it (none while someone is). */ empty?: number; /** A channel Opus did not make: its permissions as they were before Opus touched them, put back when the Session is over. */ prior?: Overwrite[] }
+export interface Room { channel: string; until: number; /** Last time someone from the session was seen in the channel (or when it was made). */ seen?: number; /** Someone from the session has been in the call. */ joined?: boolean; /** The host locked the call: only people in the session can connect. */ locked?: boolean; /** Discord ids let into a locked call. */ let?: string[]; /** false = a channel the member was already in (not made by Opus): never removed. */ own?: boolean; /** When the session starts: the listener is not kept awake for a room that is still days away. */ from?: number; /** Invite only: the channel is hidden from the rest of the server, always. */ priv?: boolean; /** The channel could not be hidden, so it carries a plain name instead of the session's. */ plain?: boolean; /** Discord ids the host removed: they can't come back in unless let in again. */ out?: string[]; /** Discord ids the host muted. */ mute?: string[]; /** When Opus last locked or unlocked it: a look at Discord from before then says nothing about the lock. */ setAt?: number; /** Made in Discord inside a category that holds Sessions: its host runs it from Opus like any other, and Opus never deletes it. */ run?: boolean; /** The lock on it was set in Discord, not from Opus. */ hand?: boolean; /** Someone hid it from the server in Discord: until it is shown again it is invite only here. */ hid?: boolean; /** Since when nobody has been in it (none while someone is). */ empty?: number; /** A channel Opus did not make: its permissions as they were before Opus touched them, put back when the Session is over. */ prior?: Overwrite[] }
 export interface Overwrite { id: string; type: number; allow: string; deny: string }
 /** Work that may finish after the answer is sent (the Worker's waitUntil). Without one it is simply not awaited. */
 export type Later = (p: Promise<unknown>) => void;
@@ -432,7 +431,9 @@ async function putBack(env: Env, room: Room): Promise<boolean> {
   if (!r?.ok) return false;
   const is = ((await r.json()) as { permission_overwrites?: Overwrite[] }).permission_overwrites ?? [];
   // Only what Opus touched goes back: everyone, the bot, and the people let in or kept out. Anything else a moderator set meanwhile stays.
-  const ours = new Set([guildId(env), (await botUserId(env)) ?? '', ...(room.let ?? []), ...(room.out ?? [])]);
+  // Everyone's own rule goes back only while it still stands as Opus left it.
+  const every = is.find((o) => o.id === guildId(env)), asLeft = !room.hand && !!(BigInt(every?.deny ?? '0') & CONNECT) === !!room.locked;
+  const ours = new Set([...(asLeft ? [guildId(env)] : []), (await botUserId(env)) ?? '', ...(room.let ?? []), ...(room.out ?? [])]);
   const permission_overwrites = [...is.filter((o) => !ours.has(o.id)), ...room.prior.filter((o) => ours.has(o.id))];
   const w = await askDiscord(env, 'PATCH', `/channels/${room.channel}`, { permission_overwrites }, 'Opus session over');
   return !!w && (w.ok || w.status === 404);
@@ -474,14 +475,15 @@ export async function sweepRooms(env: Env, t = now(), timer = false) {
   // A room is live: the listener stays connected until the next pass (it sleeps by itself when none is).
   if (open.some((k) => k.until >= t && (k.from ?? 0) <= t + 300_000)) await wantGateway(env, guildId(env));
   let n = 0;
-  for (const { id, until } of open) {
+  for (const { id, until, channel } of open) {
     if (n >= 10) break;
-    if (until < t) { n++; if (shared) await import('./session-sync').then((m) => m.endShared(env, id, t)); else await closeRoom(env, id); continue; }
+    const seenThere = shared ? await gatewayLook(env, guildId(env), channel).catch(() => null) : null;
+    if (until < t && !seenThere?.people.length) { n++; if (shared) await import('./session-sync').then((m) => m.endShared(env, id, t)); else await closeRoom(env, id); continue; }
     const room = await getRoom(env, id);
     if (!room) continue;
-    n++;
     // Started in Discord by someone without an Opus account: the listener's picture keeps it (session-sync.ts), and its time runs out when nothing does.
     if (shared && (await env.DB.prepare('SELECT 1 FROM discord_sessions WHERE id = ? AND ended_at IS NULL').bind(id).first())) continue;
+    n++;
     const ses = await env.DB.prepare('SELECT status, start_at, end_at FROM open_sessions WHERE id = ?').bind(id).first<{ status: string; start_at: number; end_at: number | null }>().catch(() => undefined);
     if (ses === undefined) continue;
     // Ended or canceled on Opus, but Discord didn't confirm the room's end at the time: now.
@@ -494,7 +496,10 @@ export async function sweepRooms(env: Env, t = now(), timer = false) {
     // Renamed, resized, locked or removed in Discord itself while nobody was looking at it on Opus.
     const at = now(), look = await gatewayLook(env, guildId(env), room.channel).catch(() => null);
     if (look && (await import('./session-control').then((m) => m.reconcile(env, id, { ...look, at })).catch(() => false)) && look.gone) continue;
-    const state = await roomState(env, id, room.channel).catch(() => 'unknown' as const);
+    // The listener knows everyone in the call. Without it only the Session's own people can be asked about, so someone from
+    // Discord who was last seen there keeps the room standing.
+    const state = look?.ch ? (look.people.length ? 'busy' as const : 'empty' as const)
+      : await roomState(env, id, room.channel).then(async (x) => (x === 'empty' && shared && (await env.DB.prepare('SELECT 1 FROM session_people WHERE session_id = ?1 AND left_at IS NULL LIMIT 1').bind(id).first()) ? 'unknown' as const : x)).catch(() => 'unknown' as const);
     if (state === 'busy') {
       // A Session lasts as long as people are in its call (at most LONGEST): otherwise it would read as over, and its
       // host would lose every control, while the call goes on.
@@ -509,7 +514,7 @@ export async function sweepRooms(env: Env, t = now(), timer = false) {
     }
     // Once people have been in the call and it empties, the session is over at this check (Bogo 2026-12-03); a room
     // nobody has joined yet keeps the EMPTY_MS grace.
-    else if (state === 'empty' && (room.joined || t - (room.seen ?? 0) > EMPTY_MS)) {
+    else if (state === 'empty' && ses.start_at <= t && ((room.joined && !(shared && look?.ch)) || t - (room.seen ?? 0) > EMPTY_MS)) {
       await env.DB.prepare("UPDATE open_sessions SET end_at = ?1, updated_at = ?1 WHERE id = ?2 AND status = 'open' AND start_at <= ?1").bind(t, id).run().catch(() => undefined);
       await closeRoom(env, id);
     }
@@ -669,6 +674,8 @@ export async function setRoomLock(env: Env, user: SessionUser, sessionId: string
     if (!on) return { ok: true as const, locked: false };
     if (deny & (CONNECT | VIEW)) throw new HttpError(409, 'This room is already limited in Discord, so Opus leaves it as it is.');
   }
+  // Nor does it undo a lock someone set there: Discord said no, and Opus doesn't say yes over it.
+  if (!on && room.own === false && room.hand) throw new HttpError(409, 'This room was locked in Discord, so it is unlocked there.');
   if (on && !(await rememberPrior(env, sessionId, room, ows))) await refuse(null, 'remember');
   const let_: string[] = [];
   if (on) {
@@ -692,7 +699,7 @@ export async function setRoomLock(env: Env, user: SessionUser, sessionId: string
   if (!pr || !(pr.ok || pr.status === 204)) await refuse(pr, 'everyone');
   await tellGateway(env, guild, room.channel, { locked: on });
   // Everyone holding their own way in is remembered through an unlock too, so it can be taken back when they leave.
-  await patchRoom(env, sessionId, (r) => ({ locked: on, setAt: now(), let: [...new Set([...(r.let ?? []), ...let_])].slice(-60) }));
+  await patchRoom(env, sessionId, (r) => ({ locked: on, hand: undefined, setAt: now(), let: [...new Set([...(r.let ?? []), ...let_])].slice(-60) }));
   await audit(env.DB, user.id, on ? 'open_session.lock' : 'open_session.unlock', { id: sessionId });
   return { ok: true as const, locked: on };
 }
@@ -735,7 +742,7 @@ export async function keepBotIn(env: Env, sessionId: string) {
  *    no id comes with it, so nothing can be done to them from Opus).
  * Remembered 15 seconds per session so a page that asks again every few seconds stays cheap.
  */
-export interface CallPeople { members: { userId: string; handle: string; name: string; photo: string | null; host: boolean; muted: boolean; deaf: boolean; /** Muted by the host, from Opus. */ hushed?: boolean }[]; others: string[]; /** The same people as `others`, with their Discord id: for the host's own controls, never sent to anyone else. */ guests?: { id: string; name: string; photo?: string | null; muted: boolean; hushed: boolean }[]; /** What Discord says of the channel itself, when the listener knows. */ ch?: ChannelFact | null; /** The listener saw the channel removed in Discord. */ gone?: boolean; /** When this was asked (before the answer): anything Opus changed after it is newer than what it says. */ at: number }
+export interface CallPeople { members: { userId: string; handle: string; name: string; photo: string | null; host: boolean; muted: boolean; deaf: boolean; /** Muted by the host, from Opus. */ hushed?: boolean }[]; others: string[]; /** The same people as `others`, with their Discord id: for the host's own controls, never sent to anyone else. */ guests?: { id: string; name: string; /** They hold an Opus account, so their Discord name isn't used. */ linked?: boolean; muted: boolean; hushed: boolean }[]; /** What Discord says of the channel itself, when the listener knows. */ ch?: ChannelFact | null; /** The listener saw the channel removed in Discord. */ gone?: boolean; /** When this was asked (before the answer): anything Opus changed after it is newer than what it says. */ at: number }
 const CALL_MS = 8_000;
 const LIVE_MS = 250;
 const callMemo = new Map<string, { at: number; v: CallPeople }>();
@@ -764,7 +771,8 @@ export async function callPeople(env: Env, sessionId: string, known?: Room | nul
       const p = did ? byDiscord.get(did) : undefined;
       if (p) { inCall.set(uid, { muted: p.muted, deaf: p.deaf }); byDiscord.delete(p.id); if (p.muted && room.mute?.includes(p.id)) hushed.add(uid); }
     }));
-    guests = [...byDiscord.values()].map((p) => ({ id: p.id, name: p.name || 'Someone on Discord', photo: discordFace(p.id, p.avatar ?? null), muted: p.muted, hushed: p.muted && !!room.mute?.includes(p.id) })).slice(0, 99);
+    const linked = new Set(mine && byDiscord.size ? (await env.DB.prepare('SELECT discord_id AS d FROM discord_links WHERE discord_id IN (SELECT value FROM json_each(?1))').bind(JSON.stringify([...byDiscord.keys()])).all<{ d: string }>()).results.map((r) => r.d) : []);
+    guests = [...byDiscord.values()].map((p) => ({ id: p.id, name: p.name || 'Someone on Discord', linked: linked.has(p.id), muted: p.muted, hushed: p.muted && !!room.mute?.includes(p.id) })).slice(0, 99);
     extra = guests.map((p) => p.name);
   } else {
     // Asked together, not one after another: a slow Discord costs one timeout, not one per person.
@@ -863,6 +871,8 @@ export async function revokeDiscord(env: Env, sessionId: string, discordId: stri
   const room = await getRoom(env, sessionId);
   if (!room) return { shut: true, away: true };
   let shut = false;
+  // Written down first, whatever Discord says: nobody the host removed is given a place again for still sitting there.
+  if (bar) await patchRoom(env, sessionId, (r) => ({ out: [...new Set([...(r.out ?? []), discordId])].slice(-60) }));
   if (bar && (await rememberPrior(env, sessionId, room))) {
     const r = await overwrite(env, room.channel, discordId, { type: 1, allow: '0', deny: String(CONNECT) }, 'Removed from the Opus session');
     shut = !!r && (r.ok || r.status === 204);
@@ -878,9 +888,13 @@ export async function revokeDiscord(env: Env, sessionId: string, discordId: stri
   if (!free) await oweMutes(env, [discordId]);
   if (muted || shut || room.let?.includes(discordId)) await patchRoom(env, sessionId, (r) => ({
     let: (r.let ?? []).filter((x) => x !== discordId), mute: (r.mute ?? []).filter((x) => x !== discordId),
-    ...(shut ? { out: [...new Set([...(r.out ?? []), discordId])].slice(-60) } : {}),
   })).catch(() => undefined);
   return { shut, away };
+}
+/** Before someone's place is taken away: the sync must not give it back while Discord is being asked. */
+export async function barFromRoom(env: Env, sessionId: string, userId: string): Promise<void> {
+  const d = linkOn(env) ? await myDiscord(env, userId) : null;
+  if (d) await patchRoom(env, sessionId, (r) => ({ out: [...new Set([...(r.out ?? []), d.id])].slice(-60) }));
 }
 export async function revokeFromRoom(env: Env, sessionId: string, userId: string, bar = false): Promise<Revoked> {
   const d = linkOn(env) ? await myDiscord(env, userId) : null;

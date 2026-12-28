@@ -8,6 +8,7 @@
  * person in the Session (src/server/discord-link.ts `callPeople`), null when the Session has no Discord room.
  * Private to the member: never cached, never shown to anyone else, and not affected by their activity setting.
  */
+import { hiddenOwners } from './directory';
 import { callPeople, discordGate, linkOn, roomAppLink, roomLock, type CallPeople } from './discord-link';
 import { callsNow, discordSession } from './shared-sessions';
 import { sharedReady } from './rooms';
@@ -83,7 +84,7 @@ export async function activeSession(env: Env, user: SessionUser, t = now()): Pro
     demo: demo ? { title: demo.title, href: demo.href } : null,
     joinUrl: r.remote && /^https:\/\/\S+$/.test(r.address) && !needs ? r.address : null, appUrl: needs ? null : appUrl,
     needs,
-    call: call ? { members: call.members, others: call.others, guests: (call.guests ?? []).map((g) => ({ name: g.name, photo: g.photo ?? null })), me: call.members.some((m) => m.userId === user.id) } : null,
+    call: call ? { members: call.members, others: call.others, guests: (call.guests ?? []).filter((g) => !g.linked).map((g) => ({ name: g.name, photo: calls?.in.get(r.id)?.find((p) => p.discordId === g.id)?.photo ?? null })), me: call.members.some((m) => m.userId === user.id) } : null,
   };
 }
 
@@ -94,12 +95,13 @@ async function inDiscord(env: Env, user: SessionUser): Promise<ActiveSession | n
   const at = await db.prepare('SELECT sp.session_id AS id FROM session_people sp JOIN discord_links l ON l.discord_id = sp.discord_id JOIN discord_sessions d ON d.id = sp.session_id WHERE l.user_id = ? AND sp.left_at IS NULL AND d.ended_at IS NULL ORDER BY sp.first_at DESC LIMIT 1').bind(user.id).first<{ id: string }>();
   const s = at && (await discordSession(db, at.id));
   if (!s) return null;
-  const [calls, appUrl] = await Promise.all([callsNow(db, [s.id]), roomAppLink(env, s.id).catch(() => null)]), all = calls.in.get(s.id) ?? [], h = all.find((p) => p.discordId === s.hostId);
-  const faces = [...all].sort((a, b) => Number(b === h) - Number(a === h)).map((p) => ({ name: p.name, photo: p.photo }));
+  const [calls, appUrl] = await Promise.all([callsNow(db, [s.id]), roomAppLink(env, s.id).catch(() => null)]), hidden = await hiddenOwners(env, user.id);
+  const all = calls.in.get(s.id) ?? [], known = all.filter((p) => !p.userId || (!!p.handle && !hidden.has(p.userId))), h = known.find((p) => p.discordId === s.hostId);
+  const faces = [...known].sort((a, b) => Number(b === h) - Number(a === h)).map((p) => ({ name: p.name, photo: p.photo }));
   return {
     id: s.id, href: '/sessions/' + s.id, title: s.title, role: 'in', host: { name: h?.name ?? 'Someone on Discord', handle: h?.handle ?? '', photo: h?.photo ?? null },
     startedAt: s.startedAt, people: all.length, capacity: s.capacity, faces: faces.slice(0, 4), private: false, remote: true, locked: s.locked, waiting: 0, demo: null,
     joinUrl: appUrl ? appUrl.replace('discord://-/', 'https://discord.com/') : null, appUrl, needs: null,
-    call: { members: [], others: all.map((p) => p.name), guests: faces, me: true },
+    call: { members: [], others: known.map((p) => p.name), guests: faces, me: true },
   };
 }

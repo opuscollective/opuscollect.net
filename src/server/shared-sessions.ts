@@ -6,12 +6,14 @@
  * no link. Someone whose Discord is connected is always drawn as their Opus self and never by their Discord name,
  * and only where their own activity setting allows it; otherwise they are counted and not named.
  */
-import { discordFace } from '@/lib/discord-gateway';
 import { AWAY_MS } from '@/lib/session-sync';
 import { channelUrl, getRoom, guildId, requireDiscord } from './discord-link';
 import { mediaUrl } from './profiles';
 import { sharedReady } from './rooms';
 import { HttpError, now } from './util';
+
+/** Someone's Discord picture, by an address that says nothing about them (src/pages/api/sessions/face/[face].ts). */
+const faceUrl = (face: string | null, avatar: string | null, at: number | null) => (face && avatar ? `/api/sessions/face/${face}?v=${at ?? 0}` : null);
 
 export interface InCall { discordId: string; /** The Opus account connected to it now. */ userId: string | null; handle: string; name: string; photo: string | null; verified: boolean }
 export interface CallsNow { in: Map<string, InCall[]>; /** Members who were in the call and have been gone a while. */ away: Map<string, Set<string>>; /** Sessions whose call has been seen at all. */ seen: Set<string> }
@@ -20,17 +22,17 @@ export interface CallsNow { in: Map<string, InCall[]>; /** Members who were in t
 export async function callsNow(db: D1Database, ids: string[], t = now()): Promise<CallsNow> {
   const out: CallsNow = { in: new Map(), away: new Map(), seen: new Set() };
   if (!ids.length || !(await sharedReady(db))) return out;
-  const { results } = await db.prepare(`SELECT sp.session_id AS s, sp.discord_id AS d, sp.left_at, l.user_id AS u, p.handle, p.display_name, p.photo_key, p.verification, dp.name, dp.avatar
+  const { results } = await db.prepare(`SELECT sp.session_id AS s, sp.discord_id AS d, sp.left_at, l.user_id AS u, p.handle, p.display_name, p.photo_key, p.verification, dp.name, dp.avatar, dp.face, dp.updated_at AS faceAt
       FROM session_people sp LEFT JOIN discord_links l ON l.discord_id = sp.discord_id
       LEFT JOIN profiles p ON p.owner_user_id = l.user_id AND p.kind = 'musician' AND p.status = 'published'
       LEFT JOIN discord_people dp ON dp.discord_id = sp.discord_id
       WHERE sp.session_id IN (SELECT value FROM json_each(?1)) ORDER BY sp.first_at`).bind(JSON.stringify([...new Set(ids)]))
-    .all<{ s: string; d: string; left_at: number | null; u: string | null; handle: string | null; display_name: string | null; photo_key: string | null; verification: string | null; name: string | null; avatar: string | null }>();
+    .all<{ s: string; d: string; left_at: number | null; u: string | null; handle: string | null; display_name: string | null; photo_key: string | null; verification: string | null; name: string | null; avatar: string | null; face: string | null; faceAt: number | null }>();
   for (const r of results) {
     out.seen.add(r.s);
     if (r.left_at != null) { if (r.u && r.left_at < t - AWAY_MS) (out.away.get(r.s) ?? out.away.set(r.s, new Set()).get(r.s)!).add(r.u); continue; }
     const p: InCall = r.u ? { discordId: r.d, userId: r.u, handle: r.handle ?? '', name: r.display_name ?? '', photo: mediaUrl(r.photo_key), verified: r.verification === 'verified' }
-      : { discordId: r.d, userId: null, handle: '', name: r.name || 'Someone on Discord', photo: discordFace(r.d, r.avatar), verified: false };
+      : { discordId: r.d, userId: null, handle: '', name: r.name || 'Someone on Discord', photo: faceUrl(r.face, r.avatar, r.faceAt), verified: false };
     (out.in.get(r.s) ?? out.in.set(r.s, []).get(r.s)!).push(p);
   }
   for (const [s, list] of out.in) for (const p of list) if (p.userId) out.away.get(s)?.delete(p.userId);
@@ -62,18 +64,18 @@ export async function pastDiscordSessions(db: D1Database, userId: string, before
 export async function everyoneIn(db: D1Database, ids: string[]): Promise<Map<string, InCall[]>> {
   const out = new Map<string, InCall[]>();
   if (!ids.length || !(await sharedReady(db))) return out;
-  const { results } = await db.prepare(`SELECT sp.session_id AS s, sp.discord_id AS d, COALESCE(sp.user_id, l.user_id) AS u, p.handle, p.display_name, p.photo_key, p.verification, dp.name, dp.avatar
+  const { results } = await db.prepare(`SELECT sp.session_id AS s, sp.discord_id AS d, COALESCE(sp.user_id, l.user_id) AS u, p.handle, p.display_name, p.photo_key, p.verification, dp.name, dp.avatar, dp.face, dp.updated_at AS faceAt
       FROM session_people sp LEFT JOIN discord_links l ON l.discord_id = sp.discord_id
       LEFT JOIN profiles p ON p.owner_user_id = COALESCE(sp.user_id, l.user_id) AND p.kind = 'musician' AND p.status = 'published'
       LEFT JOIN discord_people dp ON dp.discord_id = sp.discord_id
       WHERE sp.session_id IN (SELECT value FROM json_each(?1)) ORDER BY sp.first_at`).bind(JSON.stringify([...new Set(ids)]))
-    .all<{ s: string; d: string; u: string | null; handle: string | null; display_name: string | null; photo_key: string | null; verification: string | null; name: string | null; avatar: string | null }>();
+    .all<{ s: string; d: string; u: string | null; handle: string | null; display_name: string | null; photo_key: string | null; verification: string | null; name: string | null; avatar: string | null; face: string | null; faceAt: number | null }>();
   const had = new Set<string>();
   for (const r of results) {
     if (r.u && (!r.handle || had.has(r.s + r.u))) continue;
     if (r.u) had.add(r.s + r.u);
     (out.get(r.s) ?? out.set(r.s, []).get(r.s)!).push(r.u ? { discordId: r.d, userId: r.u, handle: r.handle!, name: r.display_name!, photo: mediaUrl(r.photo_key), verified: r.verification === 'verified' }
-      : { discordId: r.d, userId: null, handle: '', name: r.name || 'Someone on Discord', photo: discordFace(r.d, r.avatar), verified: false });
+      : { discordId: r.d, userId: null, handle: '', name: r.name || 'Someone on Discord', photo: faceUrl(r.face, r.avatar, r.faceAt), verified: false });
   }
   return out;
 }

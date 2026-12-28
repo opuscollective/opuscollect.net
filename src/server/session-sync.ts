@@ -19,12 +19,12 @@
 import type { ChannelFact, Picture, VoicePerson } from '@/lib/discord-gateway';
 import { roomName } from '@/lib/discord-link';
 import { roomChanges, spotsOf } from '@/lib/session-room';
-import { HOST_AWAY_MS, NO_SCOPE, SETTLE_MS, eligible, emptyFor, hostOrder, idList, settled, titleOf, type Scope } from '@/lib/session-sync';
+import { AWAY_MS, HOST_AWAY_MS, NO_SCOPE, SETTLE_MS, eligible, emptyFor, hostOrder, idList, settled, titleOf, type Scope } from '@/lib/session-sync';
 import { DISCORD_INVITE } from '@/data/site';
-import { askDiscord, channelUrl, closeRoom, errCode, getRoom, guildId, linkedMembers, linkOn, lobbyChannel, myDiscord, patchRoom, runs, type Room } from './discord-link';
+import { askDiscord, channelUrl, closeRoom, errCode, getRoom, guildId, linkOn, lobbyChannel, myDiscord, patchRoom, runs, type Room } from './discord-link';
 import { discordFetch } from './discord';
 import { gatewayOn, wantGateway } from './gateway';
-import { addRoom, sharedReady } from './rooms';
+import { addRoom, moveRooms, sharedReady } from './rooms';
 import { isRevoked } from './revoke';
 import { activityOpen } from './status';
 import { notify } from './notify';
@@ -38,7 +38,7 @@ const LIVE_MS = 4 * 3_600_000, HOUR = 3_600_000;
 /** The categories that hold Sessions: what an admin chose, plus DISCORD_SESSION_CATEGORIES where a deployment sets it. */
 export async function readScope(env: Env): Promise<Scope> {
   const fixed = idList((env.DISCORD_SESSION_CATEGORIES ?? '').split(/[\s,]+/));
-  const row = await env.DB.prepare('SELECT categories, skip FROM discord_scope WHERE guild_id = ?').bind(guildId(env)).first<{ categories: string; skip: string }>().catch(() => null);
+  const row = await env.DB.prepare('SELECT categories, skip FROM discord_scope WHERE guild_id = ?').bind(guildId(env)).first<{ categories: string; skip: string }>();
   if (!row) return { ...NO_SCOPE, categories: fixed };
   return { categories: [...new Set([...fixed, ...idList(JSON.parse(row.categories))])], skip: idList(JSON.parse(row.skip)) };
 }
@@ -51,14 +51,27 @@ export async function saveScope(env: Env, admin: SessionUser, categories: unknow
   return s;
 }
 
-/** Links made before `discord_links` existed are written there once per Worker. An older claim always stands. */
+/**
+ * Links and rooms written before the tables existed are carried over once, ever (`discord_moved` says so). After that the
+ * tables are the only word: KV answers late, and a list read late must never bring back a link somebody took away.
+ */
 let filled = false;
 export async function fillLinks(env: Env) {
   if (filled) return;
+  const db = env.DB, done = new Set((await db.prepare('SELECT what FROM discord_moved').all<{ what: string }>()).results.map((r) => r.what));
+  if (!done.has('links')) {
+    // Both sides of a link have to agree before it is carried over.
+    const { keys, list_complete } = await env.WAITLIST.list({ prefix: 'dc:u:', limit: 480 });
+    if (!list_complete) console.error('discord links: more than 480 to carry over');
+    const all = (await Promise.all(keys.map(async ({ name }) => { const u = name.slice(5), d = (await myDiscord(env, u))?.id; return d && (await env.WAITLIST.get(`dc:d:${d}`)) === u ? [{ u, d }] : []; }))).flat();
+    await db.batch([
+      db.prepare(`INSERT OR IGNORE INTO discord_links (discord_id, user_id, linked_at)
+        SELECT json_extract(value, '$.d'), json_extract(value, '$.u'), ?2 FROM json_each(?1) WHERE EXISTS (SELECT 1 FROM users WHERE id = json_extract(value, '$.u')) AND NOT EXISTS (SELECT 1 FROM discord_moved WHERE what = 'links')`).bind(JSON.stringify(all), now()),
+      db.prepare("INSERT OR IGNORE INTO discord_moved (what, at) VALUES ('links', ?)").bind(now()),
+    ]);
+  }
+  if (!done.has('rooms')) { await moveRooms(env, guildId(env)); await db.prepare("INSERT OR IGNORE INTO discord_moved (what, at) VALUES ('rooms', ?)").bind(now()).run(); }
   filled = true;
-  const all = (await linkedMembers(env)).map(([u, d]) => ({ u, d }));
-  if (all.length) await env.DB.prepare(`INSERT OR IGNORE INTO discord_links (discord_id, user_id, linked_at)
-    SELECT json_extract(value, '$.d'), json_extract(value, '$.u'), ?2 FROM json_each(?1) WHERE EXISTS (SELECT 1 FROM users WHERE id = json_extract(value, '$.u'))`).bind(JSON.stringify(all), now()).run().catch((e) => { filled = false; console.error('discord links', e); });
 }
 /** The Opus accounts behind these Discord ids. */
 export async function accountsOf(env: Env, discordIds: string[]): Promise<Map<string, string>> {
@@ -128,17 +141,20 @@ export async function syncRooms(env: Env, pic: Picture, t = now()): Promise<{ ch
 
   // Calls that aren't Sessions yet.
   const fresh = [...inside].filter(([id]) => { const ch = pic.chans.get(id); return !!ch && !rooms.has(id) && eligible(id, ch, scope, [pic.afk, lobby]); });
-  const justClosed = fresh.length ? new Set((await db.prepare('SELECT channel_id FROM session_rooms WHERE closed_at > ?').bind(t - 60_000).all<{ channel_id: string }>()).results.map((r) => r.channel_id)) : new Set<string>();
+  const closed = new Map(fresh.length ? (await db.prepare('SELECT channel_id AS c, MAX(closed_at) AS at FROM session_rooms WHERE closed_at > ?1 AND channel_id IN (SELECT value FROM json_each(?2)) GROUP BY channel_id').bind(t - 12 * HOUR, JSON.stringify(fresh.map(([id]) => id))).all<{ c: string; at: number }>()).results.map((r) => [r.c, r.at]) : []);
   const everyone = [...new Set([...rooms, ...fresh.map(([id]) => id), lobby ?? ''].flatMap((c) => (inside.get(c) ?? []).map((p) => p.id)))];
   const [accounts, faces] = await Promise.all([accountsOf(env, everyone), db.prepare('SELECT discord_id AS d, name, avatar FROM discord_people WHERE discord_id IN (SELECT value FROM json_each(?))').bind(JSON.stringify(everyone)).all<{ d: string; name: string; avatar: string | null }>().then((r) => new Map(r.results.map((x) => [x.d, x.name + '|' + (x.avatar ?? '')])))]);
   for (const [channel, people] of fresh) {
-    if (justClosed.has(channel)) { again(20_000); continue; }
+    // Its Session was ended while they were talking: the same call is not a new one. The next call in this room is.
+    const over = closed.get(channel) ?? 0;
+    if (t - over < 60_000) { again(20_000); continue; }
+    if (over && people.some((p) => (p.at ?? 0) <= over)) continue;
     if (!settled(people, t)) { again(SETTLE_MS + 500); continue; }
     const ch = pic.chans.get(channel)!, host = hostOrder(people, ch)[0]!, id = randomId(9), acc = accounts.get(host.id);
     const as = acc ? await hostAs(env, acc, id, t, open) : 'discord';
     // Someone who keeps their Sessions to themselves is never listed because of where they sat down.
     if (as === 'quiet' || as === 'busy') { if (as === 'busy') again(30_000); continue; }
-    const title = titleOf(ch.name, host.name), room: Room = { channel, until: t + 2 * HOUR, seen: t, joined: true, own: false, run: true, from: t, ...(ch.locked ? { locked: true } : {}) };
+    const title = titleOf(ch.name, host.name), room: Room = { channel, until: t + 2 * HOUR, seen: t, joined: true, own: false, run: true, from: t, ...(ch.locked ? { locked: true, hand: true } : {}) };
     // The room first: the database keeps one open Session per channel, so two passes at once make one Session.
     if (!(await addRoom(env, pic.guild, id, room))) continue;
     await db.prepare('INSERT INTO discord_sessions (id, title, host_discord_id, capacity, started_at, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?5, ?5)').bind(id, title, host.id, ch.limit, t).run();
@@ -160,6 +176,9 @@ export async function syncRooms(env: Env, pic: Picture, t = now()): Promise<{ ch
         continue;
       }
 
+      // No longer a room that holds Sessions: moved to another category, left out by an admin, or the server's AFK room now.
+      if (room.own === false && !eligible(r.channel, { ...ch, hidden: false, locked: false }, scope, [pic.afk, lobby])) { await endShared(env, r.id, t); changed = true; continue; }
+
       // Who is in the call.
       const now_ = new Set(people.map((p) => p.id)), writes: D1PreparedStatement[] = [];
       for (const p of people) {
@@ -169,11 +188,12 @@ export async function syncRooms(env: Env, pic: Picture, t = now()): Promise<{ ch
         // Name and picture are kept only for someone with no Opus account: a member is shown as they are on Opus.
         const name = p.name || 'Someone on Discord', face = name + '|' + (p.avatar ?? '');
         if (!acc && faces.get(p.id) !== face) {
-          writes.push(db.prepare(`INSERT INTO discord_people (discord_id, name, avatar, updated_at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (discord_id) DO UPDATE SET name = ?2, avatar = ?3, updated_at = ?4`).bind(p.id, name, p.avatar ?? null, t));
+          writes.push(db.prepare(`INSERT INTO discord_people (discord_id, name, avatar, updated_at, face) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (discord_id) DO UPDATE SET name = ?2, avatar = ?3, updated_at = ?4`).bind(p.id, name, p.avatar ?? null, t, randomId(18)));
           faces.set(p.id, face);
         }
       }
       for (const [d, k] of was) if (k.left == null && !now_.has(d)) writes.push(db.prepare('UPDATE session_people SET left_at = ?3, last_at = ?3 WHERE session_id = ?1 AND discord_id = ?2 AND left_at IS NULL').bind(r.id, d, t));
+      if (!r.dhost && [...was].some(([d, k]) => !now_.has(d) && (k.left == null || t - k.left < AWAY_MS))) again(AWAY_MS + 500);
       if (r.synced_at == null || t - r.synced_at > 5 * 60_000) writes.push(db.prepare('UPDATE session_rooms SET synced_at = ?1 WHERE session_id = ?2').bind(t, r.id));
       if (writes.length) { await db.batch(writes); if (people.length !== [...was.values()].filter((k) => k.left == null).length || people.some((p) => was.get(p.id)?.left !== null)) changed = true; }
 
@@ -182,8 +202,8 @@ export async function syncRooms(env: Env, pic: Picture, t = now()): Promise<{ ch
         if (!room.empty) { if (room.joined) { await patchRoom(env, r.id, () => ({ empty: t })); again(emptyFor(room.own !== false)); } }
         else if (t - room.empty >= emptyFor(room.own !== false)) { await endShared(env, r.id, t); changed = true; continue; }
         else again(emptyFor(room.own !== false) - (t - room.empty) + 200);
-      } else if (room.empty || !room.joined || t - (room.seen ?? 0) > 5 * 60_000 || (r.dhost && room.until - t < HOUR)) {
-        await patchRoom(env, r.id, (x) => ({ empty: undefined, joined: true, seen: t, ...(r.dhost ? { until: Math.max(x.until, t + 2 * HOUR) } : {}) }));
+      } else if (room.empty || !room.joined || t - (room.seen ?? 0) > 5 * 60_000 || room.until - t < HOUR) {
+        await patchRoom(env, r.id, (x) => ({ empty: undefined, joined: true, seen: t, until: Math.max(x.until, t + 2 * HOUR) }));
       }
 
       if (r.dhost) changed = (await syncDiscordHosted(env, r, room, ch, people, was, accounts, open, t)) || changed;
@@ -212,7 +232,7 @@ async function syncDiscordHosted(env: Env, r: OpenRow, room: Room, ch: ChannelFa
   // Hidden from the server: private now, and nobody on Opus belongs to it.
   if (ch.hidden) { await endShared(env, r.id, t); return true; }
   let hit = false, host = r.dhost!;
-  if (!!room.locked !== ch.locked) { await patchRoom(env, r.id, () => ({ locked: ch.locked })); hit = true; }
+  if (!!room.locked !== ch.locked) { await patchRoom(env, r.id, () => ({ locked: ch.locked, hand: ch.locked || undefined })); hit = true; }
   if (people.length && !people.some((p) => p.id === host)) {
     const left = was.get(host)?.left;
     if (left != null && t - left >= HOST_AWAY_MS) host = hostOrder(people, ch, (id) => was.get(id)?.first)[0]!.id;
@@ -236,6 +256,8 @@ async function syncDiscordHosted(env: Env, r: OpenRow, room: Room, ch: ChannelFa
 async function syncOpusHosted(env: Env, r: OpenRow, room: Room, ch: ChannelFact, people: VoicePerson[], was: Was, accounts: Map<string, string>, open: (u: string) => boolean, at: number, t: number): Promise<boolean> {
   const db = env.DB;
   let hit = false;
+  // It stands on Opus because its host was found in the call. If they keep that to themselves now, it leaves Opus, not the call.
+  if (room.run && r.host && (await hostAs(env, r.host, r.id, t, open)) === 'quiet') { await endShared(env, r.id, t); return true; }
   // Hidden or shown again in Discord itself: who can see it here follows.
   if (!room.priv && ch.hidden && !room.hid && r.visibility !== 'invite') {
     await patchRoom(env, r.id, () => ({ hid: true }));
@@ -249,16 +271,23 @@ async function syncOpusHosted(env: Env, r: OpenRow, room: Room, ch: ChannelFact,
 
   // Members in the call are in the Session. Not in a private one: being let into the call by a moderator is not an
   // invitation to everything the Session holds. And never someone the host removed.
-  const walked = r.visibility === 'invite' ? [] : people.flatMap((p) => { const u = accounts.get(p.id); return u && u !== r.host && !room.out?.includes(p.id) ? [u] : []; });
+  // Nor someone the host declined, anyone blocked either way, or a member whose access ended: they are in the call, and
+  // that is between them and Discord. A place that came from walking in goes when they walk out, so it is never a key.
+  const out = (await getRoom(env, r.id))?.out ?? [], maybe = r.visibility === 'invite' ? [] : people.flatMap((p) => { const u = accounts.get(p.id); return u && u !== r.host && !out.includes(p.id) ? [u] : []; });
+  const walked = maybe.length ? (await Promise.all(maybe.map(async (u) => ((await isRevoked(env, u)) ? [] : [u])))).flat() : [];
   if (walked.length) {
     const w = await db.prepare(`INSERT INTO open_session_joins (session_id, user_id, status, created_at, updated_at)
         SELECT ?1, p.owner_user_id, 'accepted', ?3, ?3 FROM profiles p WHERE p.kind = 'musician' AND p.status = 'published' AND p.owner_user_id IN (SELECT value FROM json_each(?2))
-        ON CONFLICT (session_id, user_id) DO UPDATE SET status = 'accepted', updated_at = ?3 WHERE status != 'accepted'`).bind(r.id, JSON.stringify(walked), t).run();
-    if (w.meta.changes) {
+          AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = ?4 AND b.blocked_id = p.owner_user_id) OR (b.blocker_id = p.owner_user_id AND b.blocked_id = ?4))
+        ON CONFLICT (session_id, user_id) DO UPDATE SET status = 'accepted', updated_at = ?3 WHERE status = 'requested' RETURNING user_id`).bind(r.id, JSON.stringify(walked), t, r.host).all<{ user_id: string }>();
+    if (w.results.length) {
       hit = true;
+      await db.prepare('UPDATE session_people SET walked = 1 WHERE session_id = ?1 AND user_id IN (SELECT value FROM json_each(?2))').bind(r.id, JSON.stringify(w.results.map((x) => x.user_id))).run();
       await db.prepare("UPDATE notifications SET read_at = ?1 WHERE ref_id = ?2 AND kind = 'session_request' AND read_at IS NULL AND actor_id IN (SELECT value FROM json_each(?3))").bind(t, r.id, JSON.stringify(walked)).run().catch(() => undefined);
     }
   }
+  const gone = await db.prepare(`DELETE FROM open_session_joins WHERE session_id = ?1 AND status = 'accepted' AND user_id IN (SELECT user_id FROM session_people WHERE session_id = ?1 AND walked = 1 AND left_at <= ?2)`).bind(r.id, t - AWAY_MS).run();
+  if (gone.meta.changes) { hit = true; await db.prepare('UPDATE session_people SET walked = 2 WHERE session_id = ?1 AND walked = 1 AND left_at <= ?2').bind(r.id, t - AWAY_MS).run(); }
 
   // The host of a room that started in Discord went away: it passes to the member who has been there longest.
   if (room.run && people.length && r.host) {
@@ -269,9 +298,9 @@ async function syncOpusHosted(env: Env, r: OpenRow, room: Room, ch: ChannelFact,
         if (!next || room.out?.includes(p.id) || (await hostAs(env, next, r.id, t, open)) !== 'opus') continue;
         const [moved] = await db.batch([
           db.prepare("UPDATE open_sessions SET host_user_id = ?1, updated_at = ?2 WHERE id = ?3 AND host_user_id = ?4 AND status = 'open'").bind(next, t, r.id, r.host),
-          db.prepare('DELETE FROM open_session_joins WHERE session_id = ?1 AND user_id = ?2').bind(r.id, next),
-          db.prepare("INSERT INTO open_session_joins (session_id, user_id, status, created_at, updated_at) VALUES (?1, ?2, 'accepted', ?3, ?3) ON CONFLICT (session_id, user_id) DO UPDATE SET status = 'accepted', updated_at = ?3").bind(r.id, r.host, t),
-          db.prepare("UPDATE notifications SET user_id = ?1 WHERE user_id = ?2 AND ref_id = ?3 AND kind = 'session_request'").bind(next, r.host, r.id),
+          db.prepare('DELETE FROM open_session_joins WHERE session_id = ?1 AND user_id = ?2 AND EXISTS (SELECT 1 FROM open_sessions WHERE id = ?1 AND host_user_id = ?2)').bind(r.id, next),
+          db.prepare("INSERT INTO open_session_joins (session_id, user_id, status, created_at, updated_at) SELECT ?1, ?2, 'accepted', ?3, ?3 WHERE EXISTS (SELECT 1 FROM open_sessions WHERE id = ?1 AND host_user_id = ?4) ON CONFLICT (session_id, user_id) DO UPDATE SET status = 'accepted', updated_at = ?3").bind(r.id, r.host, t, next),
+          db.prepare("UPDATE notifications SET user_id = ?1 WHERE user_id = ?2 AND ref_id = ?3 AND kind = 'session_request' AND EXISTS (SELECT 1 FROM open_sessions WHERE id = ?3 AND host_user_id = ?1)").bind(next, r.host, r.id),
         ]);
         if (moved?.meta.changes) { await notify(env, next, 'session_host', r.host, r.id, { title: r.title ?? '' }).catch(() => undefined); hit = true; }
         break;
@@ -295,7 +324,10 @@ export async function claimHistory(env: Env, userId: string, discordId: string):
 }
 /** Their Opus account is being deleted: their part in every Session's record goes with it. */
 export async function forgetPeople(env: Env, userId: string) {
-  if (await sharedReady(env.DB)) await env.DB.prepare('DELETE FROM session_people WHERE user_id = ?').bind(userId).run();
+  if (await sharedReady(env.DB)) await env.DB.batch([
+    env.DB.prepare("UPDATE discord_sessions SET host_discord_id = '' WHERE host_discord_id IN (SELECT discord_id FROM session_people WHERE user_id = ?1 UNION SELECT discord_id FROM discord_links WHERE user_id = ?1)").bind(userId),
+    env.DB.prepare('DELETE FROM session_people WHERE user_id = ?').bind(userId),
+  ]);
 }
 /** What was kept of people without an Opus account goes a year after they were last in a Session. */
 export async function tidyPeople(env: Env, t = now()) {
@@ -303,6 +335,7 @@ export async function tidyPeople(env: Env, t = now()) {
   const old = t - 365 * 86_400_000;
   await env.DB.batch([
     env.DB.prepare('DELETE FROM session_people WHERE user_id IS NULL AND last_at < ?').bind(old),
+    env.DB.prepare('DELETE FROM discord_sessions WHERE ended_at < ?1 AND NOT EXISTS (SELECT 1 FROM session_people p WHERE p.session_id = discord_sessions.id)').bind(old),
     env.DB.prepare('DELETE FROM discord_people WHERE updated_at < ?1 AND NOT EXISTS (SELECT 1 FROM session_people p WHERE p.discord_id = discord_people.discord_id)').bind(old),
   ]);
 }
