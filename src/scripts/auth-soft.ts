@@ -24,7 +24,7 @@ async function styles(doc: Document) {
     const href = new URL(e.getAttribute('href')!, location.href).href;
     if (have.has(href)) return;
     const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href;
-    waits.push(new Promise((ok) => { l.onload = l.onerror = ok; })); document.head.append(l);
+    waits.push(new Promise((ok, no) => { l.onload = ok; l.onerror = () => { l.remove(); no(new Error('style')); }; })); document.head.append(l);
   });
   await Promise.all(waits);
 }
@@ -38,7 +38,7 @@ export async function authGo(href: string, push = true) {
   if (mine !== turn) return;
   const doc = got && new DOMParser().parseFromString(got.html, 'text/html'), next = doc?.querySelector<HTMLElement>('.au--world .au__main');
   if (!got || !doc || !next || next.querySelector('.cf-turnstile')) return leave();
-  await styles(doc);
+  try { await styles(doc); } catch { return leave(); } // never a form without its looks (a release going out this very second)
   if (mine !== turn) return;
 
   const typed = [...main.querySelectorAll<HTMLInputElement>('[name=email]')].find((e) => e.getClientRects().length)?.value.trim();
