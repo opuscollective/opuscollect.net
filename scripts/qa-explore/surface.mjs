@@ -17,7 +17,7 @@ const open = async (width, height) => {
   return { context, page, errors };
 };
 
-for (const width of [320, 390, 820, 1440, 1920]) {
+await Promise.all([320, 390, 820, 1440, 1920].map(async (width) => {
   const { context, page, errors } = await open(width, 900);
   for (const x of ['d', 'e', 'f']) for (const more of ['', '&s=still', '&s=early', '&t=light']) {
     await page.goto(url(x, more)); await page.waitForTimeout(350);
@@ -29,9 +29,9 @@ for (const width of [320, 390, 820, 1440, 1920]) {
     if (more === '&s=still') is(`${x} at ${width} has no Session or release when there is none`, await page.evaluate(() => !/Ask to join|Out now/.test(document.querySelector('.xp').innerText)));
   }
   is(`no errors at ${width}`, !errors.length, errors.join(' | ')); await context.close();
-}
+}));
 
-for (const [width, height] of [[1440, 900], [390, 844]]) for (const x of ['d', 'e', 'f']) {
+await Promise.all([[1440, 900], [390, 844]].flatMap((v) => ['d', 'e', 'f'].map((x) => [...v, x])).map(async ([width, height, x]) => {
   const { context, page, errors } = await open(width, height), at = `${x} at ${width}:`, y = () => page.evaluate(() => scrollY);
   await page.goto(url(x)); await page.waitForTimeout(700);
   const play = page.locator('.xp button[aria-label^="Play"]').first();
@@ -63,5 +63,5 @@ for (const [width, height] of [[1440, 900], [390, 844]]) for (const x of ['d', '
   await page.goBack(); await page.waitForTimeout(600);
   is(at + ' Back from search is the same place', Math.abs(await y() - place) < 10, `${place} ${await y()}`);
   is(at + ' no errors', !errors.length, errors.join(' | ')); await context.close();
-}
+}));
 console.log(ok, 'ok', bad, 'failed'); await browser.close(); process.exit(bad ? 1 : 0);
