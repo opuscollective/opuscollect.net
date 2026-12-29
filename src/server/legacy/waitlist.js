@@ -104,6 +104,6 @@ export async function onRequestPost({ request, env, waitUntil }) {
     await env.WAITLIST.put(key, JSON.stringify(record));
   };
   if (waitUntil) waitUntil(toKit().catch(() => {})); else await toKit();
-  return json({ ok: true, returning: Boolean(existing) });
+  return json({ ok: true }); // never whether this address had asked before
 }
 

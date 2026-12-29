@@ -3,7 +3,7 @@
  * account deletion. Every function validates input on the server; nothing trusts the browser.
  */
 import { recordConsent, requireConsent } from './consent';
-import { claim, gate, promoteIfAdmin, spend, unclaim } from './access';
+import { claim, earlyAccess, gate, INVITE_NEEDED, promoteIfAdmin, spend, unclaim } from './access';
 import { isRevoked } from './revoke';
 import { readMedia } from '@/lib/mediums';
 
@@ -103,6 +103,8 @@ export async function register(ctx: Ctx, body: { email?: unknown; password?: unk
   // same whether or not the address already has an account; someone invited who is already a member is told to sign in.
   const invite = await gate(ctx.env, ctx.cookies, email, body.access);
   const existing = await db.prepare('SELECT id FROM users WHERE email = ?').bind(email).first();
+  // A team address passes without an invitation; whether it already has an account is not for a stranger to learn.
+  if (existing && !invite && earlyAccess(ctx.env)) throw new HttpError(403, INVITE_NEEDED, 'invite');
   if (existing) throw new HttpError(409, 'An account with this email already exists. Try signing in or resetting your password.', 'email');
   await claim(ctx.env, invite);
 
@@ -180,18 +182,14 @@ export async function loginWithCode(ctx: Ctx, body: { email?: unknown; code?: un
   const bad = () => new HttpError(401, 'That code didn’t work. Check it or ask for a new one.');
   const key = `login:${email}`;
   const rec = code.length === 6 ? await ctx.env.WAITLIST.get<{ h: string; n: number; exp: number }>(key, 'json') : null;
-  const user = rec ? await db.prepare('SELECT id, email_verified_at FROM users WHERE email = ?').bind(email).first<{ id: string; email_verified_at: number | null }>() : null;
-  if (!rec || !user || rec.n >= CODE_TRIES || rec.exp < Date.now()) {
-    // The same work as a wrong guess at a real code, so the wait doesn't say which addresses were sent one.
-    if (!rec && code.length === 6) {
-      await db.prepare('SELECT id, email_verified_at FROM users WHERE email = ?').bind(email).first();
-      await ctx.env.WAITLIST.put(`login-miss:${await sha256(email)}`, '1', { expirationTtl: 60 }).catch(() => undefined);
-    }
-    throw bad();
-  }
+  // Asked for every address, and a wrong guess is counted after the answer, so the wait doesn't say which addresses were
+  // sent a code. The hard ceiling is the one above (12 tries an address), which is counted before anything is compared.
+  const user = await db.prepare('SELECT id, email_verified_at FROM users WHERE email = ?').bind(email).first<{ id: string; email_verified_at: number | null }>();
+  if (!rec || !user || rec.n >= CODE_TRIES || rec.exp < Date.now()) throw bad();
   if (rec.h !== (await sha256(`${user.id}:${code}`))) {
     const ttl = Math.max(60, Math.ceil((rec.exp - Date.now()) / 1000));
-    await ctx.env.WAITLIST.put(key, JSON.stringify({ ...rec, n: rec.n + 1 }), { expirationTtl: ttl });
+    const count = ctx.env.WAITLIST.put(key, JSON.stringify({ ...rec, n: rec.n + 1 }), { expirationTtl: ttl }).catch((e) => console.error('login code count', e));
+    if (ctx.later) ctx.later(count); else await count;
     throw bad();
   }
   await ctx.env.WAITLIST.delete(key);

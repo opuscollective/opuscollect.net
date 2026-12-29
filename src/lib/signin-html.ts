@@ -22,11 +22,11 @@ export const goButton = (label: string, attrs = '') => `<button class="btn-app b
  * code takes the same line at the same height, so the arrow never moves.
  * `method="post"` matters: a form sent before the script is ready must never put a password in the address.
  */
-export const signinHtml = (uid: string, lead = 'Sign in with your email.') => `
+export const signinHtml = (uid: string, lead = '') => `
 <form class="si__f" data-si-form method="post" action="/sign-in" novalidate>
   <p class="au__lead" data-si-lead>${lead}</p>
   <div class="au__line">
-    <div class="field"><label for="${uid}-email">Email address</label><input class="input" id="${uid}-email" name="email" type="email" placeholder="Email address" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" enterkeyhint="go" aria-describedby="${uid}-msg" required /></div>
+    <div class="field"><label for="${uid}-email">Email address</label><input class="input" id="${uid}-email" name="email" type="email" placeholder="Email address" autocomplete="email" inputmode="email" pattern=".+@.+[.].+" autocapitalize="none" spellcheck="false" enterkeyhint="go" aria-describedby="${uid}-msg" required /></div>
     <div class="field sm__pw is-folded" data-si-pw aria-hidden="true"><label for="${uid}-pw">Password</label><span class="pw-box"><input class="input" id="${uid}-pw" name="password" type="password" placeholder="Password" autocomplete="current-password" enterkeyhint="go" aria-describedby="${uid}-msg" tabindex="-1" />${peekButton.replace('<button', '<button tabindex="-1"')}</span><a href="/forgot-password" tabindex="-1">Forgot password?</a></div>
     ${goButton('Continue', 'data-si-go')}
   </div>

@@ -65,7 +65,7 @@ const asking = Astro.url.searchParams.get('ask') === '1';
           <h1 class="au__t">Join Opus</h1>
           <p class="au__lead">Enter your invitation code to get started.</p>
           {note && <p class="au__err" role="status" style="margin-top:20px">{note}</p>}
-          <form class="au__form" data-code novalidate>
+          <form class="au__form" data-code method="post" novalidate>
             <div class="au__line">
               <label class="field"><span>Invitation code</span><input class="input" name="code" placeholder="Invitation code" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="16" enterkeyhint="go" required /></label>
               <button class="btn-app btn-app--lg btn-app--block au__go" type="submit">Continue</button>
@@ -105,7 +105,7 @@ const asking = Astro.url.searchParams.get('ask') === '1';
           {joining && <p class="au__lead">{`You’ll join ${inviteClan!.name} once it’s ready.`}</p>}
           <WayNote />
           {viaDiscord && <><div class="su__first"><ConsentRow /></div><DiscordContinue next={after} terms first /></>}
-          <form class="au__form" data-signup data-next={after} data-invite={joining ? inviteToken : ''} novalidate>
+          <form class="au__form" data-signup data-next={after} data-invite={joining ? inviteToken : ''} method="post" novalidate>
             <div class="au__stack">
             <label class="field"><span>Email address</span>
               <input class="input" name="email" type="email" placeholder="Email address" autocomplete="email" autocapitalize="none" required inputmode="email" />
@@ -143,10 +143,11 @@ const asking = Astro.url.searchParams.get('ask') === '1';
 </BaseLayout>
 <script>
   import { bindForm, values } from '@/scripts/form';
+  import { authGo } from '@/scripts/auth-soft';
   import { step } from '@/scripts/auth-motion';
-  // Early access: a typed code is checked and remembered, then the page reloads on the form.
+  // Early access: a typed code is checked and remembered, then the form takes its place.
   const codeForm = document.querySelector<HTMLFormElement>('[data-code]');
-  if (codeForm) bindForm(codeForm, { url: '/api/access', body: (f) => ({ action: 'check', code: String(new FormData(f).get('code') ?? '').trim().toLowerCase() }), busyLabel: 'Checking…', onSuccess: () => { location.href = '/sign-up?setup=individual'; } });
+  if (codeForm) bindForm(codeForm, { url: '/api/access', body: (f) => ({ action: 'check', code: String(new FormData(f).get('code') ?? '').trim().toLowerCase() }), busyLabel: 'Checking…', onSuccess: () => authGo('/sign-up?setup=individual') });
   const form = document.querySelector<HTMLFormElement>('[data-signup]');
   const consentBox = document.querySelector<HTMLInputElement>('[data-consent]');
   const consentRow = document.querySelector<HTMLElement>('[data-consent-row]');

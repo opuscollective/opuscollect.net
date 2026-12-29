@@ -8,6 +8,7 @@ import '@/styles/auth.css';
 import { EMAIL_SENDING, PRIVATE_EARLY_ACCESS } from '@/lib/features';
 import { entryFor } from '@/lib/auth-entry';
 import { signinHtml, switchButton } from '@/lib/signin-html';
+import { enter } from '@/scripts/auth-enter';
 import { step as move } from '@/scripts/auth-motion';
 
 /**
@@ -28,7 +29,7 @@ interface Opts { invite?: string; /** The heading that follows the step (outside
 const post = async (action: string, body: unknown) => {
   let r: Response;
   try { r = await fetch(`/api/auth/${action}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); }
-  catch { throw new Error('We couldn’t reach Opus. Check your connection and try again.'); }
+  catch { throw new Error('Couldn’t reach Opus. Check your connection.'); }
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error((d as { error?: string }).error || 'Something went wrong. Try again.');
   return d as Record<string, unknown>;
@@ -89,6 +90,8 @@ export function mountSignin(root: HTMLElement, opts: Opts = {}) {
   const $ = <T extends HTMLElement>(s: string, from: ParentNode = root) => from.querySelector<T>(s)!;
   const form = $<HTMLFormElement>('[data-si-form]'), codeForm = $<HTMLFormElement>('[data-si-code]');
   const titleEl = opts.title ?? root.querySelector<HTMLElement>('[data-si-title]'), startTitle = titleEl?.textContent ?? '';
+  if (form.dataset.wired !== undefined) return; // a page script that runs twice must not send twice
+  form.dataset.wired = ''; codeForm.dataset.wired = '';
   const email = form.elements.namedItem('email') as HTMLInputElement, pw = form.elements.namedItem('password') as HTMLInputElement;
   const pwField = $('[data-si-pw]'), go = $<HTMLButtonElement>('[data-si-go]'), swap = $<HTMLButtonElement>('[data-si-switch]', opts.scope ?? root), lead = $('[data-si-lead]');
   const msg = $('[data-si-msg]', form), msg2 = $('[data-si-msg]', codeForm), dev = $('[data-si-dev]'), hint = $('[data-si-hint]'), startLead = lead.dataset.first ?? lead.textContent ?? '';
@@ -151,7 +154,7 @@ export function mountSignin(root: HTMLElement, opts: Opts = {}) {
     const d = await post(action, { email: email.value.trim(), ...body, ...(opts.invite ? { invite: opts.invite, join: true } : {}) });
     remember(action === 'login' ? 'password' : 'code');
     // Left busy on purpose: the page is on its way out.
-    root.closest('.au')?.classList.add('is-leaving');
+    enter(root);
     opts.onDone?.(d as Done);
   }
   async function verify() {
@@ -193,7 +196,7 @@ export function mountSignin(root: HTMLElement, opts: Opts = {}) {
   $('[data-si-resend]').addEventListener('click', async () => { otp.input.readOnly = true; const sent = await send(codeForm, msg2); otp.input.readOnly = false; if (sent) { say(msg2, 'A new code is on its way.', true); otp.clear(); } otp.input.focus(); });
   $('[data-si-email]').addEventListener('click', () => { if (busy) return; morph(() => { step(false); setMethod('code'); }); email.focus({ preventScroll: true }); email.select(); });
   // Back from the next page (Safari keeps pages whole): the form is ready again, not stuck on its spinner.
-  addEventListener('pageshow', (e) => { if (e.persisted) { pw.value = ''; otp.clear(); setBusy(form, false); setBusy(codeForm, false); root.closest('.au')?.classList.remove('is-leaving'); } });
+  addEventListener('pageshow', (e) => { if (e.persisted) { pw.value = ''; otp.clear(); setBusy(form, false); setBusy(codeForm, false); } });
 
   setMethod(usualWay(opts.first ?? 'code')); filled();
   form.dataset.ready = '';
@@ -216,7 +219,7 @@ export function openSignin(next?: string) {
   const box = dlg.querySelector<HTMLElement>('[data-mount]')!;
   const way = entryFor({ gated: PRIVATE_EARLY_ACCESS, next });
   box.removeAttribute('data-code');
-  box.innerHTML = `<h2 class="au__t" data-si-title>Sign in</h2>${signinHtml('sm')}<div class="au__foot">${switchButton}<p><span class="au__new">${way.lead} </span><a href="${way.href}">${way.label}</a></p></div>`;
+  box.innerHTML = `<h2 class="au__t" data-si-title>Enter Opus</h2>${signinHtml('sm')}<div class="au__foot">${switchButton}<p><span class="au__new">${way.lead} </span><a href="${way.href}">${way.label}</a></p></div>`;
   dlg.showModal();
   mountSignin(box, { first: EMAIL_SENDING ? 'code' : 'password', onDone: (d) => { if (d.joined?.href) location.href = d.joined.href; else if (next) location.href = next; else location.reload(); } });
 }

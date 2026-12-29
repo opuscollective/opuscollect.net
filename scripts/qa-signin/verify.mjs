@@ -28,7 +28,7 @@ const email = `si-${stamp}@test.local`;
   is('live invitation offers Accept', await p.getByRole('link', { name: 'Accept invitation' }).isVisible());
   await go(p, '/sign-in');
   is('a held invitation is claimed from sign-in', (await p.locator('.au__foot p a').first().textContent()) === 'Claim your invitation');
-  await p.locator('.au__foot p a').first().click(); await p.waitForURL('**/sign-up?setup=individual');
+  await p.locator('.au__foot p a').first().click(); await p.waitForURL('**/sign-up?setup=individual'); await p.waitForFunction(() => document.querySelector('[data-signup]') && !document.querySelector('[data-ghost]')); await p.waitForTimeout(500);
   const box = p.locator('[data-consent]');
   is('email comes first by default', await p.evaluate(() => !!(document.querySelector('[data-signup]').compareDocumentPosition(document.querySelector('.dcc')) & 4)));
   await p.locator('.dcc__btn').click();
@@ -101,10 +101,10 @@ await Promise.all([
     is('next time it opens on codes', (await p2.locator('[data-si-go]').textContent()) === 'Continue');
     await p.context().close();
   })(),
-  ...['1', '2', '3'].flatMap((d) => [390, 1440].map((width) => async () => { // one continuous screen, in each refinement, with motion on
-    const p = await open({ viewport: { width, height: 900 }, isMobile: width < 700, hasTouch: width < 700 }); const at = `D${d} ${width}: `, email = `si-${stamp}-${d}-${width}@test.local`; // its own account: codes replace one another
+  ...[390, 1440].map((width) => async () => { // one continuous screen, with motion on
+    const p = await open({ viewport: { width, height: 900 }, isMobile: width < 700, hasTouch: width < 700 }); const at = `${width}: `, email = `si-${stamp}-${width}@test.local`; // its own account: codes replace one another
     await go(p, '/invite/liveaaaa'); await p.request.post(BASE + '/api/auth/register', { headers: { origin: BASE }, data: { email, password: PASS, agree: true, adult: true } }); await p.context().clearCookies();
-    await go(p, '/sign-in?d=' + d); await ready(p); await p.waitForTimeout(300); await p.evaluate(() => Promise.all(document.querySelector('.au__main').getAnimations({ subtree: true }).map((a) => a.finished.catch(() => 0))));
+    await go(p, '/sign-in'); await ready(p); await p.waitForTimeout(300); await p.evaluate(() => Promise.all(document.querySelector('.au__main').getAnimations({ subtree: true }).map((a) => a.finished.catch(() => 0))));
     let loads = 0; p.on('framenavigated', (f) => { if (f === p.mainFrame()) loads++; });
     await p.evaluate(() => { window.__kept = document.querySelector('canvas'); window.__cls = 0; new PerformanceObserver((l) => l.getEntries().forEach((e) => { if (!e.hadRecentInput) window.__cls += e.value; })).observe({ type: 'layout-shift', buffered: true }); });
     const line = () => p.evaluate(() => { const e = [...document.querySelectorAll('.au__line')].find((l) => l.getClientRects().length), r = e.getBoundingClientRect(); return Math.round(r.top) + ',' + Math.round(e.querySelector('.au__go').getBoundingClientRect().right); });
@@ -128,7 +128,50 @@ await Promise.all([
     is(at + 'one planet, one page', loads === 0 || await p.evaluate(() => window.__kept === document.querySelector('canvas'))); is(at + 'no layout jumps', (await p.evaluate(() => window.__cls)) < 0.02, await p.evaluate(() => window.__cls));
     await p.locator('[data-si-code] input').fill(await devCode(p, '[data-si-dev]')); await p.waitForURL((u) => u.pathname !== '/sign-in'); is(at + 'and signs in', true);
     await p.context().close();
-  })).map((f) => f()),
+  }).map((f) => f()),
+  ...[390, 1440].map((width) => async () => { // moving through the family without leaving the place, and into Opus
+    const p = await open({ viewport: { width, height: 900 }, isMobile: width < 700, hasTouch: width < 700 }), at = `${width}, in place: `; await p.context().addInitScript(() => localStorage.setItem('opus.motion', 'fluid')); // Auto steps down when a software renderer struggles
+    await go(p, '/sign-in'); await ready(p); await p.waitForTimeout(1200);
+    let loads = 0; p.on('request', (r) => { if (r.isNavigationRequest() && r.frame() === p.mainFrame()) loads++; });
+    await p.evaluate(() => { window.__kept = document.querySelector('canvas'); });
+    const head = async (t) => { await p.waitForFunction((t) => [...document.querySelectorAll('.au__main h1:not([data-ghost], [data-ghost] *)')].some((h) => h.getClientRects().length && h.textContent.trim() === t), t, { timeout: 8000 }).catch(() => {}); await p.waitForTimeout(450); return (await p.locator('h1:visible:not([data-ghost])').allTextContents()).join('|').trim() === t; };
+    await p.fill('[data-si-form] [name=email]', email); await usePassword(p); await p.fill('[name=password]', 'never-carried'); await p.waitForTimeout(400);
+    await p.locator('a[href^="/forgot-password"]').first().click(); is(at + 'recovery', await head('Reset password'), await p.locator('h1').allTextContents()); is(at + 'the address is kept, the password is not', (await p.inputValue('.au__main [name=email]')) === email && !(await p.content()).includes('never-carried'));
+    is(at + 'its address is its own', path(p) === '/forgot-password');
+    await p.click('.au__main [type=submit]'); is(at + 'its form works here', await p.waitForFunction(() => /on its way|sent|check your/i.test(document.querySelector('.au__main').innerText), null, { timeout: 8000 }).then(() => true, () => false), await p.locator('.au__main').innerText());
+    await p.locator('.au__main a[href^="/sign-in"]').first().click(); is(at + 'back to sign-in', await head('Enter Opus') && path(p) === '/sign-in');
+    await p.goBack(); is(at + 'Back', await head('Reset password') && path(p) === '/forgot-password'); await p.goForward(); is(at + 'Forward', await head('Enter Opus'));
+    await p.click('[data-ask-open]'); is(at + 'request access', await head('Request access')); await p.goBack(); is(at + 'and Back from it', await head('Enter Opus') && path(p) === '/sign-in');
+    await go(p, '/sign-up?ask=1'); loads = 0; await p.evaluate(() => { window.__kept = document.querySelector('canvas'); });
+    await p.click('[data-su-other]'); await head('Join Opus'); await p.locator('.au__main form:visible input:visible').first().fill('nopeaaaa'); await p.locator('.au__main form:visible [type=submit]').first().click(); await p.waitForTimeout(1200);
+    is(at + 'a wrong invitation is still refused', path(p) === '/sign-up' && !(await p.locator('[data-signup]:visible').count()));
+    await p.locator('.au__main form:visible input:visible').first().fill('liveaaaa'); await p.locator('.au__main form:visible [type=submit]').first().click(); await p.waitForSelector('[data-signup]:visible'); await p.waitForTimeout(700);
+    is(at + 'a good one opens the account form', path(p) === '/sign-up' && p.url().includes('setup=individual')); is(at + 'still no page load, the same planet', loads === 0 && await p.evaluate(() => window.__kept === document.querySelector('canvas')), loads);
+    await p.locator('.dcc__btn').click(); is(at + 'Discord still waits for the box', path(p) === '/sign-up' && await p.locator('[data-dcc-need]').isVisible());
+    await p.fill('[data-signup] [name=email]', `x-${stamp}@test.local`); await p.fill('#su-pw', PASS); await p.click('[data-signup] [type=submit]'); await p.waitForSelector('[data-consent-row] .field__error'); is(at + 'and so does an account', path(p) === '/sign-up');
+    await p.context().clearCookies(); await go(p, '/sign-in?next=/account/world'); await ready(p); await p.waitForTimeout(800);
+    if (await p.evaluate(() => document.querySelector('.sm__pw').classList.contains('is-folded'))) await usePassword(p);
+    await p.fill('[name=email]:visible', email); await p.fill('[name=password]', PASS); await p.waitForTimeout(400);
+    await p.addInitScript(() => { window.__in = document.documentElement; addEventListener('pagereveal', (e) => { window.__vt = !!e.viewTransition; }); new MutationObserver(() => { if (document.documentElement?.classList.contains('is-entering')) window.__entering = true; }).observe(document, { subtree: true, attributes: true, attributeFilter: ['class'] }); });
+    const went = []; p.on('request', (r) => { if (r.isNavigationRequest() && r.frame() === p.mainFrame()) went.push(new URL(r.url()).pathname); }); await p.click('[data-si-go]'); await p.waitForURL((u) => u.pathname.startsWith('/account'), { waitUntil: 'load' }); await p.waitForTimeout(300); is(at + 'one page load into Opus', went.length === 1, went.join());
+    is(at + 'the planet carries into Home as one picture', await p.evaluate(() => window.__vt === true && window.__entering === true), await p.evaluate(() => [window.__vt, window.__entering, document.documentElement.className].join()));
+    await p.waitForTimeout(1600); is(at + 'and leaves nothing behind', await p.evaluate(() => !/is-entering/.test(document.documentElement.className) && !sessionStorage.getItem('opus.arrive')));
+    await p.context().close();
+  }).map((f) => f()),
+  (async () => { // the form arrives before its script: nothing typed reaches an address, nothing is sent twice
+    const p = await open(); await go(p, '/sign-in'); await ready(p); await p.waitForTimeout(600);
+    let hold = true; const sent = []; await p.route(/\/_astro\/.*\?v=|sign-up\.astro|forgot-password\.astro/, async (r) => { while (hold) await new Promise((f) => setTimeout(f, 50)); await r.continue().catch(() => {}); });
+    await p.route('**/api/auth/{login-code,forgot,register}', async (r) => { sent.push(new URL(r.request().url()).pathname.split('/').pop()); await r.fulfill({ json: { ok: true } }); });
+    const to = (h) => p.waitForFunction((h) => [...document.querySelectorAll('.au__main h1:not([data-ghost], [data-ghost] *)')].some((e) => e.getClientRects().length && e.textContent.trim() === h), h);
+    await p.evaluate(() => { const a = document.createElement('a'); a.href = '/forgot-password'; a.id = 'tst'; a.textContent = 'x'; document.querySelector('.au__main').append(a); a.click(); }); await to('Reset password'); await p.waitForTimeout(500);
+    await p.locator('.au__main a[href^="/sign-in"]').first().click(); await to('Enter Opus'); await p.waitForTimeout(500); await p.goBack(); await to('Reset password'); await p.waitForTimeout(500); await p.goForward(); await to('Enter Opus'); await p.waitForTimeout(500);
+    await p.fill('[data-si-form] [name=email]', 'twice@test.local'); await p.locator('[data-si-form] [name=email]').press('Enter'); await p.waitForTimeout(200); is('held while its script is on the way', !sent.length && !p.url().includes('twice'));
+    hold = false; await p.waitForSelector('[data-si-code]:not([hidden])'); await p.waitForTimeout(500); is('sent once, however often the scripts ran', sent.join() === 'login-code', sent.join());
+    await p.evaluate(() => { location.hash = 'main'; }); await p.waitForTimeout(700); is('a hash change keeps the step', await p.locator('[data-si-code]').isVisible());
+    await go(p, '/invite/liveaaaa'); hold = true; await p.getByRole('link', { name: 'Accept invitation' }).click(); if (await p.locator('.au__opt').count()) await p.locator('.au__opt').first().click(); await p.waitForSelector('[data-signup]'); await p.waitForTimeout(500);
+    await p.fill('[data-signup] [name=email]', 'x@test.local'); await p.fill('#su-pw', 'SECRET-password'); await p.locator('#su-pw').press('Enter'); await p.waitForTimeout(400);
+    is('a password never reaches the address', !p.url().includes('SECRET') && path(p) === '/sign-up', p.url()); hold = false; await p.context().close();
+  })(),
   (async () => { // expiry, words only: the Worker's own answer is the same for wrong and expired
     const p = await open(); await p.clock.install(); await p.route('**/api/auth/login-code', (r) => r.fulfill({ json: { ok: true } })); await p.route('**/api/auth/login-verify', (r) => r.fulfill({ status: 400, json: { error: 'That code didn’t work.' } }));
     await go(p, '/sign-in'); await p.clock.runFor(3000); await ready(p); await p.fill('[name=email]:visible', 'x@test.local'); await p.click('[data-si-go]'); await p.waitForSelector('[data-si-code]:not([hidden])');
@@ -193,7 +236,7 @@ await Promise.all([
     await go(p, '/sign-in'); await ready(p); await p.locator('[name=password]').evaluate((e) => { e.value = 'filled-by-a-manager'; e.dispatchEvent(new Event('input', { bubbles: true })); });
     is('a password manager’s fill opens the password', (await p.locator('[data-si-go]').textContent()) === 'Sign in');
     await go(p, '/sign-up?ask=1'); is('request access asks for one thing', (await p.locator('[data-ask] input:not([type=checkbox], [type=hidden])').count()) === 1);
-    await p.click('[data-su-other]'); await p.waitForTimeout(400); is('the invitation code is one press away', (await p.locator('h1:visible:not([data-ghost])').textContent()) === 'Join Opus');
+    await p.click('[data-su-other]'); await p.waitForFunction(() => location.pathname === '/sign-up' && !document.querySelector('[data-ghost], [data-ask]')); is('the invitation code is one press away', (await p.locator('h1:visible:not([data-ghost])').textContent()) === 'Join Opus');
     await p.context().close();
   })(),
 ]);

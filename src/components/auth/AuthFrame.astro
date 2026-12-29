@@ -2,22 +2,17 @@
 /**
  * The one frame for every focused visitor flow. With `aside` (the default: sign-in, sign-up, invitation, reset,
  * verify) it is Opus's own place: the symbol (which is the way home), one light heading and one line to fill in, beside
- * the planet or over it (Bogo 2026-12-28, Option D). Without it (404, setup) it is a plain column.
+ * the planet or over it (Bogo 2026-12-29: D3 Cinematic, the official design). Without it (404, setup) it is a plain column.
  * Styles: src/styles/signin.css (shared pieces) and src/styles/auth.css (this family). The `foot` slot is the quiet
- * lines that end every screen. On previews the three refinements being compared can be worn by the real pages
- * (`?d=1|2|3`, kept for the visit: lib/auth-directions.ts, styles/lab/auth-directions.css); production never sends that sheet.
+ * lines that end every screen. Moving between these pages keeps the planet turning (src/scripts/auth-soft.ts).
  */
 import OpusMark from '@/components/ui/OpusMark.astro';
 import ThemeSwitch from '@/components/ui/ThemeSwitch.astro';
 import '@/styles/app.css';
 import '@/styles/signin.css';
 import '@/styles/auth.css';
-import directions from '@/styles/lab/auth-directions.css?url';
-import { authDirection } from '@/server/auth-direction';
-import { DIR_COOKIE } from '@/lib/auth-directions';
 interface Props { aside?: boolean; wide?: boolean; mark?: boolean }
 const { aside = true, wide = false, mark = true } = Astro.props;
-const worn = authDirection(Astro), compare = aside && worn.open;
 ---
 {aside && <script is:inline>
   /* These screens are one place for everyone: no member rail while someone who isn't let in yet confirms an email.
@@ -28,8 +23,6 @@ const worn = authDirection(Astro), compare = aside && worn.open;
   })();
 </script>}
 {aside && <link rel="preload" href="/fonts/geist-var.woff2" as="font" type="font/woff2" crossorigin />}
-{compare && <link rel="stylesheet" href={directions} />}
-{compare && <script is:inline define:vars={{ dir: worn.dir, name: DIR_COOKIE }}>document.documentElement.dataset.dir = dir; document.cookie = name + '=' + dir + '; path=/; samesite=lax';</script>}
 <section class:list={['au', !aside && 'au--solo', wide && 'au--wide', aside && 'au--world auk']}>
   {aside && <div class="au__bar"><ThemeSwitch /></div>}
   <div class="au__grid">
@@ -44,22 +37,36 @@ const worn = authDirection(Astro), compare = aside && worn.open;
   </div>
 </section>
 
+<script is:inline>
+  /* A form sent before its script has arrived waits for it and then goes by itself (bindForm, ConfirmCode). The browser
+     never sends it, so nothing typed can end up in an address. Sign-in's own form keeps the same promise in its page. */
+  document.documentElement.dataset.auHold === undefined && (document.documentElement.dataset.auHold = '', document.addEventListener('submit', function (e) {
+    var f = e.target;
+    if (!f.closest('.au--world') || f.dataset.wired !== undefined || f.hasAttribute('data-si-form')) return;
+    e.preventDefault(); e.stopImmediatePropagation(); f.dataset.early = '';
+  }, true));
+</script>
 <script>
   import { mountAuthGlobe } from '@/scripts/auth-globe';
+  import { mountAuthSoft } from '@/scripts/auth-soft';
   import { bindPeek } from '@/scripts/signin';
   const c = document.querySelector<HTMLCanvasElement>('[data-auth-globe]');
   if (c) mountAuthGlobe(c);
+  mountAuthSoft();
   bindPeek(document);
-  // A way out to Discord or Spotify answers the press at once and can't be pressed twice. Back undoes it.
-  const ways = document.querySelectorAll<HTMLAnchorElement>('[data-way]');
-  document.addEventListener('click', (e) => { // on the document, so a button that held itself back (no consent yet) is known by now
-    const a = (e.target as Element | null)?.closest?.<HTMLAnchorElement>('[data-way]');
-    if (!a) return;
-    if (a.hasAttribute('data-busy')) { e.preventDefault(); return; }
-    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    a.setAttribute('data-busy', ''); a.setAttribute('aria-busy', 'true');
-    setTimeout(free, 12_000); // stopped, or never answered: it can be pressed again
-  });
-  const free = () => ways.forEach((a) => { a.removeAttribute('data-busy'); a.removeAttribute('aria-busy'); });
-  addEventListener('pageshow', free);
+  // A way out to Discord or Spotify answers the press at once and can't be pressed twice. Back undoes it. (Once: this runs again for each form that takes this one's place.)
+  const root = document.documentElement;
+  if (root.dataset.auWays === undefined) {
+    root.dataset.auWays = '';
+    const free = () => document.querySelectorAll('[data-way]').forEach((a) => { a.removeAttribute('data-busy'); a.removeAttribute('aria-busy'); });
+    document.addEventListener('click', (e) => { // on the document, so a button that held itself back (no consent yet) is known by now
+      const a = (e.target as Element | null)?.closest?.<HTMLAnchorElement>('[data-way]');
+      if (!a) return;
+      if (a.hasAttribute('data-busy')) { e.preventDefault(); return; }
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      a.setAttribute('data-busy', ''); a.setAttribute('aria-busy', 'true');
+      setTimeout(free, 12_000); // stopped, or never answered: it can be pressed again
+    });
+    addEventListener('pageshow', free);
+  }
 </script>

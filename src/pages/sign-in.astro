@@ -15,8 +15,6 @@ import { passesGate } from '@/server/private-gate';
 import { signinHtml, switchButton } from '@/lib/signin-html';
 import { entryFor } from '@/lib/auth-entry';
 import { cameFromDiscord } from '@/server/arrival';
-import { authDirection } from '@/server/auth-direction';
-import { AUTH_WORDS } from '@/lib/auth-directions';
 import { earlyAccess, findInvite, rememberedInvite } from '@/server/access';
 import '@/styles/app.css';
 export const prerender = false;
@@ -41,7 +39,6 @@ const onward = next === '/account' ? '' : next;
 const way = entryFor({ gated, holdsInvite: gated && !!(await findInvite(env.DB, rememberedInvite(Astro.cookies)))?.live, groupInvite: invite, next: onward });
 // Without an invitation, the last line asks for one, and does so in place (scripts/request-access.ts).
 const asks = way.href === '/sign-up?ask=1';
-const words = AUTH_WORDS[authDirection(Astro).dir];
 const viaDiscord = !invite && cameFromDiscord(Astro);
 // Codes come first wherever email can be sent. A Worker with no mail service opens on the password instead of promising an email.
 const first = env.EMAIL || env.RESEND_API_KEY || env.SITE_ENV !== 'production' ? 'code' : 'password';
@@ -56,11 +53,11 @@ const first = env.EMAIL || env.RESEND_API_KEY || env.SITE_ENV !== 'production' ?
       </>
     ) : (<>
     <div data-signin-view>
-    <h1 class="au__t" data-si-title>{words.title}</h1>
+    <h1 class="au__t" data-si-title>Enter Opus</h1>
     {fromProfileLink && <p class="au__lead">{PROFILE_SIGNIN_LINE}</p>}
     <WayNote />
     {viaDiscord && <DiscordContinue next={onward} first />}
-    <div class="si" data-signin-mount data-next={next} data-landing={landing} data-invite={invite} data-first={first} set:html={signinHtml('si', words.lead)} />
+    <div class="si" data-signin-mount data-next={next} data-landing={landing} data-invite={invite} data-first={first} set:html={signinHtml('si')} />
     <script is:inline>
       /* Before the first paint: someone who last signed in here with a password finds that field already open, so the
          form never changes shape under them. And a form sent before its script has arrived waits for it. */

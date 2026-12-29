@@ -1,4 +1,4 @@
-/* The sign-in family's own place (Bogo 2026-12-28: Option D as the foundation). These screens only.
+/* The sign-in family's own place (Bogo 2026-12-29: D3 Cinematic, with D2's glass). These screens only.
 
    One line to fill in, with its arrow inside it, and the planet beside it. The line is the whole interface: it takes an
    email, then the code, then a password or a request, and it never moves while it does.
@@ -9,29 +9,27 @@
    no card, no panel, no side to the picture.
 
    Every rule about a piece of the form starts with `:is(.auk, #_ #_)`. Nothing has that id: it is there for its weight,
-   one step above the look the rest of Opus wears (styles/look*.css), which must never restyle a field or a button here.
-
-   What is drawn here is D2 (Glass). D1 and D3 are sets of values over it: styles/lab/auth-directions.css. */
+   one step above the look the rest of Opus wears (styles/look*.css), which must never restyle a field or a button here. */
 @font-face { font-family: 'Geist'; font-weight: 100 900; font-style: normal; font-display: swap; src: url('/fonts/geist-var.woff2') format('woff2'); }
 
 /* ── The material ── */
 .auk {
   --font-sans: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   --sky: #0d0d0f; --pane-solid: #17171a; --edge: rgba(255, 255, 255, .06);
-  --h: 54px; --pad: 22px; --gap: 12px;
-  /* A pane of glass: lit along its upper edge, thinner toward the bottom, a breath of shade beneath. */
+  --h: 54px; --pad: 22px; --gap: 12px; --under: 30px;
+  /* A pane of glass: lit along its upper edge and, faintly, on the side the planet stands; thinner toward the bottom, a breath of shade beneath. */
   --glass: linear-gradient(180deg, rgba(255, 255, 255, .082), rgba(255, 255, 255, .044));
   --glass-hover: linear-gradient(180deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .056));
   --glass-press: linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .07));
-  --rim: inset 0 1px .5px rgba(255, 255, 255, .13), inset 0 0 0 1px rgba(255, 255, 255, .075), inset 0 -10px 18px -14px rgba(255, 255, 255, .10), 0 16px 32px -20px rgba(0, 0, 0, .7);
+  --rim: inset -.5px 1px .5px rgba(255, 255, 255, .15), inset 0 0 0 1px rgba(255, 255, 255, .07), inset 0 -10px 18px -14px rgba(255, 255, 255, .10), 0 16px 32px -20px rgba(0, 0, 0, .7);
   --rim-focus: inset 0 1px .5px rgba(255, 255, 255, .22), inset 0 0 0 1px rgba(255, 255, 255, .34), inset 0 -10px 18px -14px rgba(255, 255, 255, .14), 0 0 0 4px rgba(255, 255, 255, .06), 0 16px 32px -20px rgba(0, 0, 0, .7);
   --frost: blur(18px) saturate(1.15);
-  --go: linear-gradient(180deg, #fbfaf6, #e4e2da); --go-on: #131313; --go-rim: inset 0 1px 0 #fff, 0 4px 14px -4px rgba(255, 255, 255, .22);
+  --go: linear-gradient(180deg, #fff, #f1f1f3); --go-on: #101012; --go-rim: inset 0 1px 0 #fff, 0 0 22px -4px rgba(255, 255, 255, .42);
   --idle: rgba(255, 255, 255, .075); --idle-on: #a2a2a7;
   --soft: rgba(255, 255, 255, .075); --in: rgba(255, 255, 255, .05);
   --text: #f4f4f2; --text-2: #a9a9ad; --text-3: #96969b; --danger: #ff9a92;
   --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.500 12h15M13 5.500 19.500 12 13 18.500'/%3E%3C/svg%3E");
-  --press: 110ms; --hov: 180ms; --foc: 220ms; --swap: 300ms; --arrive: 760ms; --e: cubic-bezier(.2, .8, .2, 1);
+  --press: 110ms; --hov: 180ms; --foc: 220ms; --swap: 300ms; --arrive: 900ms; --e: cubic-bezier(.2, .8, .2, 1);
   font-family: var(--font-sans); color: var(--text);
 }
 [data-theme="light"] .auk {
@@ -47,9 +45,9 @@
 
 /* ── The place: beside the planet on a wide window, over it everywhere else ── */
 .au--world {
-  --w: 384px; --mark: 40px; --title: 2.625rem;
+  --w: 384px; --mark: 40px; --title: 3rem;
   --top: clamp(64px, 13.5svh, 172px);
-  --d: max(980px, 134vw); --limb: 67svh; --clear: 40px;
+  --d: max(1140px, 152vw); --limb: 64svh; --clear: 40px;
   position: relative; isolation: isolate; overflow: hidden; overflow: clip; background: var(--sky);
   min-height: 100vh; min-height: 100svh; align-items: start; justify-items: center;
   padding: var(--top) max(24px, env(safe-area-inset-right)) max(132px, env(safe-area-inset-bottom) + 112px) max(24px, env(safe-area-inset-left));
@@ -61,26 +59,28 @@
 .au__brand:focus-visible { outline: var(--focus-ring); outline-offset: 4px; }
 /* The same condition as SIDE in lib/auth-earth.ts. */
 @media (min-width: 1240px) and (min-aspect-ratio: 5/4) {
-  .au--world { --top: max(56px, calc(50svh - 232px)); --cx: calc(50vw + min(52vw, 83.5svh)); --cy: 99svh; --d: min(118vw, 189svh); justify-items: start; padding-bottom: 56px; }
+  .au--world { --top: max(56px, calc(50svh - 232px)); --cx: calc(50vw + min(63.4vw, 101svh)); --cy: 137svh; --d: min(157vw, 250svh); justify-items: start; padding-bottom: 56px; }
   .au--world .au__grid { position: static; margin-left: max(24px, calc(50vw - min(37.5vw, 86svh))); }
   .au--world .au__main { width: var(--w); text-align: left; }
   .au--world .au__brand { justify-items: start; min-width: 0; margin-bottom: 18px; }
 }
+@media (min-width: 1240px) and (min-aspect-ratio: 5/4) and (max-height: 700px) { .au--world { --cx: calc(50vw + min(63.4vw, 101svh) + 48px); } } /* a short window: clear of the longest form */
 
 /* ── The Earth ── */
 .au__globe { position: absolute; z-index: 0; pointer-events: none; width: var(--d); aspect-ratio: 1; left: 50%; margin-left: calc(var(--d) / -2); top: max(calc(100% + var(--clear)), calc(var(--limb) - var(--top))); }
-.au__sky { position: absolute; inset: 0; transform-origin: 50% 0; }
+/* It turns and comes closer about the part of it that is on the screen. */
+.au__sky { position: absolute; inset: 0; transform-origin: 34% 26%; }
 /* The opening frame as a picture: STILLS in lib/auth-earth.ts, as shares of the diameter. */
-.au__globe i { position: absolute; left: 0; top: -16%; width: 100%; height: 56%; background: var(--still) center / 100% 100% no-repeat; transition: opacity 900ms ease; --still: url(/images/earth/auth-d2-low-dark.webp); }
-[data-theme="light"] .au__globe i { --still: url(/images/earth/auth-d2-low-light.webp); }
+.au__globe i { position: absolute; left: 0; top: -16%; width: 100%; height: 56%; background: var(--still) center / 100% 100% no-repeat; transition: opacity 900ms ease; --still: url(/images/earth/auth-low-dark.webp); }
+[data-theme="light"] .au__globe i { --still: url(/images/earth/auth-low-light.webp); }
 /* A picture holds 256 greys, and the air falls through a dozen of them: a grain too fine to see keeps the steps from showing. */
 .au__globe i::after { content: ''; position: absolute; inset: 0; background: url(/images/earth/auth-grain.png); -webkit-mask: var(--from); mask: var(--from); --from: linear-gradient(transparent, #000 24%); } /* it fades in, or its own edge would be the line it hides */
 .au__globe canvas { position: absolute; display: block; opacity: 0; transition: opacity 900ms ease; }
 .au__globe canvas.is-on { opacity: 1; }
 @media (min-width: 1240px) and (min-aspect-ratio: 5/4) {
   .au__globe { position: fixed; left: var(--cx); top: calc(var(--cy) - var(--d) / 2); }
-  .au__globe i { left: -16%; width: 132%; height: 83.5%; --still: url(/images/earth/auth-d2-side-dark.webp); }
-  [data-theme="light"] .au__globe i { --still: url(/images/earth/auth-d2-side-light.webp); }
+  .au__globe i { left: -16%; width: 132%; height: 83.5%; --still: url(/images/earth/auth-side-dark.webp); }
+  [data-theme="light"] .au__globe i { --still: url(/images/earth/auth-side-light.webp); }
   .au__globe i::after { --from: linear-gradient(90deg, transparent, #000 24%); }
 }
 
@@ -126,7 +126,7 @@
 :is(.auk, #_ #_) .input.input:is(:-webkit-autofill, :-webkit-autofill:hover, :-webkit-autofill:focus) { -webkit-text-fill-color: var(--text); caret-color: var(--text); transition: background-color 99999s ease 99999s, box-shadow var(--foc) ease; }
 :is(.auk, #_ #_) .input.input:-webkit-autofill:not(:focus) { box-shadow: var(--rim); }
 :is(.auk, #_ #_) .input.input:-webkit-autofill:focus { box-shadow: var(--rim-focus); }
-:is(.auk, #_ #_) .field__error { margin: 0; padding-inline: var(--pad); font-size: .8125rem; color: var(--danger); }
+:is(.auk, #_ #_) .field__error { margin: 0; text-align: left; padding-inline: var(--pad); font-size: .8125rem; color: var(--danger); }
 
 /* A request also needs its box ticked. */
 :is(.auk, #_ #_) .au__form:has(.check input:invalid) .au__line.au__line.au__line .au__go:not([data-busy])::after { opacity: 0; transform: scale(.82); }
@@ -161,13 +161,14 @@ html:not([data-motion='fluid']) :is(.auk, #_ #_) .otp__c::before { animation: no
 
 /* Under the line: one row, always open, so nothing moves when it has something to say. */
 :is(.auk, #_ #_) .si__f { gap: 0; }
-:is(.auk, #_ #_) .si__under { min-height: 48px; padding: 9px var(--pad) 8px; box-sizing: border-box; font-size: .8125rem; line-height: 1.4; text-align: left; }
+:is(.auk, #_ #_) .si__under { min-height: var(--under); padding: 4px var(--pad) 7px; box-sizing: border-box; font-size: .8125rem; line-height: 1.4; text-align: left; }
 :is(.auk, #_ #_) .si__under p { margin: 0; padding: 0; border: 0; min-height: 0; background: none; font-size: inherit; line-height: inherit; color: var(--text-3); }
 :is(.auk, #_ #_) .si__under p:empty { display: none; }
 :is(.auk, #_ #_) .si__under .si__msg { color: var(--danger); }
 :is(.auk, #_ #_) .si__under .si__msg.is-ok { color: var(--text-2); }
 :is(.auk, #_ #_) .si__under .si__msg:not(:empty) ~ .si__hint { display: none; }
 :is(.auk, #_ #_) .si__under .sm__dev { color: var(--text-2); }
+:is(.auk, #_ #_) .si__f:has(.sm__pw:not(.is-folded)) .si__under { min-height: 44px; padding-block: 9px 8px; }
 :is(.auk, #_ #_) .field.sm__pw:not(.is-folded) { grid-template-columns: minmax(0, 1fr); gap: 0; }
 :is(.auk, #_ #_) .sm__pw > .pw-box { grid-area: 1 / 1; }
 :is(.auk, #_ #_) .sm__pw > a { position: absolute; z-index: 1; right: var(--pad); top: calc(100% + 9px); grid-area: auto; font-size: .8125rem; line-height: 1.4; color: var(--text-2); }
@@ -227,7 +228,7 @@ html:not([data-motion='fluid']) :is(.auk, #_ #_) .otp__c::before { animation: no
 :is(.auk, #_ #_) .au__line + .form-status.notice { margin-bottom: 14px; }
 :is(.auk, #_ #_) :is(.au__err, .dcc__note, .form-status.notice--error) { color: var(--danger); }
 :is(.auk, #_ #_) .cc { gap: 0; margin-top: 0; }
-:is(.auk, #_ #_) .cc__msg { min-height: 48px; box-sizing: border-box; padding: 9px var(--pad) 8px; font-size: .8125rem; line-height: 1.4; text-align: left; color: var(--text-3); }
+:is(.auk, #_ #_) .cc__msg { min-height: var(--under); box-sizing: border-box; padding: 4px var(--pad) 7px; font-size: .8125rem; line-height: 1.4; text-align: left; color: var(--text-3); }
 :is(.auk, #_ #_) .cc__msg.is-bad { color: var(--danger); }
 :is(.auk, #_ #_) .au__fine { margin-top: 14px; font-size: .8125rem; text-align: inherit; }
 :is(.auk, #_ #_) .au__opts { gap: var(--gap); text-align: left; }
@@ -240,6 +241,8 @@ html:not([data-motion='fluid']) :is(.auk, #_ #_) .otp__c::before { animation: no
 :is(.auk, #_ #_) .au__opt small { font-size: .875rem; }
 :is(.auk, #_ #_) .au__ico { width: 26px; height: 26px; color: var(--text-2); }
 :is(.auk, #_ #_) .check, :is(.auk, #_ #_) .check.su__consent { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; cursor: pointer; font-size: .8125rem; line-height: 1.5; gap: 12px; margin: 0; padding: 14px var(--pad) 16px; min-height: 0; text-align: left; color: var(--text-2); }
+/* What was typed is picked out quietly, not as a block over the glass. */
+:is(.auk, #_ #_) .field input::selection { background: color-mix(in srgb, var(--text) 22%, transparent); color: var(--text); }
 :is(.auk, #_ #_) .check .field__error { grid-column: 1 / -1; padding: 0; }
 :is(.auk, #_ #_) .check > span { position: static; width: auto; height: auto; clip-path: none; white-space: normal; font-size: inherit; font-weight: 400; color: inherit; }
 :is(.auk, #_ #_) .check :is(a, .link) { display: inline; min-height: 0; padding: 0; color: var(--text); font-weight: 400; text-decoration: none; }
@@ -254,7 +257,7 @@ html:not([data-motion='fluid']) :is(.auk, #_ #_) .otp__c::before { animation: no
 /* ── Phones: held in the hand, so a step larger to press and closer to the edges; the planet fills the foot of the screen ── */
 @media (max-width: 640px) {
   .auk { --h: 56px; }
-  .au--world { --w: 400px; --mark: 38px; --title: 2.125rem; --top: clamp(56px, 13svh, 132px); --limb: 68svh; }
+  .au--world { --w: 400px; --mark: 38px; --title: 2.375rem; --top: clamp(56px, 13svh, 132px); }
 }
 @media (max-width: 360px) { .au--world { padding-inline: 18px; } .auk { --pad: 18px; } }
 /* Short windows, and a phone on its side: what is asked for stays on the first screen. */
@@ -270,21 +273,22 @@ html:not([data-motion='fluid']) :is(.auk, #_ #_) .otp__c::before { animation: no
 @keyframes au-swap { from { opacity: 0; transform: translateY(-6px); } }
 @keyframes au-fade { from { opacity: 0; } }
 @keyframes au-rise { from { opacity: 0; transform: translateY(1.2%); } }
-html[data-motion="fluid"].au-first .au__sky { animation: au-rise var(--dawn, 1300ms) cubic-bezier(.16, .8, .24, 1) backwards; }
+html[data-motion="fluid"].au-first .au__sky { animation: au-rise 2200ms cubic-bezier(.16, .8, .24, 1) backwards; }
 html[data-motion="fluid"].au-first .au--world .au__main > * { animation: au-in var(--arrive) var(--e) 80ms backwards; }
 html[data-motion="fluid"].au-first .au--world .au__main > .au__t { animation-delay: 140ms; }
 html[data-motion="fluid"].au-first .au--world .au__main > .au__t ~ * { animation-delay: 200ms; }
 html[data-motion="fluid"] :is(.auk, #_ #_) .sm__pw:not(.is-folded) { animation: au-swap var(--swap) var(--e) 90ms backwards; }
 html[data-motion="fluid"] .au--world.is-leaving .au__main { opacity: 0; }
-html[data-motion="fluid"] .au--world .au__sky { transition: transform 1400ms cubic-bezier(.3, 0, .1, 1); }
-html[data-motion="fluid"] .au--world.is-leaving .au__sky { transform: scale(var(--closer, 1.02)); }
+html[data-motion="fluid"] .au--world .au__sky { transition: transform 1200ms cubic-bezier(.16, .7, .2, 1); }
+html[data-motion="fluid"] .au--world.is-leaving .au__sky { transform: scale(1.22); }
 html:not([data-motion="fluid"]) :is(.au__globe i, .au__globe canvas, .au--world .au__main, :is(.auk, #_ #_) .au__go, :is(.auk, #_ #_) .au__go::after, :is(.auk, #_ #_) .au__go::before) { transition: none; }
 
 /* From one of these screens to the next the planet holds still and only the words change. */
-body:has(.au--world) .au__globe { view-transition-name: au-earth; }
-body:has(.au--world) .au__bar { view-transition-name: au-bar; }
-body:has(.au--world) .au__brand { view-transition-name: au-brand; }
-body:has(.au--world) .au__main { view-transition-name: au-pane; }
+/* Leaving for Opus itself, all of it is one picture (scripts/auth-enter.ts). */
+.au--world:not(.is-leaving) .au__globe { view-transition-name: au-earth; }
+.au--world:not(.is-leaving) .au__bar { view-transition-name: au-bar; }
+.au--world:not(.is-leaving) .au__brand { view-transition-name: au-brand; }
+.au--world:not(.is-leaving) .au__main { view-transition-name: au-pane; }
 ::view-transition-group(au-bar) { animation: none; }
 ::view-transition-group(au-earth), ::view-transition-group(au-brand) { animation-duration: 420ms; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
 ::view-transition-group(au-pane) { animation-duration: 300ms; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }

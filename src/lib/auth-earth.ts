@@ -9,10 +9,14 @@
 
 /** The latitudes the textures hold. */
 export const BAND = { north: 80, south: -60 };
+/**
+ * A flat map gives the pole a whole row of pixels, so on a ball it bursts into rays. From these latitudes up the planet is
+ * read from a second picture taken from straight above the pole (auth-cap: surface, lights and clouds, a quarter each).
+ */
+export const CAP = { edge: 50, from: 58, to: 67 };
 /** How far above the planet its light reaches, in radii (`win` in the shader). */
 export const AIR = 0.32;
 
-export type Direction = 'd1' | 'd2' | 'd3';
 export interface Scene {
   /** The meridian facing us, how far the pole leans toward us, and how far the planet leans over, in radians. */
   pose: [number, number, number];
@@ -22,16 +26,18 @@ export interface Scene {
   look: [number, number, number, number];
 }
 /** `side`: the planet stands beside the form. `low`: it rises from the foot of the screen (phones, tablets, narrow windows). */
-export const SCENES: Record<Direction, Record<'side' | 'low', Scene>> = {
-  d1: { side: { pose: [-1.18, 0.2, -0.12], sun: [-0.66, 0.6, -0.86], look: [0.9, 0.35, 1.1, 0.9] }, low: { pose: [-1.5, -0.12, 0], sun: [-0.2, 0.9, -1.05], look: [0.9, 0.35, 1.1, 0.9] } },
-  d2: { side: { pose: [-1.12, 0.24, -0.16], sun: [-0.66, 0.62, -0.74], look: [1.05, 0.65, 1.1, 1] }, low: { pose: [-1.5, -0.12, 0], sun: [-0.3, 0.9, -0.95], look: [1.05, 0.6, 1.1, 1] } },
-  d3: { side: { pose: [-0.86, 0.3, -0.2], sun: [-0.5, 0.8, -0.86], look: [1.25, 0.75, 1.15, 1.25] }, low: { pose: [-1.45, -0.05, -0.1], sun: [-0.55, 0.85, -0.85], look: [1.25, 0.7, 1.15, 1.2] } },
+export const SCENES: Record<'side' | 'low', Scene> = {
+  side: { pose: [-0.95, 0.27, -0.2], sun: [-0.5, 0.8, -0.86], look: [1.25, 0.72, 1.2, 1.25] },
+  low: { pose: [-1.45, -0.05, -0.1], sun: [-0.55, 0.85, -0.85], look: [1.25, 0.7, 1.2, 1.2] },
 };
 /** When the planet stands beside the form. The same condition as in styles/auth.css. */
 export const SIDE = '(min-width: 1240px) and (min-aspect-ratio: 5/4)';
 
 /** The opening frames: x and y of the middle, then width and height, in radii. styles/auth.css places them (`.au__globe i`). */
 export const STILLS = { side: { width: 2560, box: [0, 0.485, 2.64, 1.67] }, low: { width: 1440, box: [0, 0.76, 2, 1.12] } } as const;
+
+
+const rad = (deg: number) => ((deg * Math.PI) / 180).toFixed(6);
 
 export const VERT = 'attribute vec2 a;varying vec2 v;void main(){v=a;gl_Position=vec4(a,0.,1.);}';
 
@@ -41,10 +47,13 @@ precision highp float;
 precision mediump float;
 #endif
 varying vec2 v;
-uniform sampler2D day;uniform sampler2D night;uniform sampler2D cloud;
+uniform sampler2D day;uniform sampler2D night;uniform sampler2D cloud;uniform sampler2D cap;
 uniform vec4 box;uniform vec3 pose;uniform vec3 sun;uniform vec4 look;uniform float drift;uniform float px;uniform float light;uniform float fine;
 const float PI=3.14159265;
 const float TOP=${(BAND.north / 180).toFixed(6)};const float SPAN=${((BAND.north - BAND.south) / 180).toFixed(6)};
+const float CAP=${(((90 - CAP.edge) * Math.PI) / 180).toFixed(6)};
+// One quarter of the cap: x turns with the meridian, r with the distance from the pole.
+vec2 pole(float lon,float lat,vec2 q){return q+.25+.25*vec2(cos(lon),sin(lon))*(PI*.5-lat)/CAP;}
 float grain(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))))-.5;}
 float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453)-.5;}
 void main(){
@@ -65,10 +74,13 @@ void main(){
   float y=t.y*cos(pose.y)+z*sin(pose.y);float zz=-t.y*sin(pose.y)+z*cos(pose.y);
   float lon=atan(t.x,zz)+pose.x;float lat=asin(clamp(y,-1.,1.));
   vec2 uv=vec2(lon/(2.*PI)+.5,(TOP-lat/PI)/SPAN);
-  float dt=texture2D(day,uv).r;float nt=texture2D(night,uv).r;
-  vec2 cu=uv+vec2(drift,0.);
-  float cl=smoothstep(.06,1.02,texture2D(cloud,cu,.35).r);
-  float cs=smoothstep(.06,1.02,texture2D(cloud,cu+vec2(S.x,-S.y*2.)*.0022,.8).r);
+  float k=smoothstep(${rad(CAP.from)},${rad(CAP.to)},lat);
+  float dt=mix(texture2D(day,uv).r,texture2D(cap,pole(lon,lat,vec2(0.))).r,k);
+  float nt=mix(texture2D(night,uv).r,texture2D(cap,pole(lon,lat,vec2(.5,0.))).r,k);
+  // The shadow a cloud throws is read a little toward the sun: along the ground, so it is as long at the pole as anywhere.
+  vec2 cu=uv+vec2(drift,0.),off=vec2(S.x/max(cos(lat),.3),-S.y*2.)*.0022;float cn=lon+drift*2.*PI;
+  float cl=smoothstep(.06,1.02,mix(texture2D(cloud,cu,.35).r,texture2D(cap,pole(cn,lat,vec2(0.,.5))).r,k));
+  float cs=smoothstep(.06,1.02,mix(texture2D(cloud,cu+off,.8).r,texture2D(cap,pole(cn,lat,vec2(0.,.5))+vec2(S.x,S.y)*.0016,.5).r,k));
   // Day, dusk and night fall where the sun really stands, behind the planet's shoulder.
   float mu=dot(n,S);
   float lit=smoothstep(-.08,.55,mu);lit*=.55+.45*lit;
@@ -80,7 +92,7 @@ void main(){
   float surf=mix(ground,.95*relief,white*.86)*lit;
   float dark=(.012+.030*land*(.5+dt)+.030*white*relief)*(.35+.65*dusk)*smoothstep(0.,.35,z);
   float c0=smoothstep(.16,1.05,nt);
-  float halo=smoothstep(.03,.7,texture2D(night,uv,3.2).r);
+  float halo=smoothstep(.03,.7,texture2D(night,uv,3.2).r)*(1.-k);
   float city=(c0*c0*1.7+smoothstep(.05,.5,nt)*.20+halo*.24)*(1.-smoothstep(-.12,.16,mu))*smoothstep(.10,.5,z)*(1.-white*.72)*look.z;
   float f=1.-z;
   float haze=(pow(f,3.4)*.24+pow(f,11.)*.52)*(.10+.72*arc+.55*hot)*look.x;

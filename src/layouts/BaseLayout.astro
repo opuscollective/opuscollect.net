@@ -130,6 +130,17 @@ const ogImage = new URL(image, SITE.url).href;
         try { p = localStorage.getItem('opus.motion') || 'auto'; a = sessionStorage.getItem('opus.motion.auto'); } catch (e) {}
         var m = p === 'fluid' || p === 'reduced' || p === 'off' ? p : (matchMedia('(prefers-reduced-motion: reduce)').matches || a === 'reduced' ? 'reduced' : 'fluid');
         d.dataset.motion = m; d.dataset.motionPref = p;
+        // Arriving from sign-in (scripts/auth-enter.ts): this page rises out of the planet that was coming closer.
+        try {
+          var t = +(sessionStorage.getItem('opus.arrive') || 0); if (t) sessionStorage.removeItem('opus.arrive');
+          if (t && Date.now() - t < 15000 && m === 'fluid') {
+            var s = document.createElement('style'); s.textContent = '@view-transition { navigation: auto; }'; document.head.appendChild(s);
+            d.classList.add('is-entering');
+            var plain = function () { d.classList.add('is-entering--plain'); };
+            if ('onpagereveal' in window) addEventListener('pagereveal', function (e) { if (!e.viewTransition) plain(); }, { once: true }); else plain();
+            setTimeout(function () { d.classList.remove('is-entering', 'is-entering--plain'); s.remove(); }, 1500);
+          }
+        } catch (e) {}
       })();
     </script>
     <script is:inline>
