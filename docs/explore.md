@@ -5,6 +5,27 @@ Test: an artist opens Opus with no objective and within 30 seconds hears a produ
 
 **State**: Bogo rejected A, B and C as the foundation (2026-12-28, 12:14 PM CT). Round two, D, E and F, is on `/lab/explore?x=d|e|f` (preview and local only; example people and work, said on the page); `&s=still` has no Sessions and no releases, `&s=early` is a handful of members, `&t=light`, `&bare=1` hides the strip. The real page at `/explore` still wears B and stays admin-only (`EXPLORE_LIVE` false). Nothing below "Round one" is a direction any more; its search engine, privacy and rules are kept.
 
+## Round three (G, H, I; 2026-12-29, awaiting Bogo)
+Bogo answered "None yet" to D, E and F: they "feel too much like individually designed components placed alongside one another. I want the entire page to feel intentionally composed, curated and cohesive." His Instagram and X references did not reach us; the work is from knowledge of both.
+
+`/lab/explore?x=g|h|i`, `&s=plain` (no photography, film, releases or Sessions), `&s=early` (a dozen people), `&t=light`. Rules and markup `src/lib/explore-3.ts`, placing `src/scripts/explore-3-pack.js` (before paint), behaviour `src/scripts/explore-3.ts`, styles `explore-3.css`, examples `src/data/lab/explore-3.ts`.
+
+**Shared.** One picture gap a page, steps of 8, three sizes of type, no box or rim around anything a person made. Glass only on what floats.
+- A sound is a picture of itself: drawn from its measured peaks, in one of four ways by kind of sound. While it plays the picture turns the other way round from the left, so it is also the progress bar.
+- Words are set as large as their place allows (`fit`). A square cover is shown whole on its own colour, so lettering is never cut.
+- Edits: paper and "Chosen by Opus" when a person chose it, ink and "For you" when it is a rule about the reader, and the rule is said ("Because you're a recording artist.").
+- "Moving" is a count of real pieces from at least three different people in two weeks. Below that nothing is shown.
+
+**G, Immersive.** A lattice of two shapes (4:5 and 8:5), 3 to 7 columns, that always closes. No captions: who made it comes with the pointer, or with a press, which opens it at full size; going down goes deeper.
+**H, Contextual.** One stream of conversations, wants, edits and people, each said in a line and answerable. The column beside it becomes the context of what is pressed or played. Under 1180px the column folds into a sheet.
+**I, Signature.** Full-width rows: pictures whole at one height, sounds across the page, words at the size of the page signed by their maker, in movements. A press opens the page where the piece stands. The light of the page follows the work and the music.
+
+**Recommendation: I, with G's lattice behind it for browsing one kind, and H's answers.** I is the only one that could not be another app, and it holds up without photographs. It shows fewer things per phone screen than G and depends more on order and editing.
+
+**Scaling.** All three draw from one ordered list. Few people: movements and topics with too little drop out. Millions: candidates per reader are fetched in pages (city, craft, genre, people they know, newest), `weave` orders one page at a time, and Opus's edits are the same cached list for everyone.
+**Not built:** a server source for these pieces, stored picture sizes and tones at upload, an editor for Opus's edits, answers and wants as real posts (H and I need both; the lab only says what the button would do). None of it has met Safari or a real iPhone.
+Checks: `node scripts/qa-explore/round3.mjs` (six widths, three states, both themes), `tests/explore-3.test.ts`.
+
 ## Round two
 **His correction**: "People are the foundation of Opus. Their creativity is the content. Everything else is an extension of that." Explore must be worth opening with no live Session, no release, no event and a small community.
 

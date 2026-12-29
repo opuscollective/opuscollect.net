@@ -56,3 +56,23 @@ the two logos (l_*) were drawn here. The audio in audio/ is synthesised by scrip
 - c_night.webp: https://images.unsplash.com/photo-1500462918059-b1a0cb512f1d
 - c_salt.webp: https://images.unsplash.com/photo-1558591710-4b4a1ae0f04d
 - c_oil.webp: https://images.unsplash.com/photo-1549490349-8643362247b5
+
+## Round three (`round3/`, several made worse on purpose: soft, grainy, crooked)
+- round3/dance.webp: https://images.unsplash.com/photo-1518834107812-67b0b7c58434
+- round3/street.webp: https://images.unsplash.com/photo-1535525153412-5a42439a210d
+- round3/yellow2.webp: https://images.unsplash.com/photo-1547153760-18fc86324498
+- round3/paint.webp: https://images.unsplash.com/photo-1541961017774-22349e4a1262
+- round3/mural.webp: https://images.unsplash.com/photo-1547891654-e66ed7ebb968
+- round3/brushes.webp: https://images.unsplash.com/photo-1460661419201-fd4cecdf8a8b
+- round3/cut.webp: https://images.unsplash.com/photo-1452860606245-08befc0ff44b
+- round3/rail.webp: https://images.unsplash.com/photo-1558769132-cb1aea458c5e
+- round3/phone_gig.webp: https://images.unsplash.com/photo-1522158637959-30385a09e0da
+- round3/above.webp: https://images.unsplash.com/photo-1504609813442-a8924e83f76e
+- round3/hand.webp: https://images.unsplash.com/photo-1455390582262-044cdead277a
+- round3/onelamp.webp: https://images.unsplash.com/photo-1514320291840-2e0a9bf2a9ae
+- round3/mic.webp: https://images.unsplash.com/photo-1516280440614-37939bbacd81
+- round3/slate.webp: https://images.unsplash.com/photo-1485846234645-a62644f84728
+- round3/bed.webp: https://images.unsplash.com/photo-1545239351-1141bd82e8a6
+- round3/selfie.webp: https://images.unsplash.com/photo-1487412720507-e7ab37603c6f
+- round3/traffic.webp: https://images.unsplash.com/photo-1493238792000-8113da705763
+- Everything else in `round3/` was drawn for this page (`scripts/lab/make-explore-graphics.mjs`).

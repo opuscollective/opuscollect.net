@@ -585,7 +585,8 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - **Search** is shared by every direction: `explore-search.ts`, `src/server/explore.ts`. Anything that depends on the reader is read on every request, never held. Nothing about what anyone looks at is stored. No trending until the rule in the doc is met.
 - The real page is `/explore`; while `EXPLORE_LIVE` is false only admins open it on production, it still wears B, and `/search` is unchanged.
 - My choices, unconfirmed: the categories (For you, People, Visual, Sound, Words, More), the next sound playing by itself, filters from six results, saved releases in KV and on Home's Saved tab.
-- Checks: `scripts/qa-explore/verify.mjs` (the real page), `surface.mjs` (D, E, F). Chromium only.
+- **D, E and F are not chosen either** (Bogo 2026-12-29: "None yet"; they "feel too much like individually designed components placed alongside one another"). Now `/lab/explore?x=g|h|i` (Immersive, Contextual, Signature; `&s=plain`, `&s=early`), `src/lib/explore-3.ts`. My recommendation: I, with G's lattice for browsing one kind. His test: "enjoyable to browse even when someone has absolutely no intention of searching".
+- Checks: `scripts/qa-explore/verify.mjs` (the real page), `surface.mjs` (D, E, F), `round3.mjs` (G, H, I). Chromium only.
 
 ## Native integration (Bogo 2026-12-25; long-term roadmap, NOTHING BUILT; `docs/native-integration.md`)
 - Dynamic Island, Live Activities, widgets, push, calendar and deep links will read **one activity lifecycle** (requested, upcoming, active, ending, completed, canceled), derived from start, end, status and now, with one adapter per kind. Never a separate system per feature.
@@ -594,6 +595,7 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 
 # Part 2 — Reference and decision history
 
+- 2026-12-29 (11:08 AM CT): Bogo: "None yet" to D, E and F; asked for G, H and I, preview only (Part 1, "Explore"). Nothing in production changed.
 - 2026-12-28 (12:14 PM CT): Bogo rejected Explore directions A, B and C as the foundation and asked for D, E and F, in an isolated preview (Part 1, "Explore"). Nothing in production changed.
 - 2026-12-28 (11:00 AM CT): Bogo: Search "accomplishes very little"; rethink it as Explore, with three directions and a recommendation. Built on a preview (Part 1, "Explore"). Nothing in production changed.
 

@@ -175,7 +175,7 @@ export function mountExplore(root: HTMLElement, page: XPage, source: Source): vo
   const stage = mountStage(root, { playing: () => !!w.opusPlayer?.state().playing && !!root.querySelector('[data-act] [data-now]'), play: (b) => void play(b), kept });
 
   // ---------- presses ----------
-  const done = (b: HTMLElement, text: string) => { b.textContent = text; b.setAttribute('disabled', ''); b.classList.add('btn-app--soft'); };
+  const done = (b: HTMLElement, text: string) => { if (b.hasAttribute('data-icon')) { b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6.5 12.500 3.500 3.500 7.500-8"/></svg>'; b.setAttribute('aria-label', text); b.setAttribute('disabled', ''); return; } b.textContent = text; b.setAttribute('disabled', ''); b.classList.add('btn-app--soft'); };
   root.addEventListener('click', async (e) => {
     const t = e.target as HTMLElement, at = <T extends HTMLElement = HTMLElement>(s: string) => t.closest<T>(s);
     let b: HTMLElement | null;

@@ -31,12 +31,12 @@ const FILES = import.meta.glob<Img>('/src/assets/lab/explore/round2/*.webp', { e
 const SOUNDS = import.meta.glob<string>(['/src/assets/lab/explore/audio/*.mp3', '/src/assets/lab/audio/*.mp3'], { eager: true, query: '?url', import: 'default' });
 const file = (n: string) => FILES['/src/assets/lab/explore/round2/' + n + '.webp']!;
 const shot = (n: string, alt: string): Shot => { const f = file(n); return { src: f.src, w: f.width, h: f.height, alt }; };
-const img = (f: Img, alt: string): Shot => ({ src: f.src, w: f.width, h: f.height, alt });
+export const img = (f: Img, alt: string): Shot => ({ src: f.src, w: f.width, h: f.height, alt });
 
-const DAY = 86_400_000, T = Date.UTC(2026, 11, 28);
+export const DAY = 86_400_000, T = Date.UTC(2026, 11, 28);
 const REGION: Record<string, string> = { Birmingham: 'AL', Atlanta: 'GA', Nashville: 'TN', Chicago: 'IL', Seattle: 'WA', 'Los Angeles': 'CA', 'New York': 'NY' };
-const who = (handle: string, name: string, roleKey: string, city: string, photo: string | null, bio: string, o: Partial<Maker> = {}): Maker => ({ handle, name, href: '/' + handle, photo, role: roleLabel(roleKey), roleKey, city, bio, genres: [], verified: false, tie: 'none', follows: false, through: [], at: T - 90 * DAY, ...o });
-const W = {
+export const who = (handle: string, name: string, roleKey: string, city: string, photo: string | null, bio: string, o: Partial<Maker> = {}): Maker => ({ handle, name, href: '/' + handle, photo, role: roleLabel(roleKey), roleKey, city, bio, genres: [], verified: false, tie: 'none', follows: false, through: [], at: T - 90 * DAY, ...o });
+export const W = {
   noa: who('noa', 'Noa Calder', 'photographer', 'Seattle', file('f_noa').src, 'People, mostly outside, mostly late in the day.', { through: ['Ada'] }),
   dre: who('dre', 'Dre Halston', 'producer', 'Birmingham', null, 'Drums first.', { genres: ['Hip-Hop', 'R&B'] }),
   ada: who('ada', 'Ada Quinn', 'songwriter', 'Nashville', file('f_june').src, 'I write the second verse too.', { genres: ['Pop', 'R&B'], through: ['Theo', 'Imani', 'Sol'] }),
@@ -58,7 +58,7 @@ const W = {
   rosa: who('rosa', 'Rosa Venn', 'lyricist', 'Birmingham', null, '', { at: T - 2 * DAY }),
   owen: who('owen', 'Owen Pike', 'guitarist', 'Atlanta', null, '', { at: T - 5 * DAY }),
 };
-type Who = keyof typeof W;
+export type Who = keyof typeof W;
 
 const O = old as Record<string, { duration: number; peaks: string }>, N = fresh as Record<string, { ms: number; peaks: number[] }>;
 const heard = (k: string): { src: string; ms: number; peaks: number[] } => {
@@ -66,17 +66,17 @@ const heard = (k: string): { src: string; ms: number; peaks: number[] } => {
   const p = unpackPeaks(O[k]!.peaks), top = Math.max(...p.rms, 0.01);
   return { src: SOUNDS['/src/assets/lab/audio/' + k + '.mp3']!, ms: Math.round(O[k]!.duration * 1000), peaks: Array.from({ length: 160 }, (_, i) => Math.round((Math.max(...[...p.rms.slice(Math.floor((i * p.n) / 160), Math.floor(((i + 1) * p.n) / 160))]) / top) * 100)) };
 };
-const base = (id: string, medium: Medium, w: Who, days: number, o: Partial<Piece>): Piece => ({ id: 'ex-' + id, href: '/p/ex-' + id, medium, by: W[w], title: '', body: '', shots: [], at: T - days * DAY, genres: [], ...o });
-const words = (id: string, w: Who, days: number, body: string, o: Partial<Piece> = {}) => base(id, 'words', w, days, { body, ...o });
-const photo = (id: string, w: Who, days: number, shots: Shot[], title = '', body = '') => base(id, 'photo', w, days, { shots, title, body });
-const sound = (id: string, w: Who, days: number, audio: string, title: string, kind: string, o: { bpm?: number; mkey?: string; genre?: string; needs?: string[]; cover?: Shot; body?: string } = {}): Piece => {
+export const base = (id: string, medium: Medium, w: Who, days: number, o: Partial<Piece>): Piece => ({ id: 'ex-' + id, href: '/p/ex-' + id, medium, by: W[w], title: '', body: '', shots: [], at: T - days * DAY, genres: [], ...o });
+export const words = (id: string, w: Who, days: number, body: string, o: Partial<Piece> = {}) => base(id, 'words', w, days, { body, ...o });
+export const photo = (id: string, w: Who, days: number, shots: Shot[], title = '', body = '') => base(id, 'photo', w, days, { shots, title, body });
+export const sound = (id: string, w: Who, days: number, audio: string, title: string, kind: string, o: { bpm?: number; mkey?: string; genre?: string; needs?: string[]; cover?: Shot; body?: string } = {}): Piece => {
   const m = heard(audio), k = o.needs ?? [];
   const s: XSound & { kindKey: string; needKeys: string[] } = { id: 'ex-' + id, href: '/sounds/ex-' + id, title, by: W[w].name, byHref: W[w].href, kind: kindLabel(kind), kindKey: kind, cover: o.cover?.src ?? '', drawn: false, ...m, bpm: o.bpm ?? null, mkey: o.mkey ?? '', genre: o.genre ?? '', needs: k.map(needLabel).filter(Boolean), needKeys: k, saved: false };
   return base(id, 'sound', w, days, { href: s.href, title, body: o.body ?? '', sound: s, shots: o.cover ? [o.cover] : [], genres: o.genre ? [o.genre] : [] });
 };
 const night = shot('c_night', 'Cover of Night School by Imani Cole'), salt = shot('c_salt', 'Cover of salt by Ada Quinn'), oil = shot('c_oil', 'Cover of Good Trouble by Sol Avery');
 
-const ALL: Piece[] = [
+export const ALL: Piece[] = [
   photo('red', 'noa', 41, [shot('red', 'A woman with red hair against a red wall'), shot('sun', 'A woman laughing in dusty sunlight'), shot('road', 'A woman standing on an empty forest road')], 'The last hour', 'One friend, one afternoon, no plan. We stopped when the light did.'),
   sound('tape', 'dre', 9, 'drive', 'Tape Season', 'beat', { bpm: 104, mkey: 'A minor', genre: 'Hip-Hop', needs: ['vocals'], body: 'Made this on a borrowed sampler. It wants a voice.' }),
   words('bridge', 'ada', 2, 'Finished the bridge at 3am. It was the first line I ever wrote for it. Go back to your first take.'),
@@ -115,14 +115,16 @@ const ALL: Piece[] = [
   words('light', 'noa', 28, 'People ask what camera. Ask what time.'),
   base('harbor', 'place', 'eli', 200, { shots: [img(studio, 'A studio control room')], title: 'Harbor Room', body: 'Recording and mixing in Seattle.', href: '/studios/ex-harbor', by: { ...W.eli, handle: 'harbor', name: 'Harbor Room', href: '/studios/ex-harbor', photo: null, role: 'Studio', roleKey: 'studio', city: 'Seattle', through: [], bio: 'Recording, mixing' } }),
 ];
-const ROOM: XSession = { id: 'ex-late', href: '/sessions/ex-late', title: 'Drums and nothing else', host: { name: 'Marlon Reyes', href: '/marlon', photo: marlonPic.src }, city: '', remote: true, lookingFor: 'anyone with a loop', live: true, startAt: T, when: 'Now', spots: 6, left: 3, faces: [marlonPic.src, solPic.src, theoPic.src], seat: 'none' };
+export const ROOM: XSession = { id: 'ex-late', href: '/sessions/ex-late', title: 'Drums and nothing else', host: { name: 'Marlon Reyes', href: '/marlon', photo: marlonPic.src }, city: '', remote: true, lookingFor: 'anyone with a loop', live: true, startAt: T, when: 'Now', spots: 6, left: 3, faces: [marlonPic.src, solPic.src, theoPic.src], seat: 'none' };
 /** Real releases. Their artists are named as the catalogue names them; whether they are members is not claimed. */
-const RELEASES: Piece[] = ['luciaism', 'dream', 'grace'].map((k, i) => { const r = CATALOGUE.find((x) => x.id === 'ex-' + k)!; return { ...base('rel-' + k, 'work', 'sol', 3 + i, {}), id: r.id, href: r.href, title: r.title, release: true, shots: [{ src: r.cover!, w: 600, h: 600, alt: 'Cover of ' + r.title }], by: { ...who(k, r.artist, 'recording-artist', '', null, ''), href: r.href } }; });
+export const RELEASES: Piece[] = ['luciaism', 'dream', 'grace'].map((k, i) => { const r = CATALOGUE.find((x) => x.id === 'ex-' + k)!; return { ...base('rel-' + k, 'work', 'sol', 3 + i, {}), id: r.id, href: r.href, title: r.title, release: true, shots: [{ src: r.cover!, w: 520, h: 520, alt: 'Cover of ' + r.title }], by: { ...who(k, r.artist, 'recording-artist', '', null, ''), href: r.href } }; });
 
-const EARLY = ['dre', 'ada', 'marlon', 'teo', 'ines', 'wren', 'mae', 'imani', 'rosa', 'owen', 'kit'] as Who[], UP = ['tape', 'desk', 'bridge', 'notes', 'hands', 'drums', 'swell', 'room', 'first', 'night-art', 'salt-art', 'palette', 'kitchen', 'piano'];
+export const EARLY = ['dre', 'ada', 'marlon', 'teo', 'ines', 'wren', 'mae', 'imani', 'rosa', 'owen', 'kit'] as Who[], UP = ['tape', 'desk', 'bridge', 'notes', 'hands', 'drums', 'swell', 'room', 'first', 'night-art', 'salt-art', 'palette', 'kitchen', 'piano'];
+/** Round two's own people: round three adds to W. */
+const OWN = Object.values(W);
 export function labSet(state: State): { pieces: Piece[]; people: Maker[] } {
   if (state === 'early') { const only = (m: Maker): Maker => ({ ...m, through: m.through.filter((n) => EARLY.some((h) => W[h].name.startsWith(n))).slice(0, 1) }); return { pieces: ALL.filter((p) => UP.includes(p.id.slice(3)) && EARLY.some((h) => W[h].handle === p.by.handle)).map((p) => ({ ...p, by: only(p.by) })), people: EARLY.map((h) => only(W[h])) }; }
-  return { pieces: state === 'full' ? [...ALL, ...RELEASES, base('live', 'room', 'marlon', 0, { title: ROOM.title, href: ROOM.href, room: ROOM, genres: ['Hip-Hop'] })] : ALL, people: Object.values(W) };
+  return { pieces: state === 'full' ? [...ALL, ...RELEASES, base('live', 'room', 'marlon', 0, { title: ROOM.title, href: ROOM.href, room: ROOM, genres: ['Hip-Hop'] })] : ALL, people: OWN };
 }
 export const LAB_ME = { roles: ['recording-artist'], genres: ['Hip-Hop', 'R&B'], city: 'Birmingham', seeks: [] };
 export const LAB_T = T;
