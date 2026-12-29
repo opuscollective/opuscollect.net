@@ -282,6 +282,23 @@ Bogo: polish is not small adjustments. Opus must read as a finished, established
 - **Simulated Discord for tests**: `DISCORD_API_MOCK` (loopback only) with `scripts/qa-sessions/mock-discord.mjs` (REST and the Gateway); `verify-live.mjs` (124 checks, `SLEEP=1` adds the nine-minute go-to-sleep check), `shoot-live.mjs`. Never verified against real Discord.
 - Bogo 2026-12-15 05:05Z: "no more making previews. Push everything to production." Sign-in, access, privacy and payment changes still get an independent review first.
 
+## Sign-in family, refined (D3 Cinematic, chosen by Bogo 2026-12-29; thread "Refine the sign-in experience"; PREVIEW ONLY until he approves; where it differs from "Glass and Horizon" below, this wins)
+- **D3 Cinematic is the official sign-in design** (his word), with D2's liquid glass on fields and buttons: "cinematic, sophisticated, timeless and unmistakably Opus. The user should feel like they're entering something bigger than themselves." The headline is **"Enter Opus"** with no subtitle. Desktop: the form at the left, the Earth at the right, no card. Phones are their own composition: centred, the Earth along the bottom. No underlines, no marketing copy, no wordmark (the OC mark above the heading is the door home). The comparison (`?d=`, D1, D2, options A to C) is gone; do not bring it back.
+- `/lab/sign-in` (preview and local only) shows every state of the real screens.
+- **Moving inside the family never reloads** (`src/scripts/auth-soft.ts`: /sign-in, /sign-up, /forgot-password): the page is fetched as a link would and its form takes the old one's place; the planet keeps turning. Only the typed email is carried. Page scripts run again, so a form is wired once (`data-wired`), and a form sent before its script waits for it (`AuthFrame.astro`): nothing typed ever reaches an address. Every form there has `method="post"`.
+- **Arrival** (`auth-enter.ts`, `is-entering` in `global.css`): after the server says yes the planet comes closer while Home is already being asked for, and Home fades up out of it. No added wait; Reduced or Off = nothing.
+- **The pole** is drawn from its own top-down maps (`auth-cap-*`, `CAP` in `auth-earth.ts`); the flat maps smear above 60 degrees.
+- **One line for every step**: email, code, password and request happen in the same glass pill with the same round arrow (`.au__line`, `.au__go`: resting, lit, pressed, loading). `step()` in `src/scripts/auth-motion.ts` moves what stays and fades what is said; Request access opens in place (`request-access.ts`) at `/sign-up?ask=1`, and Back returns.
+- **Files**: `src/styles/auth.css` (`.auk` = material, also the popup; `.au--world` = the place), `src/lib/auth-earth.ts`, `src/scripts/auth-globe.ts`, `AuthFrame.astro`, `RequestAccess.astro`, `src/lib/signin-html.ts` + `src/scripts/signin.ts`, `src/lib/auth-entry.ts`, `auth-soft.ts`, `auth-enter.ts`.
+- **Element rules in `auth.css` begin `:is(.auk, #_ #_)`** (or `:is(.au--world, #_ #_)`): that is the weight of two ids, so the worn look (`/look.css`) never restyles them. An override written without it silently loses. `/lab/*` does not wear the look, so check the real page too.
+- **The picture is the design; motion is a detail.** After changing the shader run `node scripts/make-auth-earth.mjs --stills`, or the still and the live canvas stop matching. The grain over the stills fades in: a layer that starts abruptly shows as a vertical line.
+- **The top of the form belongs to the screen** (`--top`), never to what the form holds, so nothing jumps between steps; the planet's bright edge never runs behind a control. Check 320 to 5120 wide, short windows and a phone on its side.
+- **Email first.** The password field is in the form but folded (never `hidden`, so password managers still see it; if one fills it, it opens). Switching never sends anything and keeps the email. Someone who last used a password here finds it open (`opus.signin.way`). Production without an email provider opens on the password.
+- **Nothing says who has an account**: codes and reset links are written and emailed after the answer (`Ctx.later`), the code screen says "if this email has an account", and `register` asks for the invitation before it looks at the email. Limits, invitations, 18+ consent and account linking are unchanged.
+- **Discord first only for someone who came from Discord** (`?from=discord`, a discord.com referrer, or the `opus_from` cookie for a week). Discord is never the only way.
+- Checks: `scripts/qa-signin/verify.mjs` (163, with `seed.sql`; a restart of the local server clears nothing, the reset-link limit is per email and hour), `tests/auth-entry.test.ts`, `tests/waitlist.test.ts`. Local Chromium only. Not verified: Safari, a real iPhone, real Discord, a real email. Independent security review 2026-12-29: no blocker, nine findings, all fixed.
+- My choices, unconfirmed: no wordmark, 30 seconds before a new code. Not possible yet: changing a mistyped email after the account is made.
+
 ## Sessions as a studio, run from Opus (Bogo 2026-12-25; PREVIEW ONLY until he approves; no migration; full detail `docs/sessions-studio.md`)
 - His words: starting should feel like "entering your own creative studio", "an Xbox party, combined with the refinement of a premium native Apple application"; "The technology should be invisible to the user"; "Never display a successful action that Discord hasn't confirmed." Where it differs from the Sessions text above, this wins.
 - **Creation and the room are one screen**: `StartSession.astro` becomes the room in place (`src/lib/room-html.ts` draws it for the page, the script and the playground; `room.css`; `session-start.ts`, `session-room.ts`). Who may do what is `roomView` in `src/server/session-room.ts`, rules in `src/lib/room-view.ts` and `session-room.ts`.
@@ -584,6 +601,14 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - Do not start a native app or imitate system surfaces inside the website.
 
 # Part 2 — Reference and decision history
+
+- 2026-12-29 (10:58 AM CT): Bogo: "D3 Cinematic is the official design direction for the Opus sign-in experience", with D2's glass, the Earth pulled back about 10%, no subtitle, in-place transitions and the arrival into Home. Built on the preview (Part 1, "Sign-in family, refined"); production waits for his approval.
+
+- 2026-12-28 (12:07 PM CT): Bogo chose Option D for sign-in and asked for another refinement pass with three versions, D1 Minimal, D2 Glass, D3 Cinematic (Part 1, "Sign-in family, refined"). Options A, B and C are gone; do not bring them back. "Do not push to production until I approve the final direction."
+
+- 2026-12-24 (6:33 PM CT): Bogo's second sign-in brief: the simplicity of the first Opus sign-in with the new atmosphere, email code first, and four distinct directions to compare. Built on the preview (Part 1, "Sign-in family, refined"); awaiting his pick. Supersedes the glass comparison and the bottom-of-pane horizon.
+
+- 2026-12-24 (evening CT): Bogo's sign-in refinement brief: any screen including ultra-wide, a lower horizon, compact glass, no underlines, email-first against Discord-first, the whole family in one system. Built on a preview (Part 1, "Sign-in family, refined"); production waits for his word.
 
 - 2026-12-26 (5:03 PM CT): Bogo: "The new profile direction is significantly better. Preserve this foundation and refine it further." Three numbers, no About, text posts designed, two ways to read Posts. Supersedes the four numbers and the About sheet. My choices, unconfirmed: one view button instead of a pair, carousels in Home too, old About facts kept in Edit profile, the linked Spotify artist as a plain icon without "Self-reported".
 

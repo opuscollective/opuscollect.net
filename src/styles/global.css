@@ -115,6 +115,15 @@ html.is-signed-in .mtop { view-transition-name: site-top; }
 ::view-transition-group(rail-ind) { animation-duration: var(--m-control); animation-timing-function: var(--m-ease); }
 ::view-transition-old(rail-ind), ::view-transition-new(rail-ind) { height: 100%; width: 100%; object-fit: fill; }
 
+/* Into Opus from sign-in: the last picture of the planet keeps coming closer as it goes, and the page rises out of it
+   (scripts/auth-enter.ts). Under half a second, over a page that is already there. */
+html.is-entering::view-transition-old(root) { animation: enter-out 420ms cubic-bezier(.3, 0, .5, 1) both; transform-origin: 62% 70%; }
+html.is-entering::view-transition-new(root) { animation: enter-in 400ms cubic-bezier(.2, .8, .2, 1) 60ms both; }
+html.is-entering::view-transition-new(site-rail), html.is-entering::view-transition-new(site-top) { animation: pg-fade 320ms ease 100ms both; }
+html.is-entering--plain #main { animation: pg-fade 320ms ease both; }
+@keyframes enter-out { to { opacity: 0; transform: scale(1.12); } }
+@keyframes enter-in { from { opacity: 0; transform: scale(.985); } }
+
 /* Moving between the places of the app (soft-nav.ts sets `is-in` and `--dir` on main): as in the materials playground,
    the page comes in a few pixels from the side you moved towards and its parts rise one after another. Nothing fades
    out first and no picture of the old page is shown. Fluid motion only; Reduced and Off simply show the page. */
