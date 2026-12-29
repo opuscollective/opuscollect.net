@@ -1,0 +1,49 @@
+---
+/** Explore: the field and its three states (src/lib/explore-html.ts draws, src/scripts/explore.ts moves). The opening is
+ *  made on the server, so the first thing seen is people, never a spinner. Mounted by the page that uses it. */
+import { openingHtml, XI, type Direction } from '@/lib/explore-html';
+import type { XPage } from '@/lib/explore';
+import type { Round2 } from '@/lib/explore-surface';
+import type { Round3 } from '@/lib/explore-3';
+import pack from '@/scripts/explore-pack.js?raw';
+import pack3 from '@/scripts/explore-3-pack.js?raw';
+import '@/styles/explore.css';
+import '@/styles/explore-surface.css';
+import '@/styles/explore-3.css';
+/** `surface` is the second round (d, e, f) and the third (g, h, i): its own opening and bar, on the same field, search and results. */
+interface Props { page: XPage; x: Direction | Round2 | Round3; surface?: { opening: string; bar: string } }
+const { page, x, surface } = Astro.props;
+const third = 'ghi'.includes(x);
+const opening = surface ? surface.opening : openingHtml(x as Direction, page);
+// The page's own facts, for the browser: only what is already drawn on it. "<" is written so that it can never close the tag.
+const data = JSON.stringify(page).replaceAll('<', '\\u003c');
+---
+<div class="xp" data-explore data-x={x} data-state="open">
+  <h1 class="sr-only">Explore</h1>
+  <div class="xp__top" data-xtop data-xhead>
+  <search class="xp__head">
+    <div class="xp__field">
+      <Fragment set:html={XI.find} />
+      <input type="search" name="q" placeholder="Search people, sounds, places" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Search Opus" data-xfield />
+      <button class="x-ic" type="button" aria-label="Clear" data-xclear hidden set:html={XI.x} />
+    </div>
+    <button class="xp__cancel" type="button" data-xcancel hidden>Cancel</button>
+  </search>
+  {surface && <Fragment set:html={surface.bar} />}
+  </div>
+  <p class="sr-only" role="status" data-xsaid></p>
+  <div class="xp__comp" data-xcomp hidden></div>
+  <div class="xp__state" data-xopening set:html={opening} />
+  {surface && <script is:inline set:html={third ? pack3 : pack} />}
+  {x === 'i' && <div class="x3-light" data-x3light aria-hidden="true"><i></i><i></i></div>}
+  {x === 'g' && <dialog class="gv-box" data-gview aria-label="Opened"><button class="x-ic gv-x" type="button" data-sheet-close aria-label="Close" set:html={XI.x} /><div class="gv-nav"><button class="x-ic" type="button" data-step="-1" aria-label="The one before" set:html={XI.prev} /><button class="x-ic" type="button" data-step="1" aria-label="The next one" set:html={XI.next} /></div><div class="gv-run" data-grun tabindex="-1"></div></dialog>}
+  <div class="xp__state" data-xfocus hidden></div>
+  <div class="xp__state xp__results" data-xresults hidden></div>
+  {surface && <dialog class="sheet xv-box" data-xpiece aria-label="Opened"><div class="xv-bar"><button class="x-ic" type="button" data-back aria-label="Back to the one before" hidden set:html={XI.prev} /><button class="x-ic" type="button" data-sheet-close aria-label="Close" set:html={XI.x} /></div><div class="sheet__body" data-xpiece-b></div></dialog>}
+</div>
+<dialog class="sheet" id="x-filters" aria-labelledby="x-filters-t">
+  <header class="sheet__head"><h2 id="x-filters-t">Filters</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close" set:html={XI.x} /></header>
+  <div class="sheet__body" data-xsheet></div>
+  <footer class="sheet__foot"><button class="btn-app btn-app--block" type="button" data-sheet-close data-xshow>Show results</button></footer>
+</dialog>
+<script type="application/json" data-explore-page set:html={data} is:inline />

@@ -25,6 +25,8 @@ import { postsReady } from './posts';
 import { attachablesOf, checkRef, resolveRefs, type Attachable, type FeedRef } from './feed-refs';
 export { checkRef, type Attachable, type FeedRef };
 import { revokedOwners } from './directory';
+import { narrowed } from './identity';
+import { maySee } from '@/lib/profile-identity';
 import { mediaUrl } from './profiles';
 import { notify } from './notify';
 import { track } from './track';
@@ -255,6 +257,20 @@ export async function postViews(env: Env, viewer: SessionUser, ids: string[]): P
   ]);
   const views = await hydrate(env, viewer, results.filter((r) => !revoked.has(r.user_id)));
   return new Map(views.map((v) => [v.id, v]));
+}
+
+/**
+ * Posts holding every typed word (in the post or its author's name), newest first, through the same rule as every other
+ * list (SHOWN). A member who keeps their Posts to fewer people is not found through them. The words are not stored.
+ */
+export async function searchPosts(env: Env, viewer: SessionUser, q: string, max = 12): Promise<FeedPostView[]> {
+  const words = str(q, 120).toLowerCase().replace(/[%_\\]/g, ' ').split(/\s+/).filter((w) => w.length > 1).slice(0, 6).map((w) => w.slice(0, 15)); // D1 refuses a LIKE pattern over 50 bytes
+  if (!words.length || !viewer.emailVerified || !(await socialReady(env.DB))) return [];
+  const [{ results }, gone, vis] = await Promise.all([
+    env.DB.prepare(`${POST_SELECT} WHERE ${SHOWN} ${words.map((_, i) => `AND (LOWER(o.body) LIKE '%' || ?${i + 2} || '%' OR LOWER(p.display_name) LIKE '%' || ?${i + 2} || '%')`).join(' ')} ORDER BY o.created_at DESC LIMIT ${max}`).bind(viewer.id, ...words).all<PostRow>(),
+    revokedOwners(env), narrowed(env.DB),
+  ]);
+  return hydrate(env, viewer, results.filter((r) => !gone.has(r.user_id) && (r.user_id === viewer.id || !r.pid || maySee(vis.get(r.pid) ?? {}, 'posts', 'all'))));
 }
 
 /* ---------- answering a post ---------- */

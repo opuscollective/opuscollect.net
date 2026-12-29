@@ -578,12 +578,26 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - The sticky tabs stand at z-index 20 and the header's menus at 30; a new menu in the header goes at 30 too.
 - Checks: `scripts/qa-profiles/blueprint.mjs`, `blueprint-review.mjs`, `menus.mjs`. Chromium only.
 
+## Explore (Bogo 2026-12-28; PREVIEW ONLY until he picks a direction; full detail `docs/explore.md`)
+- His words: "People are the foundation of Opus. Their creativity is the content. Everything else is an extension of that."; "Home is where I engage with my existing network. Explore is where my creative world expands." Once `EXPLORE_LIVE` is true this wins over every Search and Discover text in this file.
+- **A, B and C are rejected as the foundation**: never make Explore depend on Sessions, releases or events, never open on one person at full screen, never stretch a profile picture. Now at `/lab/explore?x=d|e|f` (Discovery, Network, Editorial; `&s=still`, `&s=early`). My recommendation: D, with E as its People category.
+- **The unit is a piece with its maker attached.** Rules in `src/lib/explore-pieces.ts`, markup `explore-surface.ts`, behaviour `src/scripts/explore-surface.ts`. A picture is drawn only as large as it can carry.
+- **Search** is shared by every direction: `explore-search.ts`, `src/server/explore.ts`. Anything that depends on the reader is read on every request, never held. Nothing about what anyone looks at is stored. No trending until the rule in the doc is met.
+- The real page is `/explore`; while `EXPLORE_LIVE` is false only admins open it on production, it still wears B, and `/search` is unchanged.
+- My choices, unconfirmed: the categories (For you, People, Visual, Sound, Words, More), the next sound playing by itself, filters from six results, saved releases in KV and on Home's Saved tab.
+- **D, E and F are not chosen either** (Bogo 2026-12-29: "None yet"; they "feel too much like individually designed components placed alongside one another"). Now `/lab/explore?x=g|h|i` (Immersive, Contextual, Signature; `&s=plain`, `&s=early`), `src/lib/explore-3.ts`. My recommendation: I, with G's lattice for browsing one kind. His test: "enjoyable to browse even when someone has absolutely no intention of searching".
+- Checks: `scripts/qa-explore/verify.mjs` (the real page), `surface.mjs` (D, E, F), `round3.mjs` (G, H, I). Chromium only.
+
 ## Native integration (Bogo 2026-12-25; long-term roadmap, NOTHING BUILT; `docs/native-integration.md`)
 - Dynamic Island, Live Activities, widgets, push, calendar and deep links will read **one activity lifecycle** (requested, upcoming, active, ending, completed, canceled), derived from start, end, status and now, with one adapter per kind. Never a separate system per feature.
 - **Rule for new work now**: anything with a time has a start, an end where known, a zone, a status and a permanent address, announces itself through `notify()`, and appears in the calendar feed.
 - Do not start a native app or imitate system surfaces inside the website.
 
 # Part 2 — Reference and decision history
+
+- 2026-12-29 (11:08 AM CT): Bogo: "None yet" to D, E and F; asked for G, H and I, preview only (Part 1, "Explore"). Nothing in production changed.
+- 2026-12-28 (12:14 PM CT): Bogo rejected Explore directions A, B and C as the foundation and asked for D, E and F, in an isolated preview (Part 1, "Explore"). Nothing in production changed.
+- 2026-12-28 (11:00 AM CT): Bogo: Search "accomplishes very little"; rethink it as Explore, with three directions and a recommendation. Built on a preview (Part 1, "Explore"). Nothing in production changed.
 
 - 2026-12-26 (5:03 PM CT): Bogo: "The new profile direction is significantly better. Preserve this foundation and refine it further." Three numbers, no About, text posts designed, two ways to read Posts. Supersedes the four numbers and the About sheet. My choices, unconfirmed: one view button instead of a pair, carousels in Home too, old About facts kept in Edit profile, the linked Spotify artist as a plain icon without "Self-reported".
 

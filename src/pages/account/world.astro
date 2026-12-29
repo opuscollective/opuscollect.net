@@ -13,6 +13,7 @@ import OnlineRow from '@/components/home/OnlineRow.astro';
 import OnlineKit from '@/components/home/OnlineKit.astro';
 import { onlineNow } from '@/server/online';
 import { onlineFixture } from '@/data/lab/online';
+import { savedReleases } from '@/server/explore';
 import { socialReady, feedPage, savedPosts, type FeedPage } from '@/server/feed';
 import { postHtml } from '@/lib/feed-html';
 import { unreadNotices } from '@/server/notify';
@@ -37,7 +38,7 @@ const t = Date.now();
 const asked = Astro.url.searchParams.get('tab');
 const tab = asked === 'following' || asked === 'saved' ? asked : 'for-you';
 const none: FeedPage = { items: [], next: null };
-const [page, d, me, waiting, live, quick] = await Promise.all([
+const [page, d, me, waiting, live, quick, keptWorks] = await Promise.all([
   (tab === 'saved' ? savedPosts(env, user) : feedPage(env, user, tab, null, t)).catch((e) => { console.error('feed', e); return null; }),
   discover(env, user, t).catch(() => null),
   env.DB.prepare("SELECT photo_key, status FROM profiles WHERE owner_user_id = ? AND kind = 'musician'").bind(user.id).first<{ photo_key: string | null; status: string }>().catch(() => null),
@@ -45,6 +46,7 @@ const [page, d, me, waiting, live, quick] = await Promise.all([
   // Who is on Opus now, above the tabs (Bogo 2026-12-23). Saved is a list of its own and does not carry it.
   tab === 'saved' ? null : onlineNow(env, user, t).catch((e) => { console.error('online', e); return null; }),
   quickState(env, user).catch((e) => { console.error('quick actions', e); return null; }),
+  tab === 'saved' ? savedReleases(env, user).catch((e) => { console.error('saved releases', e); return []; }) : [],
 ]);
 // Preview and local builds only: ?online=many|one|none shows labelled example people (null everywhere else).
 const example = onlineFixture(env.SITE_ENV, Astro.url.searchParams.get('online'));
@@ -102,6 +104,8 @@ const PEN = actionIcon('post');
           ? <button class="fd-new" type="button" data-sheet-open="fd-new" aria-haspopup="dialog"><Fragment set:html={facePic(photo)} /><span class="fd-new__t">What are you making?</span><span class="fd-new__go">Post</span></button>
           : <a class="fd-new fd-new--link" href="/start"><Fragment set:html={facePic(photo)} /><span class="fd-new__t">Publish your profile to post.</span><span class="fd-new__go">Finish</span></a>)}
 
+        {/* Releases kept in Explore. Private, like every other save. */}
+        {keptWorks.length > 0 && <section class="fd-kept" aria-label="Saved releases"><ul class="shelf" role="list">{keptWorks.map((w) => <li><a href={w.href}><img src={w.cover ?? ''} alt="" width="132" height="132" loading="lazy" /><b>{w.title}</b><small>{w.artist}</small></a></li>)}</ul></section>}
         {tab === 'saved'
           ? <div class="fd-list" data-feed-list data-tab="saved" data-src="/api/feed?saved=1" data-next={first.next ?? undefined} data-loaded set:html={failed ? ERR : html || EMPTY.saved} />
           : TABS.map((x) => (
