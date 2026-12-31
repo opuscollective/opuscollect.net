@@ -1,3 +1,4 @@
+// Run it right after verify.mjs: its people count as online for five minutes only.
 // Drives Online in a real browser (LOCAL): the row, the card, the status sheet, Connections, Messages, the arrows.
 // Usage: BASE=http://localhost:4321 OUT=/tmp/shots node scripts/qa-online/shoot.mjs   (20 seconds after verify.mjs, whose facts it uses)
 import { createRequire } from 'node:module';
@@ -21,20 +22,20 @@ async function desktop() {
   const cut = () => p.evaluate(() => [...document.querySelectorAll('[data-online] .on-p__n, [data-online] .on-p__l')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1).map((e) => e.textContent)); const c = await cut(); is('nothing cut short: ' + c, !c.length);
   is('starts with only a right arrow', !(await p.locator('[data-online-go=l]').isVisible()) && await p.locator('[data-online-go=r]').isVisible());
   await p.locator('[data-online-go=r]').click(); await p.waitForTimeout(900); await shot(p, 'd-many-light-moved'); is('the arrow moves the row', await p.locator('[data-online-list]').evaluate((e) => e.scrollLeft > 200) && await p.locator('[data-online-go=l]').isVisible());
-  await p.locator('[data-online-go=r]').click(); await p.waitForTimeout(900); is('no arrow at the end', !(await p.locator('[data-online-go=r]').isVisible()));
+  for (let i = 0; i < 6 && await p.locator('[data-online-go=r]').isVisible(); i++) { await p.locator('[data-online-go=r]').click(); await p.waitForTimeout(700); } is('no arrow at the end', !(await p.locator('[data-online-go=r]').isVisible()));
   await p.locator('[data-online-list]').evaluate((e) => { e.scrollLeft = 0; }); await p.waitForTimeout(400);
   await p.locator('[data-on-person]').first().click(); await p.waitForTimeout(350); await shot(p, 'd-card-light');
   is('card opens in place', await p.locator('#on-pop').isVisible() && p.url().includes('/account/world'));
   await p.keyboard.press('Escape'); await p.waitForTimeout(350); is('Escape closes and focus returns', !(await p.locator('#on-pop').isVisible()) && await p.evaluate(() => document.activeElement?.hasAttribute('data-on-person')));
   await go(p, '/account/world'); // real rows from the fixtures
-  const n = await p.locator('[data-on-person]').count(); is('real row', n === 7);
+  const n = await p.locator('[data-on-person]').count(); is('real row: seven here, two away', n === 9 && await p.locator('.on-p[data-state=away]').count() === 2);
   await p.locator('[data-on-person]', { hasText: 'Mara' }).click(); is('Join leads to the Session', (await p.locator('#on-pop a', { hasText: 'Join session' }).getAttribute('href')) === '/sessions/qaon-pub'); await p.keyboard.press('Escape');
   await p.evaluate(() => scrollTo(0, 120)); const y = await p.evaluate(() => scrollY);
   await p.locator('[data-on-person]', { hasText: 'Tomas' }).click(); await p.waitForTimeout(250); await shot(p, 'd-card-listen');
   await p.locator('#on-pop [data-on-listen]').click(); await p.waitForTimeout(500);
   is('Listen plays here, page where it was', await p.evaluate((y) => scrollY === y && !!document.querySelector('.dock:not([hidden]), [data-dock]:not([hidden]), .pdock:not([hidden])') || !!window.opusPlayer, y));
   await p.locator('[data-on-person]', { hasText: 'Pico' }).click(); await p.locator('#on-pop [data-message-handle]').click(); await p.waitForTimeout(900); await shot(p, 'd-message');
-  is('Message opens the conversation', await p.locator('.om:visible').count() > 0);
+  is('Message opens the conversation', p.url().includes('/messages'));
   await go(p, '/account/world');
   await p.locator('.on-me, [data-sheet-open="on-status"]').first().click(); await p.waitForTimeout(400); await shot(p, 'd-status-light');
   await p.locator('#on-status label', { hasText: 'Mixing' }).click(); await p.locator('#on-status label', { hasText: '1 hour' }).click(); await p.locator('[data-online-save]').click(); await p.waitForTimeout(900);
@@ -61,7 +62,7 @@ async function phone(theme) {
   await p.locator('[data-sheet-open="on-status"]').first().tap(); await p.waitForTimeout(500); await shot(p, `p-status-${theme}`);
   await go(p, '/account/world?online=one'); await shot(p, `p-one-${theme}`); await go(p, '/account/world?online=none'); await shot(p, `p-none-${theme}`);
   await go(p, '/network?tab=online&online=many'); await shot(p, `p-connections-${theme}`); await wide(p, 'phone connections');
-  await go(p, '/network?messages=1'); await p.waitForTimeout(900); await shot(p, `p-messages-${theme}`); is('row above conversations', await p.locator('[data-p-online]').isVisible());
+  await go(p, '/messages'); await p.waitForTimeout(900); await shot(p, `p-messages-${theme}`); is('row above conversations', await p.locator('main .on--compact').isVisible());
   is('no script errors (phone)', !p.errs.length); if (p.errs.length) console.log(p.errs);
 }
 async function tablet() { const p = await open(820, 1180, 'light', true); await go(p, '/account/world?online=many'); await shot(p, 't-many-light'); await wide(p, 'tablet'); await go(p, '/network?tab=online&online=many'); await shot(p, 't-connections'); await wide(p, 'tablet connections'); }

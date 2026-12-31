@@ -1,0 +1,56 @@
+---
+/**
+ * People on Home (Bogo 2026-12-31): the real section, in the nine states of a network that is just beginning, under four
+ * names for it ("Show me alternatives before committing to a naming change"). Everybody here is an example.
+ * ?s=<state> &h=<heading> &t=dark|light. Preview and local builds only.
+ */
+import '@/styles/global.css';
+import '@/styles/app.css';
+import '@/styles/lab/refine.css';
+import OnlineRow from '@/components/home/OnlineRow.astro';
+import OnlineKit from '@/components/home/OnlineKit.astro';
+import { PEOPLE_STATES, peopleFixture } from '@/data/lab/online';
+import { HEADINGS, headingWords } from '@/lib/online';
+import { PICK, decode, look, lookAttrs } from '@/lib/look';
+import type { PersonItem } from '@/server/discover';
+export const prerender = false;
+const env = (Astro.locals as { runtime?: { env?: { SITE_ENV?: string } } }).runtime?.env;
+if (env?.SITE_ENV !== 'preview' && env?.SITE_ENV !== 'development') return new Response(null, { status: 404, statusText: 'Not found' });
+const l = decode(PICK) ?? look('c'), q = Astro.url.searchParams, theme = q.get('t') === 'light' ? 'light' : 'dark', other = theme === 'dark' ? 'light' : 'dark';
+const s = PEOPLE_STATES.find((x) => x[0] === q.get('s')) ?? PEOPLE_STATES[3], h = HEADINGS.find((x) => x === q.get('h')) ?? 'online';
+const f = peopleFixture(env!.SITE_ENV, s[0])!;
+const me = { pid: 'me', handle: null, name: 'You', photo: '/images/placeholders/recording-artist.jpg', status: null, invisible: false, showSeen: true, shareListening: false, hosting: null, canSet: true, studio: s[0] === 'discord' ? 'app' as const : null, discord: s[0] === 'discord' };
+const meet = (f.total + f.away.length < 5 ? [['Nia Fox', 'Vocalist', 'vocalist.jpg'], ['Cal Rivers', 'Producer', 'producer.jpg'], ['Hana Ito', 'Mixing Engineer', 'mixing-engineer.jpg'], ['Leo Park', 'DJ', 'dj.jpg']] : [])
+  .map(([name, role, p]) => ({ name, handle: '', href: '#', photo: '/images/placeholders/' + p, specialtyLabel: role, city: '' }) as PersonItem);
+const NOTE: Record<string, string> = {
+  new: 'Nobody to show yet, so the section leads to real people who could be the first.', offline: 'Nobody is here, and the five of them still are. “Online” above five people who are offline is where that name stops being true.',
+  discord: 'One of them chose to share their music app from Discord. Being online on Discord alone shows nothing.', nodiscord: 'The same people without Discord. Nothing is missing and nothing asks for it.', unavailable: 'Opus could not read who is here, so it says so and claims nothing about anyone.',
+};
+const url = (o: Record<string, string>) => '?' + new URLSearchParams({ s: s[0], h, t: theme, ...o });
+---
+<!doctype html>
+<html lang="en" data-theme={theme} data-theme-pref={theme} data-motion="fluid" data-look={l.id} {...lookAttrs(l)}>
+  <head>
+    <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" /><meta name="robots" content="noindex" />
+    <title>People on Home · Opus</title>
+    <link rel="stylesheet" href={'/lab/identity/look.css?c=' + PICK} />
+  </head>
+  <body class="rf">
+    <header class="rf__bar">
+      <div class="rf__top"><h1>People on Home</h1><div class="rf__acts"><a class="btn-app btn-app--ghost btn-app--sm" href={url({ t: other })}>{other === 'light' ? 'Light' : 'Dark'}</a><a class="btn-app btn-app--sm" href={`/account/world?online=${s[0]}&heading=${h}`}>See it on Home</a></div></div>
+      <nav class="rf__pick" aria-label="State">{PEOPLE_STATES.map((x) => <a href={url({ s: x[0] })} aria-current={x[0] === s[0] ? 'true' : undefined}>{x[1]}</a>)}</nav>
+      <nav class="rf__pick" aria-label="Name">{HEADINGS.map((x) => { const w = headingWords(x, f.total); return <a href={url({ h: x })} aria-current={x === h ? 'true' : undefined}>{w.title}{w.count && x !== 'online' ? ' · ' + w.count : ''}{x === 'live' ? ' (changes)' : ''}</a>; })}</nav>
+    </header>
+    <main class="rf__body">
+      <OnlineRow now={{ me, ...f }} t={Date.now()} example heading={h} meet={meet} canConnect />
+      <p class="rf__say">Example people. {NOTE[s[0]] ?? 'Rest on a face, or press it, for what you can do with them.'}</p>
+    </main>
+    <OnlineKit me={me} />
+    <script>
+      import '@/scripts/ui';
+      import { initOnline } from '@/scripts/online';
+      initOnline();
+      document.querySelectorAll('.rf__pick [aria-current]').forEach((x) => x.scrollIntoView({ block: 'nearest', inline: 'center' }));
+    </script>
+  </body>
+</html>

@@ -1,0 +1,20 @@
+/* /lab/type and /lab/people (2026-12-31): the frame around real components. Previews and local builds only. */
+.rf { min-height: 100svh; background: var(--bg); color: var(--text); }
+.rf__bar { position: sticky; top: 0; z-index: 40; display: grid; gap: 10px; padding: 14px 20px; background: var(--bg); border-bottom: 1px solid var(--line-faint); }
+.rf__top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.rf__top h1 { margin: 0; font-size: 17px; font-weight: var(--fw-title); }
+.rf__acts { display: flex; gap: 8px; }
+.rf__pick { display: flex; gap: 6px; margin: 0 -20px; padding: 2px 20px; overflow-x: auto; scrollbar-width: none; }
+.rf__pick::-webkit-scrollbar { display: none; }
+.rf__pick > * { flex: none; min-height: 40px; display: inline-flex; align-items: center; padding: 0 14px; border: 0; border-radius: var(--r-pill); background: var(--fill); color: var(--text-2); font: inherit; font-size: var(--fs-sub); font-weight: var(--fw-label); text-decoration: none; cursor: pointer; }
+.rf__pick > [aria-current], .rf__pick > [aria-pressed='true'] { background: var(--text); color: var(--bg); }
+.rf__say { margin: 0; color: var(--text-2); font-size: var(--fs-sub); line-height: 1.45; }
+.rf__body { max-width: 720px; margin: 0 auto; padding: 32px 20px 80px; }
+.rf__body > section + section { margin-top: 44px; }
+.rf .tysp { display: grid; gap: 18px; }
+.rf .tysp__post { display: grid; grid-template-columns: 44px 1fr; gap: 12px; }
+.rf .tysp__post img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
+.rf .tysp__post p { margin: 4px 0 0; font-size: 15px; line-height: 1.5; font-weight: var(--fw-copy); }
+.rf .tysp__post b { font-weight: var(--fw-title); font-size: 15px; } .rf .tysp__post small { color: var(--text-3); font-size: 13px; }
+.rf .tysp__go { display: flex; flex-wrap: wrap; gap: 8px; }
+.rf .on { --on-bleed: 20px; }

@@ -2,7 +2,7 @@
 /**
  * Start a Session. The screen is `StartSession.astro`; this page only gathers what it opens with. When the Session is
  * made the same page becomes its room (src/scripts/session-start.ts), so there is no second page to load.
- * Addresses that lead here with something already chosen: ?kind=place, ?studio=, ?demo=&request=, ?with=&thread=, ?private=1.
+ * Addresses that lead here with something already chosen: ?kind=place, ?studio=, ?demo=&request=, ?with=[&thread=], ?private=1.
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import StartSession from '@/components/sessions/StartSession.astro';
@@ -14,6 +14,7 @@ import { DEMOS_ENABLED } from '@/lib/demos';
 import { demosReady, sessionSeed } from '@/server/demos';
 import { PLACE_BY_ID } from '@/data/places';
 import { zoneAt } from '@/lib/tz-any';
+import { hiddenOwners } from '@/server/directory';
 import { partnerOf } from '@/server/messages';
 import '@/styles/app.css';
 import '@/styles/sessions.css';
@@ -32,6 +33,11 @@ const [ready, more, profile, mine, likely] = await Promise.all([
 const live = profile?.status === 'published';
 const kind = !more || q.get('kind') === 'place' ? 'place' as const : 'remote' as const;
 const partner = async () => {
+  if (withHandle && !chat && more) { // From their card on Home: only an accepted connection, and never across a block.
+    const r = await db.prepare(`SELECT p.owner_user_id AS u, p.handle, p.display_name AS name, p.photo_key AS photo FROM profiles p JOIN connections c ON c.status = 'accepted' AND ((c.requester_id = ?1 AND c.addressee_id = p.owner_user_id) OR (c.addressee_id = ?1 AND c.requester_id = p.owner_user_id))
+      WHERE p.handle = ?2 AND p.kind = 'musician' AND p.status = 'published' AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = ?1 AND b.blocked_id = p.owner_user_id) OR (b.blocked_id = ?1 AND b.blocker_id = p.owner_user_id)) LIMIT 1`).bind(user.id, withHandle).first<{ u: string; handle: string; name: string; photo: string | null }>();
+    return r && !(await hiddenOwners(env, user.id)).has(r.u) ? { handle: r.handle, name: r.name, photo: r.photo } : null;
+  }
   const other = chat && withHandle && more ? await partnerOf(db, user.id, chat) : null;
   return other ? db.prepare("SELECT handle, display_name AS name, photo_key AS photo FROM profiles WHERE owner_user_id = ? AND handle = ? AND kind = 'musician' AND status = 'published'").bind(other, withHandle).first<{ handle: string; name: string; photo: string | null }>() : null;
 };

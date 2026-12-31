@@ -35,7 +35,10 @@ export const TOKENS: Token[] = [
 
   p('Type', 'family', 'Family', [['system', 'System'], ['inter', 'Inter'], ['geist', 'Geist'], ['native', 'Native']]), r('Type', 'heft', 'Lighter or heavier', -80, 80, 10),
   r('Type', 'wBody', 'Body weight', 300, 500, 10), r('Type', 'wUi', 'Button weight', 400, 650, 10), r('Type', 'wName', 'Name weight', 400, 650, 10), r('Type', 'wHead', 'Heading weight', 450, 700, 10),
-  r('Type', 'wDisplay', 'Display weight', 450, 750, 10), r('Type', 'wNav', 'Navigation weight', 350, 600, 10), r('Type', 'wNavOn', 'Current place weight', 400, 700, 10),
+  r('Type', 'wDisplay', 'Display weight', 450, 750, 10),
+  // One weight per role (docs/typography.md): a role is changed here, never in a feature's own sheet.
+  r('Type', 'wTitle', 'Page title weight', 450, 750, 10), r('Type', 'wSect', 'Section title weight', 450, 700, 10), r('Type', 'wAuth', 'Sign-in title weight', 300, 700, 10), r('Type', 'wLabel', 'Small label weight', 400, 650, 10),
+  r('Type', 'wTab', 'Tab weight', 400, 650, 10), r('Type', 'wTabOn', 'Chosen tab weight', 450, 700, 10), r('Type', 'wInput', 'Typed text weight', 380, 550, 10), r('Type', 'trackT', 'Title spacing', -45, 0, 1, '‰'), r('Type', 'wNav', 'Navigation weight', 350, 600, 10), r('Type', 'wNavOn', 'Current place weight', 400, 700, 10),
   r('Type', 'fsBody', 'Body size', 14, 18, 0.5, 'px'), r('Type', 'fsHead', 'Section size', 16, 24, 0.5, 'px'), r('Type', 'fsTitle', 'Page title size', 22, 36, 1, 'px'), r('Type', 'fsDisplay', 'Display name size', 26, 52, 1, 'px'),
   r('Type', 'track', 'Letter spacing', -30, 10, 1, '‰'), r('Type', 'lh', 'Line height', 1.3, 1.7, 0.01), r('Type', 'density', 'Density', 0.85, 1.2, 0.01, '×'),
 
@@ -75,7 +78,7 @@ export const TOKENS: Token[] = [
   p('Side bar', 'tIcon', 'Family', [['native', 'Native'], ['phosphor', 'Phosphor'], ['iconoir', 'Iconoir'], ['opus', 'Opus']]),
   r('Side bar', 'bSize', 'Icon size', 18, 24, 0.5, 'px'), r('Side bar', 'bStroke', 'Stroke', 1.2, 2, 0.05, 'px'),
   p('Side bar', 'bFont', 'Typeface', [['app', 'As the app'], ['geist', 'Geist'], ['inter', 'Inter'], ['system', 'System'], ['instrument', 'Instrument']]),
-  r('Side bar', 'bFs', 'Text size', 14, 16, 0.25, 'px'), r('Side bar', 'bWhite', 'Text brightness', 80, 100, 1, '%'), r('Side bar', 'bW', 'Weight', 380, 500, 10), r('Side bar', 'bWOn', 'Current place weight', 440, 600, 10),
+  r('Side bar', 'bFs', 'Text size', 14, 16, 0.25, 'px'), r('Side bar', 'bWhite', 'Text brightness', 80, 100, 1, '%'), r('Side bar', 'bW', 'Weight', 380, 560, 10), r('Side bar', 'bWOn', 'Current place weight', 440, 680, 10),
   r('Side bar', 'bRow', 'Row height', 38, 50, 1, 'px'), r('Side bar', 'bGap', 'Icon to text', 8, 18, 0.5, 'px'), r('Side bar', 'bWidth', 'Width', 208, 280, 2, 'px'), r('Side bar', 'bSel', 'Selected surface', 0, 14, 0.5, '%'),
   p('Side bar', 'tCount', 'Unread', [['badge', 'Red number'], ['dot', 'Red dot'], ['number', 'Plain number'], ['pill', 'Grey pill']]), hue('bRed', 'Badge red'), p('Side bar', 'tAcct', 'Account', [['surface', 'Always a surface'], ['rest', 'Lifts when used']]),
   p('Side bar', 'tMake', 'Create', [['circle', 'Circle'], ['centre', 'Wide'], ['disc', 'Circle and word']]), p('Side bar', 'tOpen', 'Create opens', [['grow', 'Circle to menu'], ['menu', 'Menu'], ['smart', 'Fan when narrow'], ['fan', 'Always a fan']]),
@@ -93,7 +96,7 @@ const pal = (hex: string, more: Values): Values => {
 };
 /** What every direction starts from: the brief's own middle values, so a preset states only what makes it itself. */
 const COMMON: Values = {
-  family: 'system', heft: 0, round: 1, wBody: 400, wUi: 530, wName: 520, wHead: 580, wDisplay: 620, wNav: 430, wNavOn: 530, fsBody: 15.5, fsHead: 19, fsTitle: 27, fsDisplay: 38, track: -12, lh: 1.48, density: 1,
+  family: 'system', heft: 0, round: 1, wBody: 400, wUi: 530, wName: 520, wHead: 580, wDisplay: 620, wTitle: 500, wSect: 500, wAuth: 340, wLabel: 500, wTab: 530, wTabOn: 530, wInput: 400, trackT: -32, wNav: 430, wNavOn: 530, fsBody: 15.5, fsHead: 19, fsTitle: 27, fsDisplay: 38, track: -12, lh: 1.48, density: 1,
   rSm: 9, rMd: 12, rLg: 18, rPanel: 16, rBub: 20, rBtn: 22, rFind: 16, padX: 20, padY: 10, gap: 36, railW: 244, railRow: 44, icon: 23,
   alpha: 90, blur: 20, inner: 4, art: 40, ambient: 16, navMat: 'smoke', compMat: 'tonal',
   mPress: 90, mHover: 140, mSel: 200, mMenu: 180, mModal: 230, mSheet: 260, mSide: 250, mPage: 240, mAtm: 700, ease: 'settle', press: 2,
@@ -132,7 +135,19 @@ export const HIS_COLORS: Values = { hHome: '#f5f5f7', hSearch: '#c7c7cc', hWorld
  *  The dark tones are a step deeper than the preset's and the artwork's light is stronger, for the material brief of the
  *  same day ("too flat, generic"): glass needs a dark page and something to catch. (His two navigation weights are the
  *  earlier bar's; Soft Graphite has its own.) */
-export const PICK = 'c_d.canvas-0b0b0d_d.nav-131315_d.surface-151518_d.elevated-1a1a1d_d.hover-212124_d.selected-29292d_family-geist_wNav-520_wNavOn-510_art-46_ambient-26';
+const WORN = 'c_d.canvas-0b0b0d_d.nav-131315_d.surface-151518_d.elevated-1a1a1d_d.hover-212124_d.selected-29292d_family-geist_wNav-520_wNavOn-510_art-46_ambient-26';
+/**
+ * How strong the type is (Bogo 2026-12-31: "our typography is slightly too thin"; "Do not indiscriminately bold
+ * everything"). The same look four ways, compared at /lab/type. `opus` is worn: B's reading text with C's titles and places.
+ */
+const INK = '_d.text2-bebec4_d.text3-a3a3ab_l.text2-46464e_l.text3-5e5e67';
+export const TYPE_LOOKS = {
+  current: WORN,
+  refined: WORN + INK + '_wBody-410_wUi-550_wName-550_wHead-600_wDisplay-610_wTitle-600_wSect-600_wAuth-550_wLabel-510_wTab-500_wTabOn-580_wInput-450_trackT-m28_bW-480_bWOn-600',
+  confident: WORN + INK + '_wBody-430_wUi-600_wName-600_wHead-640_wDisplay-660_wTitle-650_wSect-640_wAuth-600_wLabel-550_wTab-540_wTabOn-620_wInput-470_trackT-m24_bW-520_bWOn-640_bStroke-1.6',
+  opus: WORN + INK + '_wBody-420_wUi-570_wName-570_wHead-610_wDisplay-640_wTitle-640_wSect-600_wAuth-580_wLabel-520_wTab-520_wTabOn-600_wInput-460_trackT-m27_bW-500_bWOn-600_bStroke-1.6',
+};
+export const PICK = TYPE_LOOKS.opus;
 export const LOOK_IDS: LookId[] = ['now', 'a', 'b', 'c', 'd', 'e'];
 export const lookName = (id: LookId) => (id === 'now' ? 'Opus today' : PRESETS[id].name);
 
@@ -223,7 +238,7 @@ export function lookVars(l: Look, theme: Theme): Record<string, string> {
     if (t.type !== 'range' || t.group === 'Color' || t.key === 'inner' || t.key === 'bWhite') continue;
     const all = /^w[A-Z]/.test(t.key) ? (x: number) => Math.min(750, Math.max(300, x + n('heft'))) : /^r[A-Z]/.test(t.key) ? (x: number) => Math.round(x * n('round') * 10) / 10 : (x: number) => x;
     const v = all(n(t.key)), name = '--lk-' + t.key;
-    out[name] = t.key === 'track' ? v / 1000 + 'em' : t.unit === 'px' || t.unit === 'ms' ? v + t.unit : t.key === 'press' ? String(1 - v / 100) : t.unit === '%' ? v + '%' : String(v);
+    out[name] = t.key.startsWith('track') ? v / 1000 + 'em' : t.unit === 'px' || t.unit === 'ms' ? v + t.unit : t.key === 'press' ? String(1 - v / 100) : t.unit === '%' ? v + '%' : String(v);
   }
   // Where you are always outweighs where you could go, whatever the two sliders say.
   out['--lk-wNavOn'] = String(Math.min(750, Math.max(Number(out['--lk-wNavOn']), Number(out['--lk-wNav']) + 60)));

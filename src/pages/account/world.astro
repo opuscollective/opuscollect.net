@@ -12,7 +12,8 @@ import FeedKit from '@/components/feed/FeedKit.astro';
 import OnlineRow from '@/components/home/OnlineRow.astro';
 import OnlineKit from '@/components/home/OnlineKit.astro';
 import { onlineNow } from '@/server/online';
-import { onlineFixture } from '@/data/lab/online';
+import { HEADINGS, type Heading } from '@/lib/online';
+import { peopleFixture } from '@/data/lab/online';
 import { socialReady, feedPage, savedPosts, type FeedPage } from '@/server/feed';
 import { postHtml } from '@/lib/feed-html';
 import { unreadNotices } from '@/server/notify';
@@ -46,9 +47,11 @@ const [page, d, me, waiting, live, quick] = await Promise.all([
   tab === 'saved' ? null : onlineNow(env, user, t).catch((e) => { console.error('online', e); return null; }),
   quickState(env, user).catch((e) => { console.error('quick actions', e); return null; }),
 ]);
-// Preview and local builds only: ?online=many|one|none shows labelled example people (null everywhere else).
-const example = onlineFixture(env.SITE_ENV, Astro.url.searchParams.get('online'));
-const online = live && example ? { ...live, people: example, total: example.length } : live;
+// Preview and local builds only: ?online=<state> shows example people and &heading= another name for the section
+// (/lab/people lists them). Null everywhere else.
+const example = peopleFixture(env.SITE_ENV, Astro.url.searchParams.get('online'));
+const online = live && example ? { ...live, ...example } : live;
+const wanted = example ? HEADINGS.find((h) => h === Astro.url.searchParams.get('heading')) as Heading | undefined : undefined;
 const photo = me?.photo_key ? mediaUrl(me.photo_key) : null;
 const canPost = me?.status === 'published';
 const failed = page === null;
@@ -87,7 +90,7 @@ const PEN = actionIcon('post');
     <div class="pg fd" data-feed>
       <div class="fd__main">
         <h1 class="sr-only">Home</h1>
-        {online && <OnlineRow now={online} t={t} example={!!example?.length} />}
+        {online && <OnlineRow now={online} t={t} example={!!example} heading={wanted} meet={online.total + online.away.length < 5 ? (d?.people ?? []).slice(0, 8).map((r) => r.item) : []} canConnect={canPost} />}
         {tab === 'saved' ? (
           <div class="fd-tabs fd-tabs--one"><a class="fd-tabs__back" href="/account/world" aria-label="Back to Home"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><span class="fd-tabs__t" aria-selected="true">Saved</span></div>
         ) : (

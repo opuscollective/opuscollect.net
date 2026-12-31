@@ -45,6 +45,11 @@ export function bindForm(form: HTMLFormElement, opts: FormOptions) {
   const btn = form.querySelector<HTMLButtonElement>('button[type="submit"]');
   const label = btn?.textContent ?? '';
   let busy = false;
+  // An answer about a field is about what was in it: once it changes, the words go.
+  form.addEventListener('input', (e) => {
+    const f = (e.target as HTMLElement).closest('.field.has-error');
+    f?.classList.remove('has-error'); f?.querySelectorAll('.field__error').forEach((p) => p.remove());
+  });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (busy) return;

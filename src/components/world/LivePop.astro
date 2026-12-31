@@ -248,10 +248,10 @@
 <style is:global>
   /* One pin per city: a red dot, "Live", and how many. Dark glass like the party pins, on either theme. */
   .wm-live { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px 0 9px; border: 0; border-radius: 999px; background: rgba(17, 17, 19, 0.88); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-    color: #f4f4f4; font: inherit; font-size: 12.5px; font-weight: 500; line-height: 1; white-space: nowrap; cursor: pointer; z-index: 4 !important;
+    color: #f4f4f4; font: inherit; font-size: 13px; font-weight: var(--fw-label); line-height: 1; white-space: nowrap; cursor: pointer; z-index: 4 !important;
     box-shadow: 0 0 0 1px rgba(244, 244, 244, 0.14), 0 10px 26px -12px rgba(0, 0, 0, 0.7); }
   .wm-live i, .wlive-bar i, .live__k i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--now); box-shadow: 0 0 0 3px var(--now-soft); }
-  .wm-live b { font-size: 10.5px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--now); }
+  .wm-live b { font-size: 11px; font-weight: var(--fw-title); letter-spacing: 0.07em; text-transform: uppercase; color: var(--now); }
   .wm-live span { font-variant-numeric: tabular-nums; }
   .wm-live:hover { background: rgba(28, 28, 28, 0.94); }
   .wm-live:focus-visible, .wlive-bar:focus-visible, .live__more button:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
@@ -262,13 +262,13 @@
   /* The same count in the directory panel, so it is there in List view and on phones. */
   .wlive-bar { display: flex; align-items: center; gap: 8px; width: calc(100% - 24px); min-height: 44px; margin: 0 12px 10px; padding: 0 14px; border: 0; border-radius: var(--r-card); background: var(--c-surface-2, var(--surface-hover)); color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
   .wlive-bar:hover { background: var(--surface-hover); }
-  .wlive-bar b { font-weight: 600; }
+  .wlive-bar b { font-weight: var(--fw-title); }
   .wlive-bar span { flex: 1; color: var(--text-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .wlive-bar em { font-style: normal; font-weight: var(--fw-ui); }
   .live__k { display: flex; align-items: center; gap: 8px; }
   .livex .hap { height: min(720px, 100%); }
   .live__more { margin: 14px 0 0; text-align: center; }
-  .live__more button { height: 36px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--r-pill); background: none; color: var(--text); font: inherit; font-size: 13.5px; cursor: pointer; }
+  .live__more button { height: 36px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--r-pill); background: none; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
   .live__none { margin: 0; padding: 24px 14px; font-size: 14px; color: var(--text-2); }
   .live__none[hidden] { display: none; }
   /* Sessions: the left panel is Sessions and nothing else; the map beside it is untouched. */

@@ -101,11 +101,12 @@ void main(){
   // A grain finer than the eye keeps the long dark gradients from breaking into bands.
   float dn=(grain(gl_FragCoord.xy)+hash(gl_FragCoord.xy)*.6)*fine/255.;
   if(light>.5){
-    // By day, on paper: the same planet in pale silver, its far edge lost in white air.
+    // By day, on paper: the same planet in silver. Sea, land and cloud are three clear steps, the side away from the light
+    // falls into shade so it reads as a ball, and only its very edge is lost in white air.
     float up=clamp(dot(n,normalize(vec3(S.xy,.55))),0.,1.);
-    float tone=mix(.795,.875+.05*smoothstep(.2,.8,dt),land);
-    tone=mix(tone,.985*mix(1.,relief,.10),white*.8)*(.93+.07*up);
-    float air2=clamp(pow(f,2.6)*.55+pow(f,9.)*.7,0.,1.)*(.35+.65*arc);
+    float tone=mix(.60,.755+.10*smoothstep(.15,.8,dt),land);
+    tone=mix(tone,.985*mix(1.,relief,.22),white*.86)*(.80+.20*up);
+    float air2=clamp(pow(f,3.2)*.42+pow(f,10.)*.72,0.,1.)*(.35+.65*arc);
     float c=mix(tone,1.,air2)+dn;
     float w=(.62*exp(-h*120.)+.38*exp(-h*15.))*win*(.35+.65*arc);
     float a2=mix(w,1.,edge);float cc=mix(1.,clamp(c,0.,1.),edge);

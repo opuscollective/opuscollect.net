@@ -1,18 +1,18 @@
 /* The app around the work (Bogo 2026-12-25: "the maturity of Claude, the interaction quality of ChatGPT ... Do not copy
    these applications literally"; docs/profile-header.md, "The shell"). Three rules, served last of the look:
-     1. Type carries the hierarchy. A page's title is larger and lighter; weight is kept for names and what is being acted on.
+     1. Type carries the hierarchy: one weight per role, set in src/lib/look.ts (docs/typography.md).
      2. The page is not made of boxes. A list is lines on the page; a pane is for something you can pick up or play.
      3. The app's own controls stand on the page's picture as glass, and step back everywhere else.
    A preview can put it beside the app as it was: the cookie opus_shell=today (/lab/profile-top). */
 :is(html[data-look]:not([data-shell='today']), #_) {
   /* ---------- 1. type ---------- */
-  & :is(.pg-title, .app__title, .ms-title) { font-size: clamp(30px, 1.55rem + .75vw, 38px); font-weight: 500; letter-spacing: -.032em; line-height: 1.12; }
+  & :is(.pg-title, .app__title, .ms-title) { font-size: clamp(30px, 1.55rem + .75vw, 38px); font-weight: var(--lk-wTitle); letter-spacing: var(--lk-trackT); line-height: 1.12; }
   & .ms-title { font-size: 26px; }
-  & :is(.sec-head h2, .sec-head h3, .on__head h2, .on__head h3, .pf-sec__h h2, .st-sec h2, .fd-sec h2) { font-weight: 500; letter-spacing: -.016em; }
-  & :is(.state h2, .state h3) { font-size: 20px; font-weight: 500; letter-spacing: -.02em; }
+  & :is(.sec-head h2, .sec-head h3, .on__head h2, .on__head h3, .pf-sec__h h2, .st-sec h2, .fd-sec h2, .sheet__head h2) { font-weight: var(--lk-wSect); letter-spacing: -.016em; }
+  & :is(.state h2, .state h3) { font-size: 20px; font-weight: var(--lk-wSect); letter-spacing: -.02em; }
   & :is(.fp__txt, .fp__body) { line-height: 1.55; }
   & .state p { line-height: 1.55; }
-  & .mtop__t { font-weight: 500; }
+  & .mtop__t { font-weight: var(--lk-wSect); }
 
   /* ---------- 2. lists are lines ---------- */
   & .rows:not(.rows--plain, .sheet .rows) { border-radius: 0; background: none; box-shadow: none; overflow: visible; }

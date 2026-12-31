@@ -10,9 +10,9 @@ interface Props { me: OnlineMe }
 const { me } = Astro.props;
 const X = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 ---
-<span hidden data-online-me={JSON.stringify({ status: me.status, invisible: me.invisible, shareListening: me.shareListening, hosting: me.hosting, studio: me.studio })}></span>
+<span hidden data-online-me={JSON.stringify({ status: me.status, invisible: me.invisible, shareListening: me.shareListening, showSeen: me.showSeen, hosting: me.hosting, studio: me.studio })}></span>
 <!-- The card for one person: a popover under their picture on desktop, a bottom sheet on phones. Filled by the script. -->
-<div class="on-pop" id="on-pop" popover="auto" role="dialog" aria-label="Connection" data-online-pop></div>
+<div class="on-pop" id="on-pop" popover="manual" role="dialog" aria-label="Connection" data-online-pop></div>
 <dialog class="sheet on-card" id="on-card" aria-label="Connection"><button class="sr-only" type="button" data-sheet-close>Close</button><div class="sheet__body" data-online-card></div></dialog>
 
 <dialog class="sheet on-st" id="on-status" aria-labelledby="on-st-h">
@@ -42,6 +42,10 @@ const X = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="c
     <ul class="rows on-st__sw" role="list">
       <li><label class="rowi on-st__row"><span><b>Invisible</b><small>You never show as online. A public Session you open is still listed.</small></span>
         <span class="sw"><input type="checkbox" name="invisible" checked={me.invisible} /><i aria-hidden="true"></i></span></label></li>
+      {me.showSeen !== null && (
+        <li><label class="rowi on-st__row"><span><b>Show when I was last active</b><small>“3h ago”, to your connections, for up to a week.</small></span>
+          <span class="sw"><input type="checkbox" name="showSeen" checked={me.showSeen} /><i aria-hidden="true"></i></span></label></li>
+      )}
       {me.canSet && (
         <li><label class="rowi on-st__row"><span><b>Share what I’m listening to</b><small>Sounds you play on Opus, shown to your connections.</small></span>
           <span class="sw"><input type="checkbox" name="shareListening" checked={me.shareListening} /><i aria-hidden="true"></i></span></label></li>
