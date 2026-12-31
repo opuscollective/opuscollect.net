@@ -305,11 +305,13 @@
   --m-select: calc(200ms * var(--m-scale));    /* the selected surface gliding */
   --m-fan: calc(200ms * var(--m-scale));       /* overlapped faces opening */
   --m-fold: calc(220ms * var(--m-scale));      /* accordions, and a row leaving its list */
-  --m-rail: calc(240ms * var(--m-scale));      /* the side bar and Create opening */
+  --m-rail: calc(240ms * var(--m-scale));      /* the side bar opening */
   --m-reflow: calc(250ms * var(--m-scale));    /* results changing places */
   --m-resolve: calc(260ms * var(--m-scale));   /* a picture arriving */
   --m-sheet: calc(300ms * var(--m-scale));     /* a sheet on a phone */
   --m-share: calc(300ms * var(--m-scale));     /* one object becoming another */
+  --m-create: calc(340ms * var(--m-scale));    /* Create growing out of its button, on a spring */
+  --m-create-back: calc(170ms * var(--m-scale)); /* Create going back into it */
   --m-count: calc(450ms * var(--m-scale));     /* digits rolling */
   --m-ambient: calc(750ms * var(--m-scale));   /* light behind a page */
   --m-out: cubic-bezier(0.22, 1, 0.36, 1);      /* arriving: quick, then settles */

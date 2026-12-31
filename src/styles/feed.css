@@ -283,6 +283,8 @@ dialog.sheet .fcs__to { position: sticky; bottom: 68px; z-index: 2; margin: 0 -2
 .fnew__foot { display: flex; align-items: center; gap: 4px; width: 100%; }
 .fnew__tool { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-2); cursor: pointer; }
 .fnew__tool svg { width: 22px; height: 22px; }
+.fnew__tool svg.qa-ic { width: 21px; height: 21px; }
+.fnew__tool[aria-pressed='true'] { background: var(--fill-2); color: var(--text); }
 .fnew__tool:disabled { opacity: 0.35; cursor: default; }
 .fnew__tool:focus-visible { outline: var(--focus-ring); outline-offset: -3px; }
 @media (hover: hover) { .fnew__tool:not(:disabled):hover { background: var(--nav-hover); color: var(--text); } }

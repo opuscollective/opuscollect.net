@@ -1,16 +1,17 @@
 ---
 /**
- * The phone's plus, and the one sheet Quick Actions share. On phones the plus is a circle beside the tab bar, on tablets it
- * stands in the corner, and on desktop the side bar's Create is the same thing. What is in the sheet is drawn by
- * src/scripts/quick-actions.ts from src/lib/quick-actions.ts.
+ * Create's menu and the phone's plus, and the sheet Quick Actions share (Customize, Request feedback, Record idea). The
+ * plus is a circle beside the phone's tab bar and at the foot of the tablet's; on desktop the side bar has its own. Both
+ * open the one menu of five (src/scripts/create-menu.ts). What an action does is src/scripts/quick-actions.ts.
  */
+import { createHtml } from '@/lib/quick-actions-html';
 ---
-<button class="qplus" type="button" aria-label="Quick actions" aria-haspopup="dialog" data-qa-open><svg class="qa-ic" viewBox="0 0 256 256" aria-hidden="true"><path d="M40 128h176M128 40v176"/></svg></button>
+<button class="qplus" type="button" aria-label="Create" aria-haspopup="menu" aria-expanded="false" aria-controls="create-menu" data-create><svg class="qa-ic" viewBox="0 0 256 256" aria-hidden="true"><path d="M40 128h176M128 40v176"/></svg></button>
+<div class="mk glass" id="create-menu" role="menu" aria-label="Create" tabindex="-1" data-create-menu hidden set:html={createHtml()} />
 <dialog class="sheet qa-sheet" id="qa-sheet" aria-labelledby="qa-h">
   <header class="sheet__head">
     <button class="icon-btn" type="button" aria-label="Back" data-qa-back hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
     <h2 id="qa-h" tabindex="-1">Quick actions</h2>
-    <button class="qa-edit" type="button" data-qa-edit>Edit</button>
     <button class="icon-btn" type="button" aria-label="Close" data-sheet-close><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </header>
   <div class="sheet__body" data-qa-body></div>

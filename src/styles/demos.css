@@ -85,6 +85,11 @@
 .dmr__p { position: relative; z-index: 1; min-width: 0; }
 .dmr__none { margin: 0; font-size: var(--fs-sub); color: var(--text-3); }
 .dmr__go { display: grid; place-items: center; width: 28px; height: 28px; color: var(--text-3); }
+.dmr--share { grid-template-columns: minmax(0, 4fr) minmax(0, 6fr) 40px 28px; column-gap: var(--s-3); }
+.dmr__share { position: relative; z-index: 1; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: var(--text-2); }
+.dmr__share svg.qa-ic { width: 20px; height: 20px; }
+.dmr__share:focus-visible { outline: var(--focus-ring); }
+@media (hover: hover) { .dmr__share:hover { background: var(--fill); color: var(--text); } }
 .dmr:hover .dmr__go { color: var(--text); }
 .dmr .dp--sm .dp__wave { height: 56px; }
 .dmr .dp--sm .dp__play { width: 48px; height: 48px; }
@@ -420,3 +425,5 @@
 /* Saved: the same rows. */
 .dmr__by { font-size: var(--fs-sub); color: var(--text-3); }
 @media (max-width: 480px) { .dm-long { display: none; } }
+/* A Sound that can be shared: the share control stands before the way in, on the name's line on phones */
+@media (max-width: 960px) { .dmr--share { grid-template-columns: minmax(0, 1fr) 44px 24px; } .dmr__share { grid-column: 2; grid-row: 1; width: 44px; height: 44px; align-self: start; margin-top: -10px; } .dmr--share .dmr__go { grid-column: 3; width: 24px; height: 24px; margin: 0; } }

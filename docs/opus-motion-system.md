@@ -30,7 +30,9 @@ Bogo's brief, 2026-12-25: Opus should feel "intentional, responsive, continuous 
 | `--m-toggle`, `--m-menu` | 180 | 160 to 220 | switches, menus |
 | `--m-select`, `--m-fan` | 200 | 180 to 220 | the selected surface, faces |
 | `--m-fold` | 220 | 200 to 240 | accordions, a row leaving |
-| `--m-rail` | 240 | 200 to 250 | side bar and Create |
+| `--m-rail` | 240 | 200 to 250 | side bar |
+| `--m-create` | 340 | 280 to 380 | Create growing out of its button, on a spring |
+| `--m-create-back` | 170 | 140 to 200 | Create going back into it |
 | `--m-reflow` | 250 | 220 to 280 | filtered results |
 | `--m-resolve` | 260 | 200 to 350 | a picture arriving |
 | `--m-sheet`, `--m-share` | 300 | 220 to 350 | sheets, one object becoming another |

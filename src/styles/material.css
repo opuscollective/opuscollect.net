@@ -58,17 +58,17 @@
 }
 
 /* #rail-menu gives this list the weight of an id, so the two after it carry one too (#_ matches nothing). */
-:is(.glass, .menu, .ms-menu, .rcm, #rail-menu, .theme__menu, .acct__menu, .on-pop, .mp__more > div, .mp__vf > div) { --glass-a: var(--glass-thin); --glass-off: var(--glass-drop); border: 0; border-radius: var(--glass-r); }
+:is(.glass, .menu, .ms-menu, #rail-menu, .theme__menu, .acct__menu, .on-pop, .mp__more > div, .mp__vf > div) { --glass-a: var(--glass-thin); --glass-off: var(--glass-drop); border: 0; border-radius: var(--glass-r); }
 :is(.glass--dense, .on-pop, #_) { --glass-a: var(--glass-dense); --glass-off: var(--glass-far); }
 /* The player and the Session in progress stand over the page the way the tab bar does. */
 :is(.glass--liquid, .pdock, #_) { --glass-a: var(--glass-regular); --glass-off: var(--glass-drop); --text-2: var(--glass-ink-2); }
-:is(.glass, .menu, .ms-menu, .rcm, #rail-menu, .theme__menu, .acct__menu, .on-pop, .mp__more > div, .mp__vf > div, .pdock) {
+:is(.glass, .menu, .ms-menu, #rail-menu, .theme__menu, .acct__menu, .on-pop, .mp__more > div, .mp__vf > div, .pdock) {
   background: var(--glass-sheen), color-mix(in srgb, var(--glass-tint) var(--glass-a), transparent);
   -webkit-backdrop-filter: blur(28px) saturate(1.8); backdrop-filter: var(--glass-fx);
   box-shadow: var(--glass-edge), var(--glass-off);
   --text-3: var(--text-2);                                        /* the quietest grey is for solid ground only */
 }
-.menu__row, .ms-menu > button, .rcm__row, .railm__row { border-radius: calc(var(--glass-r) - 6px); }
+.menu__row, .ms-menu > button, .railm__row { border-radius: calc(var(--glass-r) - 6px); }
 @media (min-width: 761px) { dialog.sheet { --glass-a: var(--glass-dense); background: var(--glass-sheen), color-mix(in srgb, var(--glass-tint) var(--glass-a), transparent); -webkit-backdrop-filter: blur(28px) saturate(1.8); backdrop-filter: var(--glass-fx); box-shadow: var(--glass-edge), var(--glass-far); } }
 
 /* Solid: the same surfaces with nothing showing through. */
@@ -83,4 +83,4 @@
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   :root, .tone-light, [data-theme='dark'], .tone-dark, [data-glass], [data-glass][data-theme] { --glass-thin: 100%; --glass-regular: 100%; --glass-dense: 100%; --glass-blur: 0px; --glass-line: color-mix(in srgb, var(--text) 24%, transparent); }
 }
-@media (forced-colors: active) { :is(.glass, .menu, .ms-menu, .rcm, #rail-menu, .pdock, dialog.sheet, #app-rail, .qplus) { border: 1px solid CanvasText; } }
+@media (forced-colors: active) { :is(.glass, .menu, .ms-menu, #rail-menu, .pdock, dialog.sheet, #app-rail, .qplus) { border: 1px solid CanvasText; } }

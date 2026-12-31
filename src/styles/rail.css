@@ -6,7 +6,7 @@
    Where you are = the solid drawing of the icon and heavier type; on one quiet surface. Loaded after signature.css, and
    every rule is anchored on #app-rail so it wins over the older rail rules there. */
 
-.ri--f, .rail__alt, .rail__tog, .rail__pane, .rail__create, .rail__n, .rail__seal, .rcm, .rsp, .rtip { display: none; }
+.ri--f, .rail__alt, .rail__tog, .rail__pane, .rail__create, .rail__n, .rail__seal, .rsp, .rtip { display: none; }
 
 @media (min-width: 961px) {
   html.is-signed-in:root { --rail-w: 76px; --rail-row: clamp(40px, calc((100vh - 232px) / 10), 46px); --rail-ic: 24px; --rail-fs: 15.5px; --rail-on: 650; --rail-ink: color-mix(in srgb, var(--text) 86%, var(--bg)); --rail-hover: color-mix(in srgb, var(--text) 6%, transparent); }
@@ -108,21 +108,13 @@
 
   /* ── More: beside the bar's foot. */
   html.is-signed-in #rail-menu:not([hidden]) { left: 14px; bottom: 76px; width: 268px; max-height: calc(100vh - 96px); overflow-y: auto; padding: 8px; border-radius: 18px; }
-  html[data-motion='fluid'] #rail-menu:not([hidden]), html[data-motion='fluid'] .rcm:not([hidden]) { animation: rail-menu 170ms var(--m-arrive); transform-origin: 20px 100%; }
+  html[data-motion='fluid'] #rail-menu:not([hidden]) { animation: rail-menu 170ms var(--m-arrive); transform-origin: 20px 100%; }
   #rail-menu .railm__out { color: var(--danger); }
   #rail-menu .railm__row { min-height: 44px; gap: 14px; font-size: 14.5px; }
   #rail-menu .railm__row svg { width: 22px; height: 22px; }
   #rail-menu .railm__end { margin-top: 8px; padding-top: 8px; }
   #rail-menu .railm__dc .dc-mark { flex: none; width: 22px; font-size: 20px; text-align: center; color: var(--dc); }
   #rail-menu .railm__dc[data-on]::after { content: ''; width: 8px; height: 8px; margin-left: auto; border-radius: 50%; background: var(--c-live); }
-
-  /* ── Create's menu */
-  .rcm:not([hidden]) { display: grid; gap: 2px; position: fixed; z-index: 71; min-width: 232px; padding: 6px; }
-  .rcm__row { display: flex; align-items: center; gap: 14px; min-height: 46px; padding: 0 12px; border: 0; background: none; color: var(--text); font: inherit; font-size: 15px; font-weight: 500; text-align: left; text-decoration: none; cursor: pointer; transition: background-color var(--m-hover) var(--m-ease); }
-  .rcm__row[hidden] { display: none; }
-  .rcm__row svg { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
-  .rcm__row:hover { background: var(--surface-hover); }
-  .rcm__row:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
 
   /* ── Names beside a collapsed bar */
   .rtip { display: block; position: fixed; z-index: 90; transform: translateY(-50%); padding: 6px 10px; border-radius: 8px; background: var(--text); color: var(--bg); font-size: 13px; font-weight: 600; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity var(--m-hover) var(--m-ease); }
@@ -221,7 +213,7 @@
 @media (min-width: 961px) { html:not([data-motion='fluid']) { .rsp, .rtip, #app-rail .rail__ic, #app-rail .rail__lens { transition: none !important; } #app-rail .ri--f { animation: none !important; } } }
 
 @keyframes rail-menu { from { opacity: 0; transform: translateY(6px) scale(.98); } }
-html:not([data-motion='fluid']) :is(#rail-menu, .rcm) { animation: none !important; }
+html:not([data-motion='fluid']) #rail-menu { animation: none !important; }
 
 /* ── Phones: the glass bar (signature.css), refined 2026-12-24 with Messages. Still the floating capsule and its movable
    lens; the glass is denser, so what scrolls beneath never competes with the icons, the place you are in is its solid
