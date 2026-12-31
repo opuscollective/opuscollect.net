@@ -20,7 +20,7 @@ import { discover } from '@/server/discover';
 import { mediaUrl } from '@/server/profiles';
 import { facePic } from '@/lib/person';
 import { quickState } from '@/server/quick-actions';
-import { homeHtml } from '@/lib/quick-actions-html';
+import { homeHtml, lineHtml } from '@/lib/quick-actions-html';
 import { actionIcon } from '@/lib/quick-actions';
 import '@/styles/app.css';
 import '@/styles/home.css';
@@ -72,7 +72,7 @@ const EMPTY = {
 };
 const ERR = '<div class="state state--plain fd-empty"><h2>The feed didn’t load.</h2><p>Something went wrong on our side.</p><div class="state__acts"><a class="btn-app" href="/account/world">Try again</a></div></div>';
 const TABS = [{ k: 'for-you', t: 'For You' }, { k: 'following', t: 'Following' }];
-// New post stays one press on phones; a pencil, so it is never taken for the plus beside the bar (every action).
+// New post stays one press on phones; a pencil, so it is never taken for the plus beside the bar (Create).
 const PEN = actionIcon('post');
 ---
 <BaseLayout title="Home" noindex assistant={false} hideFooter>
@@ -88,6 +88,7 @@ const PEN = actionIcon('post');
       <div class="fd__main">
         <h1 class="sr-only">Home</h1>
         {online && <OnlineRow now={online} t={t} example={!!example?.length} />}
+        {quick && tab !== 'saved' && <section class="qa-home qa-home--line" data-qa-home="line" hidden={!quick.pins.length} set:html={lineHtml(quick)} />}
         {tab === 'saved' ? (
           <div class="fd-tabs fd-tabs--one"><a class="fd-tabs__back" href="/account/world" aria-label="Back to Home"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><span class="fd-tabs__t" aria-selected="true">Saved</span></div>
         ) : (

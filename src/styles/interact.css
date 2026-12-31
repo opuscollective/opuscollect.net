@@ -10,7 +10,7 @@
 :is(.btn-app, .px-btn, .ds-btn, .icon-btn, .chip, .dv-chip, .rsp__chip, .wp__chip, .snd-ctl, .tabs__tab, .fd-tabs__t, .fp__act, .fa__ctl, .fd-follow, .toast__do):active { transition-duration: var(--m-feedback); }
 :is(.chip, .dv-chip, .rsp__chip, .wp__chip, .snd-ctl, .tabs__tab, .fd-tabs__t, .fd-follow, .toast__do):active:not(:disabled) { transform: scale(var(--m-tap)); }
 /* Rows and menu rows answer with their surface: a whole row shrinking would drag its words with it. */
-:is(.menu__row, .rowi, .ms-row, .rcm__row, .railm__row):active { background-color: var(--surface-hover); transition-duration: var(--m-feedback); }
+:is(.menu__row, .rowi, .ms-row, .railm__row):active { background-color: var(--surface-hover); transition-duration: var(--m-feedback); }
 
 /* ---------- Menus grow out of the button that opened them (menus.ts sets the corner and the side). */
 details[open] > .menu { animation: menu-in var(--m-menu) var(--m-out); transform-origin: 100% 0; }

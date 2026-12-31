@@ -32,13 +32,15 @@
       <button class="pnow__play" type="button" data-pnow-play aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pdock__i-play" d="M8 5.500v13l11-6.500z"/><path class="pdock__i-pause" d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/></svg></button>
       <button class="pnow__skip" type="button" data-pnow-by-s="15" aria-label="Forward 15 seconds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.600-5.900L20 8.500M20 4v4.500h-4.500"/></svg><i>15</i></button>
     </div>
-    <button class="btn-app btn-app--soft btn-app--block" type="button" data-pnow-post>Open post</button>
+    <div class="pnow__acts"><button class="btn-app btn-app--soft" type="button" data-pnow-post>Open post</button><button class="btn-app btn-app--soft" type="button" data-pnow-share>Share</button></div>
   </div>
 </dialog>
 
 <script>
   import { startPresence } from '@/scripts/presence-beat';
   import { arriveFrom, onScreen, spot } from '@/scripts/interact/object';
+  import { shareOrCopy } from '@/scripts/share';
+  import { toast } from '@/scripts/ui';
   startPresence();
   interface Track { src: string; title: string; by: string; cover: string; href: string; ms: number }
   interface State { src: string; playing: boolean; loading: boolean; t: number; d: number; error: string; /** The page of what is playing (a post). */ href: string }
@@ -78,7 +80,7 @@
     const b$ = <T extends HTMLElement = HTMLElement>(s: string) => big!.querySelector<T>(s)!;
     const mmss = (s: number) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
     let held = false; // a finger on the position: it says where, not the sound
-    const fillBig = (t: Track) => { b$('[data-pnow-title]').textContent = t.title; b$('[data-pnow-by]').textContent = t.by; b$('[data-pnow-cover]').style.backgroundImage = t.cover ? cssUrl(t.cover) : ''; b$('[data-pnow-post]').hidden = !t.href; };
+    const fillBig = (t: Track) => { b$('[data-pnow-title]').textContent = t.title; b$('[data-pnow-by]').textContent = t.by; b$('[data-pnow-cover]').style.backgroundImage = t.cover ? cssUrl(t.cover) : ''; b$('[data-pnow-post]').hidden = b$('[data-pnow-share]').hidden = !t.href; };
     const paintBig = (s: State) => {
       if (!cur) { big!.close(); return; }
       const seek = b$<HTMLInputElement>('[data-pnow-seek]'), at = held ? (Number(seek.value) / 1000) * s.d : s.t;
@@ -106,6 +108,8 @@
       seek.addEventListener('keydown', (e) => { const by = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }[e.key], s = state(); if (by && s.d) { e.preventDefault(); held = false; api.seek((s.t + by) / s.d); } });
       big.querySelectorAll<HTMLElement>('[data-pnow-by-s]').forEach((b) => b.addEventListener('click', () => { const s = state(); if (s.d) api.seek(Math.max(0, s.t + Number(b.dataset.pnowByS)) / s.d); }));
       b$('[data-pnow-play]').addEventListener('click', () => api.toggle());
+      // Its page, which asks for what it always asks for: the address opens nothing to anyone who couldn't open it before.
+      b$('[data-pnow-share]').addEventListener('click', async () => { if (!cur?.href) return; const u = new URL(cur.href, location.origin); if (await shareOrCopy(u.href, cur.title) === 'copied') toast('Link copied'); });
       b$('[data-pnow-post]').addEventListener('click', () => {
         const to = cur?.href; if (!to) return;
         // The sheet gives its history step back first, then the post opens without a reload, so the sound goes on.

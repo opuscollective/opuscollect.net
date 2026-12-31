@@ -470,7 +470,7 @@ function bindComposer(sheet: HTMLDialogElement) {
   const uid = sheet.dataset.uid, keptLine = $('[data-new-kept]');
   const sentBox = $('[data-new-sent]'), sentT = $('[data-new-sent-t]'), meter = $('[data-new-meter]');
   const progress = (what: string, f: number | null) => { sentBox.hidden = f === null; if (f !== null) { const t = what + ' ' + Math.floor(f * 10) * 10 + '%'; if (sentT.textContent !== t) sentT.textContent = t; meter.style.setProperty('--f', String(f)); } };
-  const reset = () => { draft.set(uid, 'post', ''); keptLine.hidden = true; pics.forEach((p) => URL.revokeObjectURL(p.url)); pics = []; audio = null; ref = null; text.value = ''; text.style.height = ''; attachBox.hidden = true; fail(''); drawPics(); drawChip(); sync(); };
+  const reset = () => { draft.set(uid, 'post', ''); keptLine.hidden = true; pics.forEach((p) => URL.revokeObjectURL(p.url)); pics = []; audio = null; ref = null; text.value = ''; text.style.height = ''; askB.setAttribute('aria-pressed', 'false'); attachBox.hidden = true; fail(''); drawPics(); drawChip(); sync(); };
 
   text.addEventListener('input', () => { text.style.height = 'auto'; text.style.height = text.scrollHeight + 'px'; draft.set(uid, 'post', text.value); keptLine.hidden = true; sync(); });
   $('[data-new-drop]').addEventListener('click', () => { reset(); text.focus(); });
@@ -504,13 +504,25 @@ function bindComposer(sheet: HTMLDialogElement) {
     audio = { file: f, type, ms: m.ms, peaks: m.peaks };
     drawChip(); sync();
   });
-  tools.ref.addEventListener('click', async () => {
-    if (!attachBox.hidden) { attachBox.hidden = true; return; }
+  const askB = $<HTMLButtonElement>('[data-new-ask]'), ASK = 'Looking for feedback on this.';
+  const paintAsk = () => askB.setAttribute('aria-pressed', String(text.value.includes(ASK)));
+  const type = (v: string) => { text.value = v; text.dispatchEvent(new Event('input')); };
+  text.addEventListener('input', paintAsk);
+  // Asking for ears is a line in their own words, there to be changed, and something to hear. Pressed again, the line goes.
+  askB.addEventListener('click', () => {
+    if (text.value.includes(ASK)) { type(text.value.replace(ASK, '').replace(/\n{3,}/g, '\n\n').trim()); return; }
+    type((text.value.trim() ? text.value.trim() + '\n\n' : '') + ASK);
+    if (!audio && !ref && !pics.length && attachBox.hidden) void choose(); else text.focus();
+  });
+  /** Their own things to share. `want`: one of them, already chosen where the press was (Share, on a Sound). */
+  const choose = async (want = '') => {
     attachBox.hidden = false;
     attachBox.innerHTML = '<p class="fnew__none">Loading</p>';
     try {
       const r = await api<{ items: { kind: string; id: string; title: string; sub: string; cover: string | null }[] }>('/api/feed/attach');
       attachBox.innerHTML = '';
+      const it0 = want ? r.items.find((x) => x.id === want) : undefined;
+      if (it0) { pics.forEach((p) => URL.revokeObjectURL(p.url)); pics = []; audio = null; ref = it0; attachBox.hidden = true; drawPics(); drawChip(); sync(); return; }
       if (!r.items.length) { attachBox.innerHTML = '<p class="fnew__none">Your public sounds and releases appear here to share.</p>'; return; }
       for (const it of r.items) {
         const b = document.createElement('button');
@@ -522,7 +534,9 @@ function bindComposer(sheet: HTMLDialogElement) {
         attachBox.append(b);
       }
     } catch (e) { attachBox.innerHTML = ''; attachBox.hidden = true; fail((e as Error).message); }
-  });
+  };
+  tools.ref.addEventListener('click', () => { if (!attachBox.hidden) attachBox.hidden = true; else void choose(); });
+  sheet.addEventListener('opus:attach', (e) => void choose((e as CustomEvent<string>).detail));
 
   send.addEventListener('click', async () => {
     if (busy || send.disabled) return;
@@ -557,7 +571,7 @@ function bindComposer(sheet: HTMLDialogElement) {
     busy = false; delete send.dataset.busy; progress('', null); sync();
   });
   // Opening puts the cursor in the words.
-  new MutationObserver(() => { if (sheet.open) setTimeout(() => { text.focus(); if (text.value) { text.style.height = 'auto'; text.style.height = text.scrollHeight + 'px'; sync(); } }, 60); }).observe(sheet, { attributes: true, attributeFilter: ['open'] });
+  new MutationObserver(() => { if (sheet.open) setTimeout(() => { text.focus(); paintAsk(); if (text.value) { text.style.height = 'auto'; text.style.height = text.scrollHeight + 'px'; sync(); } }, 60); }).observe(sheet, { attributes: true, attributeFilter: ['open'] });
   sync();
 }
 

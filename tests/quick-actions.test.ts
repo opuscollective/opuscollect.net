@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ACTIONS, MAX_PINS, STARTS, botActions, cleanPins, defaults, findActions, linkOf, resolve, standing, withPins, type ActionKey, type Facts, type Start } from '../src/lib/quick-actions.ts';
-import { gridStep, homeHtml, menuHtml } from '../src/lib/quick-actions-html.ts';
+import { ACTIONS, CREATE, MAX_PINS, STARTS, botActions, cleanPins, defaults, findActions, linkOf, resolve, standing, withPins, type ActionKey, type Facts, type Start } from '../src/lib/quick-actions.ts';
+import { createHtml, homeHtml, lineHtml } from '../src/lib/quick-actions-html.ts';
 import { startFor } from '../src/lib/quick-start.ts';
 import { softPlace } from '../src/lib/soft-place.ts';
 import { toInt16, wavHeader } from '../src/lib/wav.ts';
@@ -79,17 +79,15 @@ test('the bot gets addresses for eligible actions only, and never the recorder',
   assert.equal(botActions(s, 'https://x').length, 5); // a Discord row holds five buttons
 });
 
-test('Create holds each action once, then the way to change them', () => {
-  const s = resolve(null, 'none', all), html = menuHtml(s);
-  assert.equal(html.match(/data-qa="/g)!.length, s.pins.length + s.rest.length); assert.match(html, /data-qa-edit/);
+test('Create is the same five, in the same order, whatever is pinned', () => {
+  assert.deepEqual([...CREATE], ['session', 'idea', 'sound', 'post', 'work']);
+  assert.deepEqual([...createHtml().matchAll(/data-qa="(\w+)"/g)].map((m) => m[1]), [...CREATE]);
+  assert.deepEqual([...createHtml().matchAll(/<span>([^<]+)</g)].map((m) => m[1]), ['Start session', 'Record idea', 'Upload sound', 'Create post', 'Add work']);
 });
 
-test('arrow keys reach every place in Create, down and up, for an odd and an even number', () => {
-  for (const n of [1, 5, 8, 11, 12]) for (const key of ['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft']) {
-    const seen = new Set<number>(); let i = gridStep(key, -1, n);
-    for (let k = 0; k < n * 2; k++) { assert.ok(i >= 0 && i < n, key + ' ' + n + ' ' + i); seen.add(i); i = gridStep(key, i, n); }
-    assert.equal(seen.size, n, key + ' ' + n);
-  }
+test('Home on one column holds the pins once, then the way to change them, and nothing when none are pinned', () => {
+  const s = resolve(null, 'none', all), html = lineHtml(s);
+  assert.equal(html.match(/data-qa="/g)!.length, s.pins.length); assert.match(html, /data-qa-edit/); assert.equal(lineHtml({ ...s, pins: [] }), '');
 });
 
 test('the pages an action leaves the sheet for: Home, Search and Studios change in place, making something loads', () => {

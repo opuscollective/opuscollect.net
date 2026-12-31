@@ -1,0 +1,26 @@
+/*
+ * Create (+): the menu of five and the turn of the plus (src/scripts/create-menu.ts). Its glass is `.glass` (material.css),
+ * so its blur, edge light and fallbacks are the system's; here is only its shape. As wide as its longest word, as tall as
+ * its rows. The rows answer to the hand: closer together for a mouse, a full target for a finger.
+ */
+.mk { position: fixed; z-index: 72; display: grid; width: max-content; margin: 0; padding: var(--mk-pad); --mk-pad: 6px; --mk-row: 40px; outline: none; color: var(--text); font-family: var(--lk-bFont, inherit); user-select: none; -webkit-user-select: none; }
+.mk:focus, .mk:focus-visible, .mk .mk__row:focus-visible { outline: none; }
+.mk .mk__row { border-radius: calc(var(--glass-r) - var(--mk-pad)); }
+.mk[hidden] { display: none; }
+.mk[inert] { pointer-events: none; }
+.mk__row { display: flex; align-items: center; gap: 12px; min-height: var(--mk-row); padding: 0 18px 0 12px; border-radius: calc(var(--glass-r) - var(--mk-pad)); color: inherit; font-size: 14.5px; font-weight: 450; letter-spacing: -.006em; white-space: nowrap; text-decoration: none; outline: none; cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-user-drag: none; }
+.mk__row[hidden] { display: none; }
+.mk__row svg.qa-ic { width: 20px; height: 20px; transition: transform var(--m-hover) var(--m-ease); }
+/* One row is lit at a time, by mouse, finger or key. It lights at once and goes out softly. */
+.mk__row { transition: background-color var(--m-hover) var(--m-ease); }
+.mk__row:focus { background: var(--glass-lens); transition-duration: 0s; }
+.mk__row:focus-visible { box-shadow: var(--glass-lens-edge); }
+.mk__row:active { background: color-mix(in srgb, var(--text) 13%, transparent); }
+html[data-motion='fluid'] .mk__row:active svg.qa-ic { transform: scale(.9); }
+@media (pointer: coarse) { .mk { --mk-row: 48px; } .mk__row { gap: 14px; padding: 0 22px 0 14px; font-size: 16px; } .mk__row svg.qa-ic { width: 22px; height: 22px; } }
+
+/* ---- the plus is the close control while it is open ---- */
+[data-create] { touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+html [data-create] svg, html[data-look] #app-rail [data-create] svg.nv { rotate: 0deg; transition: rotate var(--m-create-back) var(--m-ease); }
+html [data-create][aria-expanded='true'] svg, html[data-look] #app-rail [data-create][aria-expanded='true'] svg.nv { rotate: 135deg; transition: rotate var(--m-create) var(--create-spring, var(--m-ease)); }
+@media (forced-colors: active) { .mk { border: 1px solid CanvasText; } .mk__row:focus { outline: 2px solid Highlight; } }

@@ -122,7 +122,7 @@ Bogo chose **Atmospheric Black for the app and Soft Graphite for the side bar**,
 
 **Decided by him**: C Atmospheric Black, Soft Graphite bar, Phosphor, about 220px, 12px icon to name, white names, account surface at the foot, circular Create, red unread badges, Connections out of the bar. His exact playground numbers have not arrived; `PICK` in `look.ts` holds the ones he wrote.
 
-**Create** is one circle. It grows upward into the menu, the plus turns into the close mark in the same place, and it folds back; it can be reversed midway. The fan stays in the playground code only.
+**Create** is one circle. It grows upward into the menu, the plus turns into the close mark in the same place, and it folds back; it can be reversed midway. The fan stays in the playground code only. (Since 2026-12-31 Create is the menu of five in `docs/quick-actions.md`; the fan and its playground controls are gone.)
 
 **Badges**: `setBadge` (`src/lib/badge.ts`). `--c-alert` is `#e22e2c`, a step deeper than his two reds so white numbers reach 4.5:1.
 
