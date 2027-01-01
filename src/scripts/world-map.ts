@@ -19,6 +19,7 @@ import type { Topology, GeometryCollection } from 'topojson-specification';
 import { hasPoint, type Listing } from '@/types/directory';
 import { sunAt, sunlight, dayAmount } from '@/lib/sun';
 import { GLOBE_LABELS, globeLabelEl } from '@/data/globe-labels';
+import { NAME, vectorLayers, type MapPalette } from '@/lib/map-vector';
 import { mountGround } from './world-ground';
 import { mountLandmark, type LandmarkOpts } from './world-landmark';
 import { aggregate, levelForZoom, type Aggregate, type GeoLevel } from '@/lib/world-geo';
@@ -26,24 +27,11 @@ import { aggregate, levelForZoom, type Aggregate, type GeoLevel } from '@/lib/wo
 const OFM = 'https://tiles.openfreemap.org';
 
 /** Map colours come from the theme tokens (--map-* in styles/tokens.css), so the map follows Light and Dark. */
-interface Palette { bg: string; land: string; border: string; water: string; park: string; road: string; roadMajor: string; building: string; label: string; labelStrong: string; horizon: string }
-
+type Palette = MapPalette;
+const KEYS = { bg: 'bg', land: 'land', water: 'water', river: 'river', wood: 'wood', grass: 'grass', sand: 'sand', park: 'park', urban: 'urban', building: 'building', road: 'road', roadMid: 'road-mid', roadMajor: 'road-major', rail: 'rail', border: 'border', label: 'label', labelStrong: 'label-strong', labelWater: 'label-water', halo: 'land' } as const;
 function readPalette(): Palette {
   const cs = getComputedStyle(document.documentElement);
-  const v = (name: string, fallback: string) => cs.getPropertyValue(name).trim() || fallback;
-  return {
-    bg: v('--map-bg', '#0a0a0a'),
-    land: v('--map-land', '#1c1d21'),
-    border: v('--map-border', 'rgba(214,220,230,0.18)'),
-    water: v('--map-water', '#0e0f11'),
-    park: v('--map-park', '#181a1c'),
-    road: v('--map-road', '#26282d'),
-    roadMajor: v('--map-road-major', '#31343b'),
-    building: v('--map-building', '#202125'),
-    label: v('--map-label', '#8e8890'),
-    labelStrong: v('--map-label-strong', '#e6eaf0'),
-    horizon: v('--map-horizon', '#16181c'),
-  };
+  return Object.fromEntries(Object.entries(KEYS).map(([k, token]) => [k, cs.getPropertyValue('--map-' + token).trim() || '#808080'])) as unknown as Palette;
 }
 
 /**
@@ -107,15 +95,8 @@ const ground = (water: string): maplibregl.ExpressionSpecification =>
 
 /** Repaints an existing map in the current theme, keeping its data, markers and camera. */
 function applyPalette(map: maplibregl.Map, C: Palette) {
-  const paint: [string, string, string | maplibregl.ExpressionSpecification][] = [
-    ['bg', 'background-color', ground(C.water)], ['land', 'fill-color', C.land], ['omt-water', 'fill-color', C.water],
-    ['omt-park', 'fill-color', C.park], ['omt-green', 'fill-color', C.park], ['omt-building', 'fill-color', C.building], ['omt-road-minor', 'line-color', C.road],
-    ['omt-road-major', 'line-color', C.roadMajor], ['borders', 'line-color', C.border], ['omt-place', 'text-color', C.labelStrong],
-    ['omt-place', 'text-halo-color', C.bg],
-    ...(['omt-country', 'omt-city-major'] as const).flatMap((id): [string, string, string][] => [[id, 'text-color', C.labelStrong], [id, 'text-halo-color', C.bg]]),
-    ['omt-state', 'text-color', C.label], ['omt-state', 'text-halo-color', C.bg],
-  ];
-  for (const [id, prop, value] of paint) if (map.getLayer(id)) map.setPaintProperty(id, prop, value);
+  map.setPaintProperty('bg', 'background-color', ground(C.water)); map.setPaintProperty('land', 'fill-color', C.land);
+  for (const l of vectorLayers(C)) if (map.getLayer(l.id)) for (const [k, v] of Object.entries(l.paint ?? {})) if (k.endsWith('color')) map.setPaintProperty(l.id, k as 'fill-color', v);
   map.setSky(sky(C));
 }
 
@@ -135,38 +116,8 @@ function buildStyle(countries: GeoJSON.FeatureCollection): StyleSpecification {
     layers: [
       { id: 'bg', type: 'background', paint: { 'background-color': ground(C.water) } },
       { id: 'land', type: 'fill', source: 'countries', paint: { 'fill-color': C.land } },
-      // City detail (OpenFreeMap). Fades in as you zoom toward a city.
-      { id: 'omt-water', type: 'fill', source: 'omt', 'source-layer': 'water', minzoom: 4, paint: { 'fill-color': C.water } },
-      // Woods and green land hinted from far out, parks closer in: the ground keeps some of the Earth's character.
-      { id: 'omt-green', type: 'fill', source: 'omt', 'source-layer': 'landcover', minzoom: 4, filter: ['in', ['get', 'class'], ['literal', ['wood', 'grass']]],
-        paint: { 'fill-color': C.park, 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 4, 0.35, 9, 0.6] } },
-      { id: 'omt-park', type: 'fill', source: 'omt', 'source-layer': 'park', minzoom: 7, paint: { 'fill-color': C.park } },
-      { id: 'omt-building', type: 'fill', source: 'omt', 'source-layer': 'building', minzoom: 13, paint: { 'fill-color': C.building } },
-      { id: 'omt-road-minor', type: 'line', source: 'omt', 'source-layer': 'transportation', minzoom: 10,
-        filter: ['in', ['get', 'class'], ['literal', ['minor', 'service', 'tertiary']]],
-        paint: { 'line-color': C.road, 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 0.3, 16, 3] } },
-      { id: 'omt-road-major', type: 'line', source: 'omt', 'source-layer': 'transportation', minzoom: 5,
-        filter: ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary']]],
-        paint: { 'line-color': C.roadMajor, 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 0.4, 16, 5] } },
-      { id: 'borders', type: 'line', source: 'countries', paint: { 'line-color': C.border, 'line-width': ['interpolate', ['linear'], ['zoom'], 0, 0.4, 6, 1], 'line-opacity': ['interpolate', ['linear'], ['zoom'], 0, 0.12, 3, 0.2, 4.5, 1] } },
-      // Names all the way down, so there is always a place to steer by: countries as the Earth imagery hands over,
-      // then states and the big cities, then every city and town. Each fades in rather than popping.
-      { id: 'omt-country', type: 'symbol', source: 'omt', 'source-layer': 'place', minzoom: 2.8, maxzoom: 7,
-        filter: ['==', ['get', 'class'], 'country'],
-        layout: { 'text-field': ['get', 'name:latin'], 'text-font': ['Noto Sans Bold'], 'text-size': ['interpolate', ['linear'], ['zoom'], 3, 11, 6, 15], 'text-letter-spacing': 0.16, 'text-transform': 'uppercase', 'text-max-width': 7 },
-        paint: { 'text-color': C.labelStrong, 'text-halo-color': C.bg, 'text-halo-width': 1.4, 'text-opacity': ['interpolate', ['linear'], ['zoom'], 2.8, 0, 3.4, 0.9, 6, 0.9, 7, 0] } },
-      { id: 'omt-state', type: 'symbol', source: 'omt', 'source-layer': 'place', minzoom: 3.8, maxzoom: 8,
-        filter: ['==', ['get', 'class'], 'state'],
-        layout: { 'text-field': ['get', 'name:latin'], 'text-font': ['Noto Sans Regular'], 'text-size': ['interpolate', ['linear'], ['zoom'], 4, 10, 7, 13], 'text-letter-spacing': 0.14, 'text-transform': 'uppercase', 'text-max-width': 7 },
-        paint: { 'text-color': C.label, 'text-halo-color': C.bg, 'text-halo-width': 1.2, 'text-opacity': ['interpolate', ['linear'], ['zoom'], 3.8, 0, 4.4, 0.85, 7, 0.85, 8, 0] } },
-      { id: 'omt-city-major', type: 'symbol', source: 'omt', 'source-layer': 'place', minzoom: 3, maxzoom: 5,
-        filter: ['all', ['==', ['get', 'class'], 'city'], ['<=', ['coalesce', ['get', 'rank'], 99], 5]],
-        layout: { 'text-field': ['get', 'name:latin'], 'text-font': ['Noto Sans Bold'], 'text-size': 11.5, 'symbol-sort-key': ['coalesce', ['get', 'rank'], 99] },
-        paint: { 'text-color': C.labelStrong, 'text-halo-color': C.bg, 'text-halo-width': 1.3, 'text-opacity': ['interpolate', ['linear'], ['zoom'], 3, 0, 3.5, 1] } },
-      { id: 'omt-place', type: 'symbol', source: 'omt', 'source-layer': 'place', minzoom: 5,
-        filter: ['in', ['get', 'class'], ['literal', ['city', 'town', 'suburb', 'neighbourhood']]],
-        layout: { 'text-field': ['get', 'name:latin'], 'text-font': ['Noto Sans Regular'], 'text-size': ['interpolate', ['linear'], ['zoom'], 5, 11, 14, 13.5], 'text-letter-spacing': 0.03, 'symbol-sort-key': ['coalesce', ['get', 'rank'], 99] },
-        paint: { 'text-color': C.labelStrong, 'text-halo-color': C.bg, 'text-halo-width': 1.3 } },
+      // Streets, water, green and names, from zoom 4 down (src/lib/map-vector.ts).
+      ...vectorLayers(C),
     ],
   };
 }
@@ -375,7 +326,8 @@ export async function mountWorldMap(
   function faces(ids: string[], count: number): string {
     const all = ids.map((id) => byId.get(id)).filter((l): l is Listing => !!l), people = all.filter((l) => l.kind === 'musician');
     const from = people.length ? people : all, pic = (l: Listing) => l.photo ?? (l.kind === 'musician' ? l.art : undefined) ?? '';
-    const top = [...from].sort((a, b) => Number(!!pic(b)) - Number(!!pic(a)) || a.id.localeCompare(b.id)).slice(0, 3);
+    // Only people with a picture stand in a group; when nobody has one yet, one quiet mark speaks for all of them.
+    const seen = from.filter((l) => !!pic(l)).sort((a, b) => a.id.localeCompare(b.id)).slice(0, 3), top = seen.length ? seen : from.slice(0, 1);
     return `<span class="wm__f${people.length ? '' : ' wm__f--sq'}">${top.map((l) => `<i${pic(l) ? ` style="background-image:url(&quot;${attr(encodeURI(decodeURI(pic(l))))}&quot;)"` : ' class="is-blank"'}></i>`).join('')}</span>${count > 1 ? `<b>${count.toLocaleString('en-US')}</b>` : ''}`;
   }
 
@@ -463,9 +415,17 @@ export async function mountWorldMap(
   function refreshData() {
     (map.getSource('listings') as GeoJSONSource).setData(toGeo());
     for (const m of onScreen.values()) m.remove();
-    onScreen.clear(); markers.clear(); held.clear();
+    onScreen.clear(); markers.clear(); held.clear(); nameOnce();
   }
 
+  /** A city with a mark of Opus's own is named by it; the map does not say the name a second time underneath. */
+  let unsaid = '';
+  function nameOnce() {
+    const list = [...new Set([...groups.values()].flatMap((a) => (a.people || a.count ? a.cities.map((c) => c.name) : [])).concat(placeName || []))].sort(), key = list.join('|');
+    if (key === unsaid) return; unsaid = key;
+    for (const l of vectorLayers(readPalette())) if ((l.id === 'omt-place' || l.id === 'omt-city-major') && map.getLayer(l.id) && 'filter' in l)
+      map.setFilter(l.id, (list.length ? ['all', l.filter, ['!', ['in', NAME, ['literal', list]]]] : l.filter) as maplibregl.FilterSpecification);
+  }
   let raf = 0;
   // Throttle (not debounce): during continuous animation a debounce would never fire.
   const schedule = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; renderMarkers(); }); };
@@ -491,7 +451,7 @@ export async function mountWorldMap(
   // It also holds still as soon as a pointer is over it: nobody should have to press a marker that is moving away.
   el.addEventListener('pointerenter', () => { if (spinning) { stop(); map.stop(); } });
   ['mousedown', 'touchstart', 'wheel', 'dragstart'].forEach((ev) => map.on(ev as 'mousedown', stop));
-  spin();
+  spin(); nameOnce();
 
   let place: maplibregl.Marker | null = null;
   let cityCard: maplibregl.Marker | null = null;
@@ -584,7 +544,7 @@ export async function mountWorldMap(
       drawLive();
     },
     setPlace(p) {
-      place?.remove(); place = null; placeName = p?.name ?? ''; paintStates();
+      place?.remove(); place = null; placeName = p?.name ?? ''; paintStates(); nameOnce();
       if (!p) return;
       const pe = document.createElement('div');
       pe.className = 'wm-place';
