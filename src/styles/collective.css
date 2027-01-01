@@ -28,7 +28,7 @@
 .lm__air { position: absolute; width: var(--lmk); height: var(--lmk); margin: calc(var(--lmk) / -2); border-radius: 30%; box-shadow: 0 0 0 1px var(--text); opacity: 0; pointer-events: none; }
 html[data-motion='fluid'] .lm:not([data-open]):not(.maplibregl-marker-covered) .lm__air { animation: lm-air 6s cubic-bezier(.2, .6, .3, 1) infinite; }
 @keyframes lm-air { 0%, 30% { opacity: 0; transform: scale(1); } 42% { opacity: .34; } 100% { opacity: 0; transform: scale(1.62); } }
-.lm__name { position: absolute; top: 0; left: calc(var(--lmk) / 2 + 9px); transform: translateY(-50%); white-space: nowrap; font-size: 14px; font-weight: 600; letter-spacing: -.01em; line-height: 1.2; color: var(--text); text-shadow: 0 0 3px var(--bg), 0 0 8px var(--bg), 0 0 14px var(--bg); pointer-events: none; opacity: 0; transition: opacity var(--m-control) ease; }
+.lm__name { position: absolute; top: 0; left: calc(var(--lmk) / 2 + 9px); transform: translateY(-50%); white-space: nowrap; font-size: 14px; font-weight: var(--fw-title); letter-spacing: -.01em; line-height: 1.2; color: var(--text); text-shadow: 0 0 3px var(--bg), 0 0 8px var(--bg), 0 0 14px var(--bg); pointer-events: none; opacity: 0; transition: opacity var(--m-control) ease; }
 .lm:is([data-side='sw'], [data-side='nw']) .lm__name { left: auto; right: calc(var(--lmk) / 2 + 9px); }
 .lm[data-level='city'] .lm__name { opacity: 1; }
 .lm.lm[data-small][data-side] .lm__name { left: 0; right: auto; top: calc(var(--lmk) / 2 + 15px); transform: translate(-50%, -50%); font-size: 13px; }
@@ -47,7 +47,7 @@ html[data-motion='fluid'] .lm:not([data-open]):not(.maplibregl-marker-covered) .
 .lm__in { position: relative; padding: 20px; border-radius: 22px; color: var(--text); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
 .lm__big { --lmk: 60px; margin-bottom: 16px; }
 .lm__big.lmk { box-shadow: var(--lmk-rim); }
-.lm__words h3 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.022em; line-height: 1.2; }
+.lm__words h3 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 20px; font-weight: var(--fw-title); letter-spacing: -.022em; line-height: 1.2; }
 .lm__words .ptr__vb { display: inline-flex; flex: none; width: 18px; height: 18px; } .lm__words .ptr__vb svg { width: 18px; height: 18px; } .lm__words .s { fill: var(--c-verified); } .lm__words .c { fill: none; stroke: var(--c-verified-ink); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .lm__words p { margin: 0; }
 .lm__where { padding-top: 4px; white-space: nowrap; font-size: 14px; color: var(--text-2); }
@@ -66,7 +66,7 @@ html[data-motion='fluid'] .lm:not([data-open]):not(.maplibregl-marker-covered) .
 .wcol { display: flex; align-items: center; gap: 14px; margin: 6px 12px 18px; padding: 12px; border-radius: 16px; background: var(--pane, var(--fill)); color: var(--text); text-decoration: none; }
 .wcol[hidden] { display: none; }
 .wcol .lmk { --lmk: 48px; flex: none; }
-.wcol b { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+.wcol b { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: var(--fw-title); letter-spacing: -.01em; }
 .wcol small { display: block; margin-top: 2px; font-size: 13px; color: var(--text-2); }
 @media (hover: hover) { .wcol:hover { background: var(--pane-2, var(--fill-2)); } }
 .wcol:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
@@ -76,19 +76,19 @@ html[data-motion='fluid'] .lm:not([data-open]):not(.maplibregl-marker-covered) .
 .occ__ph { overflow: hidden; border-radius: var(--r-panel); aspect-ratio: 2.6; }
 .occ__ph img { display: block; width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) contrast(1.06); }
 .occ__mark { position: relative; width: max-content; margin: -52px 0 0; --lmk: 104px; border-radius: 30%; box-shadow: 0 0 0 6px var(--bg); }
-.occ__name { display: flex; align-items: center; gap: 10px; margin: 20px 0 0; font-size: 36px; font-weight: 600; letter-spacing: -.03em; line-height: 1.1; }
+.occ__name { display: flex; align-items: center; gap: 10px; margin: 20px 0 0; font-size: 36px; font-weight: var(--fw-title); letter-spacing: -.03em; line-height: 1.1; }
 .occ__where { margin: 8px 0 0; font-size: 16px; color: var(--text-2); }
 .occ__where a { color: inherit; text-decoration: none; }
 @media (hover: hover) { .occ__where a:hover { color: var(--text); } }
 .occ__line { margin: 18px 0 0; font-size: 20px; letter-spacing: -.015em; }
 .occ__facts { display: flex; flex-wrap: wrap; gap: 20px 44px; margin: 32px 0 0; }
 .occ__facts > div { display: flex; flex-direction: column-reverse; gap: 2px; }
-.occ__facts dd { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.occ__facts dd { margin: 0; font-size: 28px; font-weight: var(--fw-title); letter-spacing: -.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .occ__facts dt { font-size: 14px; color: var(--text-2); }
 .occ__facts a { position: relative; color: inherit; text-decoration: none; }
 .occ__facts a::after { content: ''; position: absolute; inset: -8px -12px -30px; }
 .occ__me { margin: 40px 0 0; padding: 22px 24px; border-radius: var(--r-panel); background: var(--pane, var(--fill)); }
-.occ h2 { margin: 0; font-size: var(--fs-head); font-weight: 600; letter-spacing: -.02em; line-height: 1.25; }
+.occ h2 { margin: 0; font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -.02em; line-height: 1.25; }
 .occ :is(.occ__me, .occ__city) p { margin: 6px 0 0; font-size: 15px; line-height: 1.5; color: var(--text-2); }
 .occ__me .btn-app { margin-top: 16px; }
 .occ__sec { margin-top: 44px; }

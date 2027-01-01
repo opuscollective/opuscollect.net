@@ -71,7 +71,7 @@ html:has([data-setup]) :is(body, #main) { padding: 0 !important; margin: 0; back
 /* One line that is always there, so nothing moves when it has something to say. */
 .ob__say { margin: 0; min-height: 38px; box-sizing: border-box; padding: 7px 4px 12px; font-size: .8125rem; line-height: 1.45; color: var(--text-2); text-wrap: balance; }
 .ob__say.is-bad { color: var(--danger); }
-.ob__say button { position: relative; padding: 0; border: 0; background: none; font: inherit; font-weight: 500; color: var(--text); cursor: pointer; }
+.ob__say button { position: relative; padding: 0; border: 0; background: none; font: inherit; font-weight: var(--fw-label); color: var(--text); cursor: pointer; }
 .ob__say button::after { content: ''; position: absolute; inset: -13px -10px; }
 :is(.auk, #_ #_) .ob__s .btn-app:not(.au__go) { width: 100%; }
 
@@ -91,7 +91,7 @@ html:has([data-setup]) :is(body, #main) { padding: 0 !important; margin: 0; back
 @media (hover: hover) { .ob__chip:hover { background: var(--glass-hover); } }
 .ob__roles > .au__link { margin-top: 6px; }
 .ob__all { width: 100%; max-height: max(150px, min(38svh, calc(100svh - var(--top) - 470px))); overflow-y: auto; overscroll-behavior: contain; padding: 4px 2px 20px; box-sizing: border-box; -webkit-mask: linear-gradient(#000 calc(100% - 28px), transparent); mask: linear-gradient(#000 calc(100% - 28px), transparent); scrollbar-width: thin; }
-.ob__all h2 { margin: 18px 0 10px; font-size: .8125rem; font-weight: 450; color: var(--text-3); }
+.ob__all h2 { margin: 18px 0 10px; font-size: .8125rem; font-weight: var(--fw-copy); color: var(--text-3); }
 .ob__all section:first-of-type h2 { margin-top: 4px; }
 .ob__none { margin: 12px 0; font-size: .875rem; color: var(--text-2); }
 .ob__s[data-s='what'].is-all .ob__near { display: none; }
@@ -105,13 +105,13 @@ html:has([data-setup]) :is(body, #main) { padding: 0 !important; margin: 0; back
 .ob__city .cf { text-align: left; }
 .ob .cf__list { top: calc(100% + 8px); max-height: min(300px, 38svh); padding: 6px; border: 0; border-radius: 22px; background: var(--pane-solid); box-shadow: var(--rim), 0 28px 60px -24px rgba(0, 0, 0, .6); }
 .ob .cf__list li { padding: 11px 14px; border-radius: 16px; align-items: center; }
-.ob .cf__list li b { font-weight: 450; } .ob .cf__list li small { font-size: .8125rem; }
+.ob .cf__list li b { font-weight: var(--fw-copy); } .ob .cf__list li small { font-size: .8125rem; }
 .ob .cf__list li[aria-selected='true'], .ob .cf__list li:hover { background: var(--soft); }
 .ob__here { display: grid; margin-top: 30px; }
-.ob__cn { margin: 0; font-size: var(--cn, 1.75rem); font-weight: 400; letter-spacing: -.032em; line-height: 1.12; text-wrap: balance; }
+.ob__cn { margin: 0; font-size: var(--cn, 1.75rem); font-weight: var(--fw-copy); letter-spacing: -.032em; line-height: 1.12; text-wrap: balance; }
 .ob__cr { margin: 5px 0 0; font-size: 1rem; color: var(--text-2); }
 .ob__vis { display: flex; align-items: center; gap: 16px; margin: 22px 0 24px; padding: 0 var(--pad); text-align: left; cursor: pointer; }
-.ob__vis > span:first-child { flex: 1 1 auto; } .ob__vis b { display: block; font-size: .9375rem; font-weight: 450; }
+.ob__vis > span:first-child { flex: 1 1 auto; } .ob__vis b { display: block; font-size: .9375rem; font-weight: var(--fw-copy); }
 .ob__vis small { display: block; margin-top: 2px; font-size: .8125rem; line-height: 1.4; color: var(--text-2); }
 .ob__vis .sw i { background: var(--idle); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 18%, transparent); } .ob__vis .sw input:checked + i { background: var(--text); } .ob__vis .sw input:checked + i::after { background: var(--pane-solid); }
 .ob__vis .sw input:focus-visible + i { outline: var(--focus-ring); outline-offset: 2px; }
@@ -125,7 +125,7 @@ html:has([data-setup]) :is(body, #main) { padding: 0 !important; margin: 0; back
 .ob__n { margin: 26px 0 0; font-size: clamp(4rem, 11svh, 6.25rem); font-weight: 300; letter-spacing: -.045em; line-height: 1; }
 .ob__n .roll__d { height: 1em; }
 .ob__nl { margin: 10px 0 0; font-size: .9375rem; color: var(--text-2); }
-.ob__t2 { margin: 26px 0 0; font-size: 1.1875rem; font-weight: 450; letter-spacing: -.02em; }
+.ob__t2 { margin: 26px 0 0; font-size: 1.1875rem; font-weight: var(--fw-copy); letter-spacing: -.02em; }
 .ob__l2 { margin: 5px 0 0; font-size: 1rem; line-height: 1.45; color: var(--text-2); text-wrap: balance; }
 .ob__acts { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--gap); width: 100%; max-width: 392px; margin-top: 28px; }
 .ob[data-at='welcome'] { --top: 64svh; }
