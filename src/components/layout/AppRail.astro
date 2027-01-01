@@ -295,7 +295,6 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
   // The navigation answers the tap itself (Bogo 2026-12-17: "Navigation should respond immediately"): the mark of
   // where you are goes to the tapped place at once, gliding where the browser can, while the next page is on its way.
   rail?.addEventListener('click', (e) => {
-    rail.classList.add('is-used');
     if (!own && Date.now() - swallow < 450) { e.preventDefault(); e.stopPropagation(); return; }
     const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a.rail__i[href]');
     if (!a || a.hasAttribute('aria-current') || a.classList.contains('rail__brand') || (a.classList.contains('rail__me') && !matchMedia('(max-width: 960px)').matches)) return;
@@ -303,6 +302,7 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
     // At once, in the same frame as the tap, as in the playground: it used to wait for the next page to arrive
     // (the page change handles the click itself, which this took for "handled in place"), so the mark left late and
     // moved while the new page was being put in.
+    rail.classList.add('is-used'); // from here the solid icon arrives; not for a press that only turns the bar
     rail.querySelectorAll('.rail__i[aria-current]').forEach((x) => x.removeAttribute('aria-current'));
     rail.querySelectorAll<HTMLAnchorElement>('a.rail__i[href]').forEach((x) => { if (x.getAttribute('href') === a.getAttribute('href')) x.setAttribute('aria-current', 'page'); });
   }, true);
@@ -401,6 +401,7 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
   import { actionRows, initQuickActions } from '@/scripts/quick-actions';
   import { gridStep } from '@/lib/quick-actions-html';
   import { PIN, searchOpus, type Hit } from '@/scripts/search-client';
+  import { CURVES, TIMINGS, bezier } from '@/lib/motion-system';
   const root = document.documentElement;
   const rail = document.querySelector<HTMLElement>('#app-rail');
   const desk = matchMedia('(min-width: 961px)'), roomy = matchMedia('(min-width: 1280px)');
@@ -411,25 +412,53 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
     // ── Collapse: the member's choice, kept on this device. Under 1280px the bar is always the narrow one.
     const tog = $<HTMLButtonElement>('[data-rail-toggle]');
     const sayTog = () => { if (!tog) return; const c = root.dataset.rail === 'collapsed'; tog.setAttribute('aria-expanded', String(!c)); tog.setAttribute('aria-label', c ? 'Expand sidebar' : 'Collapse sidebar'); tog.dataset.tip = c ? 'Expand' : 'Collapse'; };
-    let moving = 0;
     sayTog();
-    /** Narrow or wide. The page is laid out once, at its final place; the bar's own width and the page's column glide there. */
+    /**
+     * Narrow or wide, answered in the frame of the press and free to be turned round at any moment.
+     * Everything is laid out once, at its final place. The bar is then held at its open width and covered or uncovered from
+     * the right (clip-path), and what has moved glides there (transform): no frame after the first lays anything out. A
+     * second press starts from what is on screen, not from either end.
+     */
+    let glides: Animation[] = [], turnNo = 0;
+    const EDGE = { duration: TIMINGS.find((t) => t.name === '--m-rail')!.ms, easing: bezier(CURVES.find((t) => t.name === '--m-spatial')!.at), fill: 'both' as const };
+    const cut = (el: Element) => Number(/inset\(0px ([\d.]+)px/.exec(getComputedStyle(el).clipPath)?.[1] ?? 0);
+    const turnNow = (c: boolean) => {
+      const make = $<HTMLElement>('[data-rail-create]'), lens = $<HTMLElement>('[data-rail-lens]'), acct = rail.querySelector<HTMLElement>('.rail__acct');
+      const cols = [...document.querySelectorAll<HTMLElement>('#main > .app > *, #main > .ms')].filter((n) => n.matches('.ms') || !['absolute', 'fixed'].includes(getComputedStyle(n).position));
+      const words = [...rail.querySelectorAll<HTMLElement>('.rail__l')], moved = make ? [make, ...cols] : cols;
+      // What is on screen now, in the middle of a turn or not.
+      const shown = rail.offsetWidth - cut(rail), x0 = moved.map((n) => n.getBoundingClientRect().left), ink = c ? Number(getComputedStyle(words[1]!).opacity) : rail.classList.contains('is-turning') ? Number(getComputedStyle(words[1]!).opacity) : 0;
+      let wide = rail.offsetWidth;
+      glides.forEach((a) => a.cancel()); glides = [];
+      rail.classList.remove('is-turning'); rail.style.width = '';
+      if (c) root.dataset.rail = 'collapsed'; else delete root.dataset.rail;
+      const end = rail.offsetWidth, x1 = moved.map((n) => n.getBoundingClientRect().left);
+      wide = Math.max(wide, end);
+      rail.classList.add('is-turning'); rail.style.width = wide + 'px';
+      // Held open, the circle stands in the middle of the open bar: it is carried to where it will be.
+      const heldAt = make?.getBoundingClientRect().left ?? 0;
+      const clip = (el: Element | null, from: number, to: number, r = '') => { if (el) glides.push(el.animate([{ clipPath: `inset(0px ${Math.max(0, from)}px 0px 0px${r})` }, { clipPath: `inset(0px ${Math.max(0, to)}px 0px 0px${r})` }], EDGE)); };
+      clip(rail, wide - shown, wide - end);
+      // The quiet surfaces keep their corners while the edge passes.
+      const round = ' round ' + (getComputedStyle(rail).getPropertyValue('--bar-r').trim() || '12px');
+      clip(lens, wide - shown, wide - end, round); clip(acct, wide - shown, wide - end, round);
+      moved.forEach((n, i) => { const at = n === make ? heldAt : x1[i]!, from = x0[i]! - at, to = x1[i]! - at; if (Math.abs(from - to) > .5) glides.push(n.animate([{ transform: `translateX(${from}px)` }, { transform: to ? `translateX(${to}px)` : 'none' }], EDGE)); });
+      words.forEach((n) => glides.push(n.animate([{ opacity: ink }, { opacity: c ? 0 : 1 }], { duration: c ? 110 : 150, delay: c ? 0 : 50, easing: 'linear', fill: 'both' })));
+      const mine = ++turnNo;
+      void glides[0]!.finished.then(() => {
+        if (mine !== turnNo) return;
+        rail.classList.remove('is-turning'); rail.style.width = '';
+        glides.forEach((a) => a.cancel()); glides = [];
+        window.dispatchEvent(new Event('resize')); // whatever measures the window measures once, when nothing is moving
+      }).catch(() => { /* turned round before it arrived */ });
+    };
+    /** Narrow or wide. */
     const turn = (c: boolean, glide = true) => {
       if (c === (root.dataset.rail === 'collapsed')) return;
       const fluid = root.dataset.motion === 'fluid' && roomy.matches;
-      const make = $<HTMLElement>('[data-rail-create]');
-      const cols = fluid && glide ? [...document.querySelectorAll<HTMLElement>('#main > .app > *, #main > .ms')].filter((n) => n.matches('.ms') || !['absolute', 'fixed'].includes(getComputedStyle(n).position)) : [];
-      const w0 = rail.offsetWidth, m0 = make?.offsetWidth ?? 0, x0 = cols.map((n) => n.getBoundingClientRect().left);
+      if (fluid && glide) { turnNow(c); sayTog(); hideTip(); closeCreate(); if ($('[data-world]')) requestAnimationFrame(() => window.dispatchEvent(new Event('resize'))); return; }
       if (c) root.dataset.rail = 'collapsed'; else delete root.dataset.rail;
       sayTog(); hideTip(); closeCreate();
-      if (fluid) {
-        const t = { duration: 220, easing: 'cubic-bezier(.2,.75,.25,1)' };
-        const m1 = make?.offsetWidth ?? 0; // read before the bar itself starts from its old width
-        rail.classList.add('is-moving'); moving++;
-        rail.animate([{ width: w0 + 'px' }, { width: rail.offsetWidth + 'px' }], t).finished.catch(() => {}).then(() => { if (!--moving) rail.classList.remove('is-moving'); });
-        make?.animate([{ width: m0 + 'px' }, { width: m1 + 'px' }], t);
-        cols.forEach((n, i) => { const dx = x0[i]! - n.getBoundingClientRect().left; if (dx) n.animate([{ transform: 'translateX(' + dx + 'px)' }, { transform: 'none' }], t); });
-      }
       // Whatever measures the window (World's map, the feed's columns) measures again.
       requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
     };
@@ -445,13 +474,16 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
     // ── Names: with the bar collapsed, a place's name stands beside its icon on hover and on keyboard focus.
     const tip = $<HTMLElement>('[data-rail-tip]');
     let tipFor: Element | null = null;
-    const hideTip = () => { tip?.classList.remove('is-on'); tipFor = null; };
+    // The first name waits a moment; while names are being read, the next one is simply there (Apple's menus do the same).
+    let tipAt = -1e9;
+    const hideTip = () => { if (tip?.classList.contains('is-on')) tipAt = performance.now(); tip?.classList.remove('is-on'); tipFor = null; };
     const showTip = (el: HTMLElement) => {
       if (!tip || !desk.matches || !el.dataset.tip) return;
       const always = el.matches('[data-rail-toggle]'), bare = el.matches('[data-rail-create]') && root.dataset.lkMake === 'circle'; // a control with no word of its own beside it
       if (!collapsed() && !always && !bare) return;
       if (el.getAttribute('aria-expanded') === 'true' && !always) return; // its own panel is the answer
       const r = el.getBoundingClientRect();
+      tip.classList.toggle('is-next', performance.now() - tipAt < 300);
       tip.textContent = el.dataset.tip; tip.style.left = Math.round(r.right + 10) + 'px'; tip.style.top = Math.round(r.top + r.height / 2) + 'px';
       tip.classList.add('is-on'); tipFor = el;
     };

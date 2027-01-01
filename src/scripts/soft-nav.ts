@@ -149,7 +149,11 @@ async function go(u: URL, how: 'push' | 'replace' | 'pop', y = 0): Promise<void>
   const me = ++run, root = document.documentElement;
   root.classList.add('is-going');
   claimed = key(u);
+  // The press is seen before the work starts: a page already fetched would otherwise be put in within the same task as the
+  // click, and the mark of where you are would wait for all of it. One frame, and never more than 50 ms (a hidden tab draws none).
+  const seen = how === 'pop' ? null : new Promise<void>((res) => { requestAnimationFrame(() => setTimeout(res)); setTimeout(res, 50); });
   const got = await get(u);
+  await seen;
   if (me !== run) return;
   if (!got) { if (how === 'pop') location.reload(); else if (how === 'replace') location.replace(u.href); else location.assign(u.href); return; }
   const { doc, url } = got;

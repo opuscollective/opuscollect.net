@@ -69,32 +69,47 @@
 @media (min-width: 961px) {
   :is(html[data-look], #_)[data-lk-bar='b'] {
     --bar-bg: color-mix(in oklab, var(--lk-nav) 88%, var(--lk-canvas));
-    --bar-r: 10px;
+    --bar-r: 12px;
+    /* Proportions (docs/sidebar-proportions.md). `--bar-rest` is everything that is not one of the seven rows, so a row can
+       give way in a short window before anything scrolls or the member's row leaves the screen. */
+    --bar-gap: 6px; --bar-group: 22px; --bar-make: 56px; --bar-make-top: 20px; --bar-make-pct: 13%; --bar-make-ic: 26px; --bar-me: 58px; --bar-face: 36px; --bar-me-fs: 15.5px; --bar-at-fs: 13px; --bar-word: 12px; --bar-mark: 32px; --bar-dock: 0px;
+    --bar-rows: 8; /* closed, More is a row of its own over the member's picture */
+    --bar-rest: calc(98px + 5 * var(--bar-gap) + var(--bar-group) + var(--bar-make) + var(--bar-make-top) + var(--bar-me) + var(--bar-dock));
+    &.has-sdock { --bar-dock: 52px; }
     --bar-sel: color-mix(in oklab, var(--lk-text) calc(var(--lk-bSel)), var(--bar-bg));
     --bar-over: color-mix(in srgb, var(--lk-text) 4%, transparent);
     --bar-up: color-mix(in oklab, var(--lk-text) 6%, var(--bar-bg));
     --rail-w: 72px;
-    --rail-row: min(var(--lk-bRow), max(36px, calc((100vh - 226px) / 8)));
+    --rail-row: min(var(--lk-bRow), max(36px, calc((100vh - var(--bar-rest)) / var(--bar-rows))));
     --rail-ink: var(--lk-bWhite); --ibox: var(--lk-bSize); --rail-on: var(--lk-bWOn); --rail-hover: var(--bar-over);
     &:is([data-lk-hue='tile'], [data-lk-hue='tint']) { --ibox: var(--lk-bTileS); }
     /* Halfway between the line icon at rest and its tile, so a name is never far from one or crowded by the other. */
     &[data-lk-hue='opus'] { --ibox: calc((var(--lk-bTileS) + var(--lk-bSize)) / 2); }
-    & #app-rail { background: var(--bar-bg); padding: 8px 12px 10px; font-family: var(--lk-bFont); }
+    /* A surface with a little light on it: a breath brighter at the top, and one fine edge where the page begins. Nothing is
+       behind the bar, so it is not blurred; glass is kept for what floats over the page (Create, More, the names). */
+    & #app-rail { background: linear-gradient(color-mix(in oklab, var(--lk-text) 2%, var(--bar-bg)), var(--bar-bg) 280px); box-shadow: inset -1px 0 0 color-mix(in srgb, var(--lk-text) 4%, transparent); padding: 8px 12px 10px; font-family: var(--lk-bFont); }
 
     /* ---------- rows: an icon's centre never moves, whatever its size and whether the bar is open ---------- */
     & #app-rail .rail__i { border-radius: var(--bar-r); }
     & #app-rail .rail__l { padding-left: 0; margin-left: calc(var(--lk-bGap) + var(--ibox) / 2 - 24px); font-size: var(--lk-bFs); font-weight: var(--lk-bW); letter-spacing: -.006em; }
     & #app-rail:not(.has-panel) .rail__i[aria-current] .rail__l, & #app-rail .rail__i--on .rail__l { font-weight: var(--lk-bWOn); }
-    & #app-rail .rail__i + .rail__i:not(.rail__gap) { margin-top: 1px; }
-    & #app-rail .rail__gap { margin-top: 13px; }
+    & #app-rail .rail__i + .rail__i:not(.rail__gap) { margin-top: var(--bar-gap); }
+    & #app-rail .rail__gap { margin-top: var(--bar-group); }
     & #app-rail .rail__lens, & #app-rail .rail__lens.is-on, & #app-rail:not(.is-drag) .rail__lens { background: var(--bar-sel); border-radius: var(--bar-r); box-shadow: none; }
-    & #app-rail .rail__i:not(.rail__brand):active .rail__ic { transform: scale(.94); }
+    & #app-rail .rail__i:not(.rail__brand):active .rail__ic { transform: scale(.94); transition-duration: 0s; }
+    /* A press is answered in the frame it lands in, before the click: nothing here waits for the pointer to come up. */
+    & #app-rail .rail__i:not(.rail__brand):active { background-color: color-mix(in srgb, var(--lk-text) 9%, transparent); transition-duration: 0s; }
+    & #app-rail .rail__create:active { transform: scale(.95); transition-duration: 0s; }
+    /* The names beside a closed bar: the same material as the menus, arriving from the icon they belong to. */
+    & .rtip { padding: 7px 12px; border-radius: 10px; background: var(--lk-elevated); color: var(--lk-text); box-shadow: var(--lk-inner), 0 0 0 1px var(--lk-divider), 0 8px 24px -10px rgb(0 0 0 / .5); font-family: var(--lk-bFont); font-size: 14px; font-weight: 500; translate: -4px 0; transition: opacity var(--m-hover) var(--m-ease), translate var(--m-hover) var(--m-ease); }
+    & .rtip.is-on { translate: 0 0; }
+    & .rtip.is-next { transition: none; }
 
     /* ---------- the name and the control beside it ---------- */
     & #app-rail .rail__top { height: 56px; margin-bottom: 6px; }
-    & #app-rail .rail__brand .opus-mark { width: 30px; height: auto; }
-    & #app-rail .rail__l.rail__word { margin-left: 3px; font-size: 11.5px; font-weight: 500; letter-spacing: .15em; line-height: 1.3; }
-    & #app-rail .rail__l.rail__word.rail__word--opus { font-size: 22px; font-weight: 600; letter-spacing: -.035em; line-height: 1; }
+    & #app-rail .rail__brand .opus-mark { width: var(--bar-mark); height: auto; }
+    & #app-rail .rail__l.rail__word { margin-left: 3px; font-size: var(--bar-word); font-weight: 500; letter-spacing: .15em; line-height: 1.3; }
+    & #app-rail .rail__l.rail__word.rail__word--opus { margin-left: 4px; font-size: 22px; font-weight: 600; letter-spacing: -.035em; line-height: 1; }
     & #app-rail .rail__tog { width: 34px; height: 34px; margin-right: 3px; color: var(--lk-text3); }
     & #app-rail .rail__pane { display: none; }
 
@@ -111,7 +126,7 @@
     @media (hover: hover) { & #app-rail .rail__create:hover { opacity: 1; filter: none; background: color-mix(in oklab, var(--lk-text) 4%, var(--bar-up)); } }
 
     /* ---------- the member and More ---------- */
-    &[data-lk-make='circle'] #app-rail .rail__create { width: 44px; height: 44px; margin: 14px auto 8px; --bar-up: color-mix(in oklab, var(--lk-text) 9%, var(--bar-bg)); color: var(--h-create) !important; & .rail__create-l { display: none; } }
+    &[data-lk-make='circle'] #app-rail .rail__create { width: var(--bar-make); height: var(--bar-make); border-radius: 50%; margin: var(--bar-make-top) var(--bar-make-x, calc(24px - var(--bar-make) / 2)) 8px; --bar-up: color-mix(in oklab, var(--lk-text) var(--bar-make-pct), var(--bar-bg)); color: var(--h-create) !important; & .rail__create-l { display: none; } & svg.nv { width: var(--bar-make-ic) !important; height: var(--bar-make-ic) !important; } }
     &[data-lk-open='grow'] #app-rail .rail__create svg.nv { rotate: 0deg !important; }
 
     & #app-rail .rail__acct { --acct: transparent; border-radius: 12px; padding: 0; background: var(--acct); transition: background-color var(--m-hover) var(--m-ease); }
@@ -121,10 +136,10 @@
     & #app-rail .rail__acct:has(.rail__more[aria-expanded='true']) { --acct: var(--bar-over); }
     & #app-rail:not(.has-panel) .rail__acct:has(.rail__me[aria-current]) { --acct: var(--bar-sel); }
     & #app-rail:not(.has-panel):has(.rail__me[aria-current]) .rail__lens { opacity: 0; }
-    & #app-rail :is(.rail__me, .rail__me .rail__ic) { height: 50px; }
-    & #app-rail .rail__face { width: 30px; height: 30px; }
-    & #app-rail .rail__me .rail__l { margin-left: 0; padding-left: 0; font-size: 14px; font-weight: var(--lk-wName); }
-    & #app-rail .rail__at { font-size: 12.5px; font-weight: var(--lk-wBody); color: var(--lk-text3); }
+    & #app-rail :is(.rail__me, .rail__me .rail__ic) { height: var(--bar-me); }
+    & #app-rail .rail__face { width: var(--bar-face); height: var(--bar-face); }
+    & #app-rail .rail__me .rail__l { margin-left: 2.5px; padding-left: 0; font-size: var(--bar-me-fs); font-weight: var(--lk-wName); }
+    & #app-rail .rail__at { font-size: var(--bar-at-fs); font-weight: var(--lk-wBody); color: var(--lk-text3); }
     & #app-rail .rail__more { color: var(--lk-text3); }
     & #app-rail .rail__more svg.ri:not(.nv), & #app-rail .rail__more svg.rail__alt { display: none; }
     & #app-rail .rail__more svg.nv.ri { display: block; opacity: 1; }
@@ -185,14 +200,15 @@
 @media (min-width: 1280px) {
   :is(html[data-look], #_)[data-lk-bar='b'] {
     &:not([data-rail='collapsed']) {
-      --rail-w: var(--lk-bWidth);
+      --rail-w: var(--lk-bWidth); --bar-rows: 7; --bar-make-x: auto;
+      &.has-sdock:not(.sdock-min) { --bar-dock: 142px; }
       & #app-rail .rail__n:not([hidden]) { position: static; width: auto; height: auto; margin: 0 12px 0 auto; border-radius: 0; background: none; box-shadow: none !important; font-size: 12.5px; }
       &:is([data-lk-count='badge'], [data-lk-count='pill']) #app-rail .rail__n:not([hidden]) { min-width: 18px; height: 18px; padding: 0 5.5px; border-radius: 9px; background: var(--lk-bRed); font-size: 11px; line-height: 18px; }
       &[data-lk-count='pill'] #app-rail .rail__n:not([hidden]) { background: color-mix(in oklab, var(--lk-text) 11%, var(--bar-bg)); }
       &[data-lk-count='dot'] #app-rail .rail__n:not([hidden]) { width: 8px; height: 8px; margin-right: 16px; border-radius: 50%; background: var(--lk-bRed); font-size: 0; }
       & #app-rail .rail__more { width: 40px; }
       & #app-rail .rail__more .rail__ic { width: 40px; }
-      & #rail-menu:not([hidden]) { left: 12px; bottom: 66px; width: calc(var(--rail-w) - 24px); }
+      & #rail-menu:not([hidden]) { left: 12px; bottom: calc(var(--bar-me) + 16px); width: calc(var(--rail-w) - 24px); }
       /* Centred: the plus and the word stand together in the middle of the bar. */
       &:not([data-lk-make='circle']) #app-rail .rail__create { width: 100%; margin-inline: 0; gap: 7px; }
       /* Round: the disc stands on the icons' centre line and the word on the names'. */
@@ -209,7 +225,15 @@
       & #app-rail .rail__brand { flex: none; width: 48px; height: 50px; }
       & #app-rail .rail__top .rail__brand .rail__ic { opacity: 1 !important; height: 50px; }
       & #app-rail .rail__tog { position: static; inset: auto; width: 48px; height: 40px; margin: 0; opacity: 1; }
-      --rail-row: min(var(--lk-bRow), max(36px, calc((100vh - 302px) / 7)));
+      --rail-row: min(var(--lk-bRow), max(36px, calc((100vh - var(--bar-rest) - 40px) / 8)));
     } }
+  }
+}
+/* ---------- short windows, and a page zoomed in: the quiet space goes first, then the rows, and the member's row never does ---------- */
+@media (min-width: 961px) and (max-height: 640px) {
+  :is(html[data-look], #_)[data-lk-bar='b'] {
+    --bar-gap: 1px; --bar-group: 10px; --bar-make: 42px; --bar-make-top: 10px; --bar-make-ic: 22px; --bar-me: 48px;
+    & #app-rail { padding-bottom: 0; }
+    & #app-rail .rail__acct { position: sticky; bottom: 0; z-index: 2; margin-bottom: 8px; background: linear-gradient(var(--acct), var(--acct)), var(--bar-bg); box-shadow: 0 0 0 8px var(--bar-bg); }
   }
 }
