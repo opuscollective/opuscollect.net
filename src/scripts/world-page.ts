@@ -199,7 +199,7 @@ export async function initWorld(root: HTMLElement) {
   // was scrolled. Coming back with the browser's Back to the same address puts it all back without the arrival flight
   // (the page is reloaded: World is no-store, so the browser keeps no copy of it). Kept for this tab only.
   const BACK_KEY = 'opus.world.back.v1';
-  type Snap = { href: string; at: number; camera: Camera | null; landmark?: boolean; scroll: Record<string, number>; rows?: Record<string, number> };
+  type Snap = { href: string; at: number; camera: Camera | null; landmark?: boolean; view?: View; scroll: Record<string, number>; rows?: Record<string, number> };
   const SCROLLERS: Record<string, () => Element | null> = {
     panel: () => root.querySelector('[data-panel]'), guide: () => root.querySelector('[data-guide]'),
     results: () => root.querySelector('[data-results]'), page: () => document.scrollingElement,
@@ -221,7 +221,7 @@ export async function initWorld(root: HTMLElement) {
     // Each row of portraits keeps its own horizontal place too (by its shelf, e.g. "spec-producer").
     const rows: Record<string, number> = {};
     root.querySelectorAll<HTMLElement>('.prow[data-prow]').forEach((r) => { if (r.scrollLeft > 0) rows[r.dataset.prow!] = Math.round(r.scrollLeft); });
-    try { sessionStorage.setItem(BACK_KEY, JSON.stringify({ href: here(), at: Date.now(), camera: map?.getCamera() ?? camera, landmark: landmarkOpen, scroll, rows } satisfies Snap)); } catch { /* private mode */ }
+    try { sessionStorage.setItem(BACK_KEY, JSON.stringify({ href: here(), at: Date.now(), camera: map?.getCamera() ?? camera, landmark: landmarkOpen, view, scroll, rows } satisfies Snap)); } catch { /* private mode */ }
   });
   /** Put each list back where it was, once its content is drawn; stops as soon as the member scrolls themselves. */
   function restoreScroll() {
@@ -304,8 +304,8 @@ export async function initWorld(root: HTMLElement) {
   // A member's home (/world) opens centred, as one column: the hello, the search, then the directory (Bogo 2026-11-29).
   // The map is one tap away in the view switch, and a view they pick here is remembered for home on its own.
   // Phones open on the content (people, studios, sessions); the map is one tap away, full screen, and is never the
-  // opening view unless a link asked for it (Bogo 2026-12-12: "mobile World should make that world feel within reach").
-  let view: View = fit((['map', 'split', 'list'] as const).find((v) => v === askedView) ?? (mobile.matches ? 'list' : readPref()[device()]));
+  // opening view unless a link asked for it, or Back returns to it (Bogo 2026-12-12: "mobile World should make that world feel within reach").
+  let view: View = fit((['map', 'split', 'list'] as const).find((v) => v === askedView) ?? (mobile.matches ? restore?.view ?? 'list' : readPref()[device()]));
 
   function setView(v: View, save = true) {
     v = fit(v);

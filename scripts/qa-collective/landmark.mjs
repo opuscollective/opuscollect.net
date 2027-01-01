@@ -37,6 +37,8 @@ await Promise.all([(async () => {
   await p.locator('.lm__m').tap(); await p.waitForTimeout(400); const c = await p.locator('.lm__in').boundingBox();
   ok(c.x >= 0 && c.x + c.width <= 390 && c.y > 50 && c.y + c.height < 620, 'phone: the card fits above the sheet ' + JSON.stringify(c));
   ok(await p.evaluate(() => getComputedStyle(document.querySelector('.lm__air')).animationName === 'none'), 'reduced motion: still');
+  await p.locator('.lm__go').tap(); await p.waitForURL('**/collective'); await p.waitForTimeout(700); await p.goBack(); await p.waitForTimeout(3500);
+  ok(await p.evaluate(() => document.querySelector('.world').dataset.view === 'map') && await shown(p), 'phone: Back returns to the map, card open');
   await p.close();
 })(), (async () => {
   const p = await open(); await p.goto(B + '/world'); await p.waitForTimeout(2500); const box = p.locator('.world [data-search] input').first();
