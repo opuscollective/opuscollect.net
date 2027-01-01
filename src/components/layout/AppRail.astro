@@ -15,7 +15,7 @@ import { HAPPENING_ENABLED, DISCOVER_ENABLED } from '@/lib/features';
 import { DEMOS_ENABLED } from '@/lib/demos';
 import { SOUNDS_ENABLED } from '@/lib/sounds';
 import ThemeSwitch from '../ui/ThemeSwitch.astro';
-import { MEMBER_MORE, NAV_ICONS } from '@/data/site';
+import { MEMBER_MORE, NAV_ICONS, RAIL_BRAND } from '@/data/site';
 import SessionDock from './SessionDock.astro';
 import { FEED_ENABLED, SERVICES_ENABLED } from '@/lib/features';
 import { SCOPES } from '@/lib/discover-search';
@@ -59,9 +59,9 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
 <nav class="rail" id="app-rail" aria-label="Opus" data-rail>
   <span class="rail__lens" aria-hidden="true" data-rail-lens></span>
   <div class="rail__top rail__desk">
-    <a class="rail__i rail__brand" href="/" aria-label="Opus Collective home">
+    <a class="rail__i rail__brand" href="/" aria-label="Opus home">
       <span class="rail__ic"><OpusMark size={30} /></span>
-      <span class="rail__l rail__word wordmark">Opus Collective</span>
+      {RAIL_BRAND === 'opus' ? <span class="rail__l rail__word rail__word--opus">Opus</span> : RAIL_BRAND === 'full' && <span class="rail__l rail__word wordmark">Opus Collective</span>}
     </a>
     <button class="rail__tog" type="button" aria-label="Collapse sidebar" aria-controls="app-rail" aria-expanded="true" data-tip="Expand" data-rail-toggle>
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3.5"/><path class="rail__pane" d="M7 4.500h2.500v15H7A3.500 3.500 0 0 1 3.500 16V8A3.500 3.500 0 0 1 7 4.500z"/><path d="M9.5 4.500v15"/></svg>

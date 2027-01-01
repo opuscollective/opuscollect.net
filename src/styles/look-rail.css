@@ -94,6 +94,7 @@
     & #app-rail .rail__top { height: 56px; margin-bottom: 6px; }
     & #app-rail .rail__brand .opus-mark { width: 30px; height: auto; }
     & #app-rail .rail__l.rail__word { margin-left: 3px; font-size: 11.5px; font-weight: 500; letter-spacing: .15em; line-height: 1.3; }
+    & #app-rail .rail__l.rail__word.rail__word--opus { font-size: 19px; font-weight: 600; letter-spacing: -.03em; line-height: 1; }
     & #app-rail .rail__tog { width: 34px; height: 34px; margin-right: 3px; color: var(--lk-text3); }
     & #app-rail .rail__pane { display: none; }
 

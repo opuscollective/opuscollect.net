@@ -19,6 +19,7 @@ import type { Topology, GeometryCollection } from 'topojson-specification';
 import { hasPoint, type Listing } from '@/types/directory';
 import { sunAt, sunlight, dayAmount } from '@/lib/sun';
 import { GLOBE_LABELS, globeLabelEl } from '@/data/globe-labels';
+import { mountLandmark, type LandmarkOpts } from './world-landmark';
 import { aggregate, levelForZoom, nextZoom, placePoints, type Aggregate, type GeoLevel } from '@/lib/world-geo';
 
 const OFM = 'https://tiles.openfreemap.org';
@@ -188,7 +189,11 @@ export interface WorldMapApi {
   setLive(list: LivePin[], onOpen: (cityId: string) => void): void;
   /** Territory: a soft glow under each city with members, fuller the higher its Opus score level (src/lib/territory.ts). */
   setTerritory(list: TerritoryPin[]): void;
+  /** The Opus Collective landmark's card (src/scripts/world-landmark.ts). The landmark itself is always on the map. */
+  landmark: { open(focus?: boolean): void; close(focus?: boolean): void; isOpen(): boolean };
   zoomOut(): void;
+  /** Straight to a point at a given distance (the playground). */
+  zoomTo(lat: number, lng: number, zoom: number): void;
   /** Frames everything within `km` of a point (the driving-distance pills). */
   frameRadius(lat: number, lng: number, km: number): void;
   /** Back to the whole globe. */
@@ -225,7 +230,7 @@ export async function mountWorldMap(
   el: HTMLElement,
   initial: Listing[],
   cb: MapCallbacks,
-  opts: { padBottom?: number; inset?: () => { left: number; bottom: number }; camera?: Camera | null; pad?: { top: number; bottom: number; left?: number; right?: number } } = {},
+  opts: { padBottom?: number; inset?: () => { left: number; bottom: number }; camera?: Camera | null; pad?: { top: number; bottom: number; left?: number; right?: number }; landmark?: LandmarkOpts } = {},
 ): Promise<WorldMapApi> {
   // Phones get the 2048 px Earth: a 4096 px canvas is near the limit some phone browsers allow.
   const earthP = earthCanvas(el.clientWidth < 700 ? 2048 : 4096).catch((err) => { console.warn('Earth imagery unavailable; showing the plain map.', err); return null; });
@@ -307,7 +312,7 @@ export async function mountWorldMap(
       const c = map.getCenter();
       const reach = map.getZoom() < 2.2 ? 0.42 : 0.2; // cosine of the furthest angle from the centre that still shows
       // Member markers always win; then names in order (continents, oceans, cities), each only where there is room.
-      const taken = [...map.getContainer().querySelectorAll<HTMLElement>('.maplibregl-marker:not(.gl-label), .wm-place span')].map((m) => m.getBoundingClientRect());
+      const taken = [...map.getContainer().querySelectorAll<HTMLElement>('.maplibregl-marker:not(.gl-label):not(.lm), .wm-place span, .lm__m')].map((m) => m.getBoundingClientRect());
       for (const { l, inner } of names) {
         const cos = Math.sin(l.lat * R) * Math.sin(c.lat * R) + Math.cos(l.lat * R) * Math.cos(c.lat * R) * Math.cos((l.lng - c.lng) * R);
         const r = inner.getBoundingClientRect();
@@ -508,7 +513,9 @@ export async function mountWorldMap(
     });
   }
   map.on('zoomend', () => { if (liveList.length) drawLive(); });
+  const landmark = mountLandmark(map, { inset: opts.inset, ...opts.landmark });
   return {
+    landmark,
     setData(ls) { data = ls; refreshData(); },
     flyToCity(lat, lng) {
       stop();
@@ -593,6 +600,7 @@ export async function mountWorldMap(
       const dLat = km / 111, dLng = km / (111 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)));
       map.fitBounds([[lng - dLng, lat - dLat], [lng + dLng, lat + dLat]], { padding: base(), duration: dur(900), essential: true });
     },
+    zoomTo(lat, lng, zoom) { stop(); map.flyTo({ center: [lng, lat], zoom, padding: base(), duration: dur(1100), essential: true }); },
     zoomOut() { stop(); map.easeTo({ zoom: Math.max(homeZoom(), map.getZoom() - 3), duration: dur(800) }); },
     getCenter: () => { const c = map.getCenter(); return { lat: c.lat, lng: c.lng }; },
     getBounds: () => map.getBounds(),
@@ -611,6 +619,6 @@ export async function mountWorldMap(
       if (worldwide && !reduce) spinning = true; // the moveend handler starts the spin
     },
     ready: () => firstIdle,
-    destroy() { clearInterval(sunTimer); window.removeEventListener('opus:theme', onTheme); window.removeEventListener('opus:theme', onTerritoryTheme); window.removeEventListener('opus:motion', onMotionChange); stop(); cancelAnimationFrame(raf); place?.remove(); for (const m of partyMarkers) m.remove(); for (const m of liveMarkers) m.remove(); for (const m of onScreen.values()) m.remove(); map.remove(); },
+    destroy() { landmark.destroy(); clearInterval(sunTimer); window.removeEventListener('opus:theme', onTheme); window.removeEventListener('opus:theme', onTerritoryTheme); window.removeEventListener('opus:motion', onMotionChange); stop(); cancelAnimationFrame(raf); place?.remove(); for (const m of partyMarkers) m.remove(); for (const m of liveMarkers) m.remove(); for (const m of onScreen.values()) m.remove(); map.remove(); },
   };
 }

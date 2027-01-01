@@ -4,6 +4,7 @@
  * Drafts are visible to the owner and to members credited on them (so they can review a request).
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import { GROUPS_ENABLED } from '@/lib/features';
 import Atmosphere from '@/components/ui/Atmosphere.astro';
 import { CREDIT_ROLE_KEYS, MUSIC_ROLE_KEYS, RELEASE_LINK_LABEL, roleLabel, type ReleaseLinkKey } from '@/data/music';
 import { artistLine, formatDate, getVisibleRelease, releaseMeta, type Credit } from '@/server/releases';
@@ -85,7 +86,7 @@ for (const c of crew) for (const role of c.roles) { const l = byRole.get(role) ?
 const roleGroups = [...byRole.entries()].sort((a, b) => (ROLE_ORDER.indexOf(a[0]) + 1 || 99) - (ROLE_ORDER.indexOf(b[0]) + 1 || 99));
 const plural = (role: string, n: number) => (n > 1 && !/s$/.test(role) ? role + 's' : role);
 const featured = shown.filter((c) => !c.trackId && c.role === 'featured-artist');
-const fromClans = r.status === 'published' ? await clansForWork(Astro.locals.runtime.env.DB, r.id).catch(() => []) : [];
+const fromClans = GROUPS_ENABLED && r.status === 'published' ? await clansForWork(Astro.locals.runtime.env.DB, r.id).catch(() => []) : [];
 ---
 <BaseLayout title={`${r.title} · ${by}`} description={`${r.title} by ${by}${r.description ? `. ${r.description.slice(0, 140)}` : ''}`} image={r.coverKey ? mediaUrl(r.coverKey)! : undefined} noindex={r.status !== 'published'}>
   <section class="app">

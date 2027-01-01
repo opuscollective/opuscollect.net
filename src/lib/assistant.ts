@@ -10,6 +10,7 @@
 import { CITIES, citySlug, type City } from '../data/cities.ts';
 import { SPECIALTIES, type Specialty } from '../data/specialties.ts';
 import { TAXONOMY } from '../data/taxonomy.ts';
+import { GROUPS_ENABLED } from './features.ts';
 
 export interface AssistantContext {
   /** Current pathname, e.g. "/world/atlanta". */
@@ -238,7 +239,7 @@ export function respond(input: string, ctx: AssistantContext): Reply {
     const label = studio === 'home' ? 'Home studios' : studio === 'remote' ? 'Remote services' : studio === 'commercial' ? 'Recording studios' : 'Studios';
     return { text: `${label}${where}. Opening World.`, action: { type: 'directory', kind: 'studio', studio, city: city?.name, q: other, verified: verified || undefined } };
   }
-  if (has(t, 'organizations?', 'orgs?', 'labels?', 'record labels?', 'publishers?', 'collectives')) {
+  if (GROUPS_ENABLED && has(t, 'organizations?', 'orgs?', 'labels?', 'record labels?', 'publishers?', 'collectives')) {
     return { text: `Organizations${where}. Opening World.`, action: { type: 'directory', kind: 'organization', city: city?.name, q: other, verified: verified || undefined } };
   }
   const peopleWord = has(t, 'people', 'musicians?', 'members?', 'talent', 'creatives?', 'collaborators?', 'someone', 'anyone');

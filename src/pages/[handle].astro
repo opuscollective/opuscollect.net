@@ -1,4 +1,5 @@
 ---
+import { GROUPS_ENABLED } from '@/lib/features';
 import RecentMark from '@/components/ui/RecentMark.astro';
 import '@/styles/connect.css';
 import { CITIES, citySlug } from '@/data/cities';
@@ -292,7 +293,7 @@ const soundOf = async (): Promise<HeaderSound | null> => {
   const w = [...works, ...creditRows].find((x) => x.id === id);
   return w && !(await knownNoPreview(env, w.id)) ? { src: '', title: w.title, by: w.artist || p.displayName, cover: coverOf(w) ?? '', href: '/r/' + w.id, ms: 30_000, ask: w.id } : null;
 };
-const orgs = fact('orgs') ? clans.map((m) => ({ role: m.roles[0] ? `${m.roles[0]} ${m.roles[0] !== 'Founder' && (m.clan.groupType === 'band' || m.clan.groupType === 'crew') ? 'in' : 'at'}` : 'Member of', name: m.clan.name, href: m.clan.href, photo: m.clan.photo })) : [];
+const orgs = GROUPS_ENABLED && fact('orgs') ? clans.map((m) => ({ role: m.roles[0] ? `${m.roles[0]} ${m.roles[0] !== 'Founder' && (m.clan.groupType === 'band' || m.clan.groupType === 'crew') ? 'in' : 'at'}` : 'Member of', name: m.clan.name, href: m.clan.href, photo: m.clan.photo })) : [];
 const lines: Lines = {
   handle: p.handle, first: p.displayName.split(' ')[0]!, orgs, links: fact('links') ? { ...p.links, spotify: p.links.spotify || artistRow?.href || undefined } : {}, custom: fact('links') ? page.links : [], sound: await soundOf(),
   mutuals: preview || !canList ? { n: 0, people: [] } : { n: shared.mutualCount, people: shared.mutuals.map((m) => ({ name: m.name, photo: m.photo })) },

@@ -2,6 +2,7 @@
  * Musician profiles: read, validate, save, publish, photos.
  * All validation happens here on the server. Public reads never expose private fields.
  */
+import { joinCollective } from './collective';
 import { cleanHighlights } from '@/lib/highlights';
 import { ensurePlace } from './places';
 import { hasInWorld } from './schema';
@@ -296,6 +297,7 @@ export async function saveProfile(env: Env, user: SessionUser, body: SaveInput, 
     await db.prepare('UPDATE profiles SET status = ?, updated_at = ? WHERE id = ?').bind(status, now(), id).run();
     saved.status = status;
     await audit(db, user.id, status === 'published' ? 'profile.published' : 'profile.unpublished', { id });
+    if (status === 'published') await joinCollective(db, user.id);
   }
   return { profile: saved, missing: missingForPublish(saved, user.emailVerified) };
 }
@@ -311,6 +313,7 @@ export async function publishProfile(env: Env, user: SessionUser) {
   if (p.status !== 'published') {
     await db.prepare('UPDATE profiles SET status = ?, updated_at = ? WHERE id = ?').bind('published', now(), p.id).run();
     await audit(db, user.id, 'profile.published', { id: p.id });
+    await joinCollective(db, user.id);
     p.status = 'published';
   }
   return { profile: p, missing: [] as string[] };
