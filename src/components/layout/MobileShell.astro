@@ -76,7 +76,7 @@ const label = root ?? title ?? 'Opus';
     const title = () => {
       io?.disconnect(); io = null;
       t.classList.remove('is-quiet');
-      const h1 = [...document.querySelectorAll<HTMLElement>('main h1')].find((h) => h.offsetWidth > 4 && h.offsetHeight > 4);
+      const h1 = [...document.querySelectorAll<HTMLElement>('main h1, [data-world]:not([data-sessions]) [data-scope]')].find((h) => h.offsetWidth > 4 && h.offsetHeight > 4);
       // Home is the page the mark itself stands for; it needs no name.
       if (t.dataset.label === 'Home') { t.classList.add('is-quiet'); return; }
       if (h1 && 'IntersectionObserver' in window) {
@@ -91,8 +91,10 @@ const label = root ?? title ?? 'Opus';
       seen?.disconnect(); seen = null;
       const world = document.querySelector<HTMLElement>('[data-world]');
       if (!world?.querySelector('[data-sessions-panel]')) return;
-      const name = () => { t.textContent = world.hasAttribute('data-sessions') ? 'Sessions' : (t.dataset.label ?? 'World'); };
-      seen = new MutationObserver(name); seen.observe(world, { attributes: true, attributeFilter: ['data-sessions'] }); name();
+      const name = () => { t.textContent = world.hasAttribute('data-sessions') ? 'Sessions' : (world.querySelector('[data-scope-name]')?.textContent || (t.dataset.label ?? 'World')); };
+      seen = new MutationObserver(name); seen.observe(world, { attributes: true, attributeFilter: ['data-sessions'] });
+      const here = world.querySelector('[data-scope-name]'); if (here) seen.observe(here, { childList: true });
+      name();
     };
     title(); face();
     addEventListener('opus:page', () => { title(); face(); }); // a change of page without a reload

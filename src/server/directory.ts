@@ -9,11 +9,10 @@
  * - Members choose a visibility (city, metro, region, hidden). Only what they chose leaves the server:
  *   a "region" member gets no coordinates and no city; a "hidden" member gets no location at all.
  */
-import { proofLine, sinceIndex } from './page-config';
 import { hasInWorld, hasTable } from './schema';
 import { narrowed } from './identity';
 import { maySee, type VisKey } from '@/lib/profile-identity';
-import { HIRE_ENABLED } from '@/lib/features';
+import { GROUPS_ENABLED, HIRE_ENABLED } from '@/lib/features';
 import { MIN_LOCALITY_GROUP } from '@/data/places';
 import type { MusicianListing, StudioListing, OrganizationListing, Listing, StudioType, StudioVerification, GeoPoint, LocationVisibility } from '@/types/directory';
 import { money } from '@/lib/booking-time';
@@ -25,7 +24,8 @@ import { mediaUrl } from './profiles';
 
 /** Place columns every directory query selects. */
 interface PlaceCols {
-  p_kind: 'metro' | 'locality'; p_name: string; p_region: string | null; p_country: string; p_country_name: string; p_lat: number; p_lng: number;
+  /** Null only for a member who has not given a city. */
+  p_kind: 'metro' | 'locality' | null; p_name: string; p_region: string | null; p_country: string; p_country_name: string; p_lat: number; p_lng: number;
   m_name: string; m_lat: number; m_lng: number; m_region: string | null; locality_count: number | null; location_visibility: LocationVisibility;
 }
 const PLACE_SELECT = `pl.kind AS p_kind, pl.name AS p_name, pl.region AS p_region, pl.country AS p_country, pl.country_name AS p_country_name, pl.lat AS p_lat, pl.lng AS p_lng,
@@ -37,7 +37,8 @@ const PLACE_SELECT = `pl.kind AS p_kind, pl.name AS p_name, pl.region AS p_regio
  */
 export function publicPlace(r: PlaceCols, showOnMap: boolean): { location: GeoPoint; metro?: { name: string; lat: number; lng: number }; onMap: boolean } {
   const vis = r.location_visibility ?? 'city';
-  if (vis === 'hidden') return { location: { city: '', country: '', lat: 0, lng: 0, precision: 'hidden' }, onMap: false };
+  // No city given reads exactly like a city kept private: still listed, never placed.
+  if (vis === 'hidden' || !r.p_kind) return { location: { city: '', country: '', lat: 0, lng: 0, precision: 'hidden' }, onMap: false };
   if (vis === 'region') {
     return { location: { city: '', region: r.m_region ?? undefined, country: r.p_country, countryName: r.p_country_name, lat: 0, lng: 0, precision: 'region' }, onMap: false };
   }
@@ -96,7 +97,7 @@ export async function confirmedOwner(db: D1Database, col: string): Promise<strin
 
 interface Row extends PlaceCols {
   owner_user_id: string; id: string; handle: string; display_name: string; primary_specialty: Specialty; hire_n: number; verification: string;
-  photo_key: string | null; art_key: string | null; credits_n: number; collab_n: number; updated_at: number; show_on_map: number; specialties: string | null; roles_have: string | null; photos_n: number; links_n: number | null; genres: string | null; achievements: string;
+  photo_key: string | null; art_key: string | null; updated_at: number; created_at: number; show_on_map: number; specialties: string | null; roles_have: string | null; photos_n: number; links_n: number | null; genres: string | null; achievements: string;
 }
 
 const firstAchievement = (s: string) => { try { const a = JSON.parse(s) as unknown[]; return typeof a[0] === 'string' ? a[0].slice(0, 120) : undefined; } catch { return undefined; } };
@@ -108,17 +109,14 @@ export async function publicMusicians(db: D1Database, onlyId?: string, hide?: Se
   const confirmed = await confirmedOwner(db, 'profiles.owner_user_id');
   const { results } = await db.prepare(`
     WITH pub AS (
-      SELECT * FROM profiles WHERE status = 'published' AND kind = 'musician' AND place_id IS NOT NULL ${listed} ${confirmed}
+      SELECT * FROM profiles WHERE status = 'published' AND kind = 'musician' ${listed} ${confirmed}
     ),
     counts AS (SELECT place_id, COUNT(*) AS n FROM pub WHERE location_visibility = 'city' GROUP BY place_id)
-    SELECT pub.id, pub.owner_user_id, pub.handle, pub.display_name, pub.primary_specialty, pub.verification, pub.photo_key, pub.updated_at, pub.show_on_map,
+    SELECT pub.id, pub.owner_user_id, pub.handle, pub.display_name, pub.primary_specialty, pub.verification, pub.photo_key, pub.updated_at, pub.created_at, pub.show_on_map,
       pub.location_visibility, pub.achievements,
       (SELECT COUNT(*) FROM services sv WHERE sv.profile_id = pub.id AND sv.active = 1) AS hire_n,
       (SELECT r.cover_key FROM releases r WHERE r.owner_user_id = pub.owner_user_id AND r.status = 'published' AND r.cover_key IS NOT NULL
         ORDER BY COALESCE(r.release_date, '') DESC, r.updated_at DESC LIMIT 1) AS art_key,
-      (SELECT COUNT(DISTINCT c.release_id) FROM release_credits c JOIN releases r ON r.id = c.release_id WHERE c.user_id = pub.owner_user_id AND c.status = 'confirmed' AND r.status = 'published') AS credits_n,
-      (SELECT COUNT(DISTINCT lower(o.name)) FROM release_credits o JOIN releases r ON r.id = o.release_id WHERE r.status = 'published' AND o.status <> 'declined' AND (o.user_id IS NULL OR o.user_id <> pub.owner_user_id)
-         AND o.release_id IN (SELECT mc.release_id FROM release_credits mc WHERE mc.user_id = pub.owner_user_id AND mc.status = 'confirmed')) AS collab_n,
       (SELECT group_concat(specialty) FROM profile_specialties s WHERE s.profile_id = pub.id AND s.is_primary = 0) AS specialties,
       (SELECT group_concat(DISTINCT c.role) FROM release_credits c JOIN releases r ON r.id = c.release_id WHERE c.user_id = pub.owner_user_id AND c.status <> 'declined' AND r.status = 'published') AS roles_have,
       (SELECT COUNT(*) FROM profile_gallery pg WHERE pg.profile_id = pub.id) AS photos_n,
@@ -126,8 +124,8 @@ export async function publicMusicians(db: D1Database, onlyId?: string, hide?: Se
       (SELECT group_concat(genre, '|') FROM profile_genres g WHERE g.profile_id = pub.id) AS genres,
       ${PLACE_SELECT}
     FROM pub
-    JOIN places pl ON pl.id = pub.place_id
-    JOIN places m ON m.id = pl.metro_id
+    LEFT JOIN places pl ON pl.id = pub.place_id
+    LEFT JOIN places m ON m.id = pl.metro_id
     LEFT JOIN counts ON counts.place_id = pub.place_id
     ${onlyId ? 'WHERE pub.id = ?1' : ''}
     ORDER BY pub.updated_at DESC
@@ -135,6 +133,9 @@ export async function publicMusicians(db: D1Database, onlyId?: string, hide?: Se
 
   // A list is drawn for everyone on Opus: a fact its owner keeps to connections or to themselves is not in it.
   const vis = await narrowed(db, onlyId);
+  // When they joined is said to the day, in order within it: nobody reads off the minute someone signed up.
+  const DAY = 86_400_000, joinedOn = new Map<string, number>(), nth = new Map<number, number>();
+  for (const r of [...results].sort((a, b) => a.created_at - b.created_at)) { const d = Math.floor(r.created_at / DAY) * DAY, n = nth.get(d) ?? 0; nth.set(d, n + 1); joinedOn.set(r.id, d + n); }
   return results.filter((r) => !hide?.has(r.owner_user_id)).map((r) => {
     const v = vis.get(r.id), open = (k: VisKey) => !v || maySee(v, k, 'all');
     const pp = publicPlace(r, r.show_on_map !== 0);
@@ -146,8 +147,7 @@ export async function publicMusicians(db: D1Database, onlyId?: string, hide?: Se
       href: `/${r.handle}`,
       photo: mediaUrl(r.photo_key) ?? undefined,
       art: (open('works') && open('credits') && mediaUrl(r.art_key)) || undefined,
-      credits: (open('worksCount') && open('works') && open('credits') && r.credits_n) || undefined,
-      collaborators: (open('collaborators') && open('works') && open('credits') && r.collab_n) || undefined,
+      joined: (open('joined') && joinedOn.get(r.id)) || undefined,
       ...pp,
       primarySpecialty: r.primary_specialty,
       // Only specialties backed by real work show to others (src/lib/specialty-proof.ts); the primary always does.
@@ -250,22 +250,15 @@ export async function publicClans(db: D1Database, onlyId?: string, showSample = 
   }) satisfies OrganizationListing);
 }
 
-/** Adds the proof line ("8 yrs · 12 credits") to people: years from the one KV index, credits from their published works. */
-export async function withProof(env: Env, people: MusicianListing[]): Promise<MusicianListing[]> {
-  const since = await sinceIndex(env.WAITLIST);
-  for (const m of people) { const line = proofLine(since[m.id] ?? 0, m.credits ?? 0, m.collaborators ?? 0); if (line) m.proof = line; }
-  return people;
-}
-
 /** Everything World lists. Pass the viewer so people they blocked, or who blocked them, are left out of lists and counts. */
 export async function directory(env: Env, viewerId?: string | null): Promise<{ listings: Listing[]; includesSample: boolean }> {
   const hide = await hiddenOwners(env, viewerId);
-  const [musicians, studios, clans] = await Promise.all([publicMusicians(env.DB, undefined, hide).then((m) => withProof(env, m)), publicStudios(env.DB, undefined, hide), publicClans(env.DB, undefined, sampleAllowed(env)).catch(() => [])]);
+  const [musicians, studios, clans] = await Promise.all([publicMusicians(env.DB, undefined, hide), publicStudios(env.DB, undefined, hide), GROUPS_ENABLED ? publicClans(env.DB, undefined, sampleAllowed(env)).catch(() => []) : []]);
   const real: Listing[] = [...musicians, ...studios, ...clans];
   // Sample listings are only ever added outside production, and each one is labeled "Sample".
   if (env.SHOW_SAMPLE_DATA === '1' && env.SITE_ENV !== 'production') {
     const { SAMPLE_LISTINGS } = await import('@/data/sample-world');
-    return { listings: [...real, ...SAMPLE_LISTINGS], includesSample: true };
+    return { listings: [...real, ...SAMPLE_LISTINGS.filter((l) => GROUPS_ENABLED || l.kind !== 'organization')], includesSample: true };
   }
   return { listings: real, includesSample: false };
 }

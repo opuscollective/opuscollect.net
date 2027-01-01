@@ -25,6 +25,14 @@ export const SITE = {
   location: 'Birmingham, AL',
 };
 
+/**
+ * What stands at the top of a member's side bar, beside the monogram (Bogo 2026-12-31: compare four; docs/opus-collective.md).
+ *   'opus'  the monogram and "Opus": where he is heading (2026-12-31), shown before it replaces anything. Flip this on his yes.
+ *   'full'  the stacked OPUS COLLECTIVE wordmark      'mark'  the monogram alone
+ * Closed, every one of them is the monogram alone. The wordmark stays the Collective's: the entrance, sign-in, emails, legal.
+ */
+export const RAIL_BRAND = 'full' as 'opus' | 'full' | 'mark';
+
 export interface NavLink { label: string; href: string; soon?: boolean; external?: boolean; /** Opens the Messages panel instead of navigating (when it is available). */ messages?: boolean; /** Shows the live count of pending connection requests. */ count?: 'requests' }
 export interface NavItem { label: string; href: string; line: string; soon?: boolean; groups: { title?: string; links: NavLink[] }[] }
 
@@ -41,7 +49,6 @@ export const NAV: NavItem[] = [
       { title: 'Explore', links: [
         { label: 'Open the map', href: '/world' },
         { label: 'People', href: '/musicians' },
-        { label: 'Groups', href: '/clans' },
         { label: 'Verified members', href: '/world?verified=1' },
       ] },
       { title: 'Studios', links: [

@@ -1,14 +1,88 @@
 ---
 /**
- * The standalone Opus Collective page is retired. Opus Collective is a Group on Opus now: its catalog and artists
- * are seen inside the group's own page. If that group isn't created yet, visitors land on About.
+ * Opus Collective, the official page (Bogo 2026-12-31). The founding community: everyone who completes their profile is
+ * a member, so there is no join button here. Real numbers only, and a part with nothing true to say is not drawn.
+ * It is an organisation's page, not a person's: no owner, no address, and Birmingham is the city it was founded in.
  */
-import { getClanByHandle } from '@/server/clans';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import VerifiedBadge from '@/components/ui/VerifiedBadge.astro';
+import { COLLECTIVE, factRows } from '@/lib/collective';
+import { plateHtml } from '@/lib/landmark';
+import { portraitHtml, portraitRowHtml } from '@/lib/person';
+import { guideFor, photoSrc, photoSrcset } from '@/data/city-guides';
+import { collectiveFacts, membership, newestMembers } from '@/server/collective';
+import '@/styles/app.css';
+import '@/styles/portraits.css';
+import '@/styles/collective.css';
 export const prerender = false;
 
-const db = Astro.locals.runtime.env.DB;
-// The handle opus-collective is reserved, so the group may carry a suffix: find it by name too.
-const byName = await db.prepare("SELECT p.handle FROM profiles p JOIN clan_details d ON d.profile_id = p.id WHERE lower(p.display_name) = 'opus collective' AND p.status = 'published' ORDER BY p.created_at LIMIT 1").first<{ handle: string }>().catch(() => null);
-const clan = await getClanByHandle(db, byName?.handle ?? 'opus-collective').catch(() => null);
-return Astro.redirect(clan && clan.status === 'published' ? clan.href : '/about', 301);
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/sign-in?next=/collective');
+const env = Astro.locals.runtime.env;
+const [facts, mine, fresh] = await Promise.all([
+  collectiveFacts(env).catch((e) => { console.error('collective facts', e); return null; }),
+  membership(env.DB, user.id).catch((e) => { console.error('collective membership', e); return null; }),
+  newestMembers(env, user.id).catch((e) => { console.error('collective newest', e); return []; }),
+]);
+const rows = facts ? factRows(facts) : [];
+const photo = guideFor('birmingham')?.photo;
+const since = mine?.since ? new Date(mine.since).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'America/Chicago' }) : '';
+const here = facts?.birmingham ?? 0;
 ---
+<BaseLayout title={COLLECTIVE.name} description="The founding community of Opus. Founded in Birmingham, Alabama." noindex>
+  <section class="app">
+    <div class="pg pg--read occ">
+      <header class="occ__top">
+        {photo && (
+          <div class="occ__ph" style={'background:' + photo.tone}>
+            <img src={photoSrc(photo)} srcset={photoSrcset(photo)} sizes="(max-width: 860px) 100vw, 760px" width="1920" height={Math.round(1920 / photo.ratio)} alt={photo.alt} decoding="async" fetchpriority="high" />
+          </div>
+        )}
+        <div class="occ__mark" set:html={plateHtml(0)} />
+        <h1 class="occ__name">{COLLECTIVE.name} <VerifiedBadge size={22} /></h1>
+        <p class="occ__where"><a href="/world/birmingham">{COLLECTIVE.founded.city}, {COLLECTIVE.founded.region}</a><span aria-hidden="true"> · </span>Founding location</p>
+        <p class="occ__line">{COLLECTIVE.line}</p>
+      </header>
+
+      {rows.length > 0 && (
+        <dl class="occ__facts" data-n={rows.length}>
+          {rows.map((r) => (
+            <div>
+              <dt>{r.label}</dt>
+              <dd>{r.href ? <a href={r.href} aria-label={r.value + ' ' + r.label}>{r.value}</a> : r.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      {mine ? (
+        <div class="occ__me">
+          <h2>You’re part of Opus Collective.</h2>
+          <p>{since ? 'Member since ' + since + '. ' : ''}Every creative who completes their profile on Opus is a member.</p>
+        </div>
+      ) : (
+        <div class="occ__me">
+          <h2>Complete your profile to become a member.</h2>
+          <p>That is all it takes.</p>
+          <a class="btn-app" href="/start">Complete profile</a>
+        </div>
+      )}
+
+      {fresh.length > 0 && (
+        <section class="occ__sec">
+          <div class="sec-head"><h2>New members</h2><a class="see-all" href="/world">See all</a></div>
+          <Fragment set:html={portraitRowHtml(fresh.map((p) => portraitHtml({ name: p.name, href: p.href, photo: p.photo, verified: p.verified }, { attrs: 'data-pid="' + p.id + '"' })), { label: 'New members' })} />
+        </section>
+      )}
+
+      <section class="occ__sec occ__city">
+        <div>
+          <h2>Founded in Birmingham</h2>
+          <p>{here > 0 ? (here === 1 ? '1 member is' : here.toLocaleString('en-US') + ' members are') + ' based there today.' : 'Where Opus began.'}</p>
+        </div>
+        <a class="btn-app btn-app--quiet btn-app--sm" href="/world/birmingham">Explore the city</a>
+      </section>
+      {photo && <p class="occ__credit">Photo by <a href={photo.creditUrl} target="_blank" rel="noopener">{photo.credit}</a></p>}
+    </div>
+  </section>
+</BaseLayout>

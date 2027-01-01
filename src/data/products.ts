@@ -15,9 +15,8 @@ export const PRODUCTS: Record<string, ProductDef> = {
     items: [
       { key: 'map', label: 'Map', href: '/world' },
       // Happening is off for now (Bogo 2026-12-04, HAPPENING_ENABLED in src/lib/features.ts); its entry was here.
-      // People, Groups and Studios are also the category pills inside the map; "People" lived here too and dropped the
+      // People and Studios are also the category pills inside the map; "People" lived here too and dropped the
       // visitor's city, so it is the pill only now (checklist 2026-11-24; the wider navigation is Bogo's pending decision).
-      { key: 'clans', label: 'Groups', href: '/clans' },
       { key: 'cities', label: 'My Cities', href: '/world/cities' },
       { key: 'studios', label: 'Studios', href: '/studios' },
       { key: 'list-studio', label: 'List your studio', href: '/business' },

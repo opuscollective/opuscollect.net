@@ -32,7 +32,7 @@ export function dropOldDrafts() {
 }
 /** Signing out clears every member's row on this device, and what the heartbeat kept about their presence. */
 export function clearRecent() {
-  try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && (k.startsWith('opus.recent.v1.') || k.startsWith('opus.presence.') || k.startsWith('opus.msg.draft.') || k.startsWith('opus.draft.') || k.startsWith('opus.qa.'))) localStorage.removeItem(k); } } catch { /* private mode */ }
+  try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && (k.startsWith('opus.recent.v1.') || k.startsWith('opus.presence.') || k.startsWith('opus.msg.draft.') || k.startsWith('opus.draft.') || k.startsWith('opus.qa.') || k.startsWith('opus.world.open') || k.startsWith('opus.world.towns.') || k.startsWith('opus.world.from.'))) localStorage.removeItem(k); } sessionStorage.removeItem('opus.world.back.v1'); } catch { /* private mode */ }
   void dropFile(); // and audio on its way to the upload page
 }
 export function noteRecent() {
