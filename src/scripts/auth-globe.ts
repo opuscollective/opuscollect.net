@@ -6,12 +6,12 @@
  * idle. Whenever it can't or shouldn't run (no WebGL, data saving, motion reduced or off, a lost context) the picture
  * stays. Paused while the tab is hidden or the planet is scrolled away.
  */
-import { AIR, FRAG, SCENES, SIDE, VERT } from '@/lib/auth-earth';
+import { AIR, SCENES, SIDE } from '@/lib/auth-earth';
+import { planet } from '@/scripts/planet';
 
 const TURN = 2_400_000, CLOUDS = 5_400_000, BREATH = 84_000, FRAME = 40; // one turn, the clouds' lead, one breath of light, about 25 frames a second
 
 const idle = (fn: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(fn, { timeout: 2000 }) : setTimeout(fn, 400));
-const load = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.decoding = 'async'; i.onload = () => ok(i); i.onerror = no; i.src = src; });
 
 export function mountAuthGlobe(canvas: HTMLCanvasElement) {
   if (canvas.dataset.on !== undefined) return; // this page's scripts can run again (auth-soft.ts); the planet is one
@@ -23,32 +23,8 @@ export function mountAuthGlobe(canvas: HTMLCanvasElement) {
   if (document.readyState === 'complete') start(); else addEventListener('load', start, { once: true });
 
   async function run() {
-    const gl = canvas.getContext('webgl', { premultipliedAlpha: true, antialias: false, alpha: true, depth: false, powerPreference: 'low-power' });
-    if (!gl) return;
-    const sh = (type: number, src: string) => { const s = gl.createShader(type)!; gl.shaderSource(s, src); gl.compileShader(s); return s; };
-    const prog = gl.createProgram()!;
-    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG)); gl.linkProgram(prog);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return;
-    const size = matchMedia('(min-width: 960px)').matches && gl.getParameter(gl.MAX_TEXTURE_SIZE) >= 4096 ? 4096 : 2048;
-    const imgs = await Promise.all([load(`/images/earth/auth-day-${size}.webp`), load(`/images/earth/auth-night-${size}.webp`), load(`/images/earth/auth-cloud-${size / 2}.webp`), load(`/images/earth/auth-cap-${size / 2}.webp`)]);
-    gl.useProgram(prog);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-    const loc = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    // The surface is seen almost edge-on near the horizon: without this it smears there.
-    const fine = gl.getExtension('EXT_texture_filter_anisotropic');
-    imgs.forEach((img, i) => {
-      gl.activeTexture(gl.TEXTURE0 + i);
-      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, gl.LUMINANCE, gl.UNSIGNED_BYTE, img);
-      gl.generateMipmap(gl.TEXTURE_2D);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      if (fine) gl.texParameterf(gl.TEXTURE_2D, fine.TEXTURE_MAX_ANISOTROPY_EXT, 8);
-    });
-    const U = (n: string) => gl.getUniformLocation(prog, n);
-    const uPose = U('pose'), uSun = U('sun'), uLook = U('look'), uDrift = U('drift'), uLight = U('light'), uPx = U('px'), uBox = U('box');
-    gl.uniform1i(U('day'), 0); gl.uniform1i(U('night'), 1); gl.uniform1i(U('cloud'), 2); gl.uniform1i(U('cap'), 3); gl.uniform1f(U('fine'), 1);
+    const paint = await planet(canvas);
+    if (!paint) return;
 
     const host = canvas.parentElement!, frame = host.closest<HTMLElement>('.au')!;
     let raf = 0, last = 0, began = 0, seen = true, dead = false, stale = true;
@@ -79,14 +55,9 @@ export function mountAuthGlobe(canvas: HTMLCanvasElement) {
       if (!view || dead) return;
       const on = t - began, s = scene, breath = Math.sin((on / BREATH) * Math.PI * 2), u = Math.min(Math.max((t - swell) / 2600, 0), 1);
       const more = 1 + 0.32 * Math.sin(Math.PI * Math.pow(u, 0.55));
-      gl.viewport(0, 0, canvas.width, canvas.height);
-      gl.uniform4f(uBox, view.x, view.y, view.w, view.h); gl.uniform1f(uPx, view.px);
-      gl.uniform1f(uLight, root.dataset.theme === 'light' ? 1 : 0);
-      gl.uniform3f(uPose, s.pose[0] + (on / TURN) * Math.PI * 2, s.pose[1], s.pose[2]);
-      gl.uniform3f(uSun, s.sun[0] + 0.05 * breath, s.sun[1], s.sun[2]);
-      gl.uniform4f(uLook, s.look[0] * (1 + 0.05 * breath) * more, s.look[1], s.look[2], s.look[3] * more);
-      gl.uniform1f(uDrift, on / CLOUDS);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      paint({ box: [view.x, view.y, view.w, view.h], px: view.px, light: root.dataset.theme === 'light', drift: on / CLOUDS,
+        pose: [s.pose[0] + (on / TURN) * Math.PI * 2, s.pose[1], s.pose[2]], sun: [s.sun[0] + 0.05 * breath, s.sun[1], s.sun[2]],
+        look: [s.look[0] * (1 + 0.05 * breath) * more, s.look[1], s.look[2], s.look[3] * more] });
     };
     const loop = (t: number) => { if (t - last >= FRAME - 4) { last = t; draw(t); } raf = requestAnimationFrame(loop); };
     // Coming back to the tab continues from where the planet was, never from a jump ahead.
