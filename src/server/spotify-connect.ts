@@ -14,7 +14,7 @@
  */
 import type { AstroCookies } from 'astro';
 import { finishPlan, pkceChallenge, pkceVerifier, refusal, returnPlan, safeNext, spotifyWhoIs, type Refusal } from '@/lib/connected';
-import { claim, gate, promoteIfAdmin, spend } from './access';
+import { claim, gate, makeAccount, promoteIfAdmin, spend } from './access';
 import { ctxFrom, sendConfirmCode } from './auth';
 import { holdLink, readConnections, ownerOf, providerOn, saveLink } from './connected';
 import { recordConsent } from './consent';
@@ -117,7 +117,7 @@ export async function completeJoin(env: Env, cookies: AstroCookies, request: Req
   const invite = await gate(env, cookies, email);
   await claim(env, invite);
   const userId = randomId(), t = now();
-  await db.prepare('INSERT INTO users (id, email, password_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?)').bind(userId, email, await hashPassword(randomId(32)), t, t).run();
+  await makeAccount(env, invite, { id: userId, email, hash: await hashPassword(randomId(32)) });
   await recordConsent(env, userId, 'spotify');
   await audit(db, userId, 'account.created', { via: 'spotify' });
   await spend(env, cookies, userId, invite);

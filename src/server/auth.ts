@@ -3,7 +3,7 @@
  * account deletion. Every function validates input on the server; nothing trusts the browser.
  */
 import { recordConsent, requireConsent } from './consent';
-import { claim, earlyAccess, gate, INVITE_NEEDED, promoteIfAdmin, spend, unclaim } from './access';
+import { claim, earlyAccess, gate, INVITE_NEEDED, makeAccount, promoteIfAdmin, spend } from './access';
 import { isRevoked } from './revoke';
 import { readMedia } from '@/lib/mediums';
 
@@ -109,14 +109,11 @@ export async function register(ctx: Ctx, body: { email?: unknown; password?: unk
   await claim(ctx.env, invite);
 
   const id = randomId();
-  const t = now();
   // The unique index on email decides between two sign-ups with the same address at once; the loser's place on the
   // invitation is given back, so a single-use link is never burned without an account.
   try {
-    await db.prepare('INSERT INTO users (id, email, password_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
-      .bind(id, email, await hashPassword(password), t, t).run();
+    await makeAccount(ctx.env, invite, { id, email, hash: await hashPassword(password) });
   } catch (e) {
-    await unclaim(ctx.env, invite);
     if (/UNIQUE/i.test(String((e as Error)?.message ?? e))) throw new HttpError(409, 'An account with this email already exists. Try signing in or resetting your password.', 'email');
     throw e;
   }

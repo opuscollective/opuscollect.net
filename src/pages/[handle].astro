@@ -4,6 +4,7 @@ import RecentMark from '@/components/ui/RecentMark.astro';
 import '@/styles/connect.css';
 import { CITIES, citySlug } from '@/data/cities';
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import { bannerArt } from '@/lib/banner-art';
 import ProfileTop, { type Stat } from '@/components/profile/ProfileTop.astro';
 import ProfileLines from '@/components/profile/ProfileLines.astro';
 import ProfileTabs from '@/components/profile/ProfileTabs.astro';
@@ -276,6 +277,7 @@ const topStatus = canvas ? (availShown ? { label: availShown.statusLabel, on: av
 const topStatuses = ownAvail ? (Object.keys(AVAIL_STATUS) as (keyof typeof AVAIL_STATUS)[]).map((k) => ({ key: k, label: AVAIL_STATUS[k], hint: AVAIL_STATUS_HINT[k], on: k === ownAvail.status })) : [];
 // With no banner the page stands in the light of their work, unless they switched it off.
 const stageLight = more.look.light === 'none' ? null : ownCover ?? ownPhoto;
+const stageArt = banner || more.look.light === 'none' ? undefined : bannerArt(p.id);
 // What is true right now: a Session, else the status they set for their connections (src/server/online.ts).
 const alertsOn = rel?.state === 'connected' && (await alertsReady(env.DB));
 const said = viewer && !live && p.status === 'published' && (ownerReal ? preview !== 'all' : rel?.state === 'connected') ? await onlineNow(env, viewer).catch(() => null) : null;
@@ -334,7 +336,7 @@ const FIRST = '(function(){var h=location.hash.slice(1).toLowerCase(),o={photos:
     <div class:list={['op', { 'has-banner': !!banner }]} data-who={p.handle}>
       <ProfileTop name={p.displayName} handle={p.handle} pid={p.id} verified={p.verification === 'verified'} own={isOwner} canvas={canvas}
         face={hero ? { src: hero, art: !ownPhoto } : null}
-        stage={banner ? { kind: 'banner', src: banner, style: bannerStyle(page.bannerY, more.look), dim: more.look.dim } : stageLight ? { kind: 'light', src: stageLight } : null}
+        stage={banner ? { kind: 'banner', src: banner, style: bannerStyle(page.bannerY, more.look), dim: more.look.dim } : stageLight ? { kind: 'light', src: stageLight } : null} art={stageArt}
         roles={roles} place={where ? { label: where, href: worldCity ? cityHref(worldCity) : undefined, title: worldCity ? `${worldCity} in World` : undefined } : null}
         stats={topStats} status={topStatus} statuses={topStatuses} note={followsYou && !isOwner ? 'Follows you' : undefined}
         bio={headBio} bioKind={bio ? 'bio' : 'tagline'}>

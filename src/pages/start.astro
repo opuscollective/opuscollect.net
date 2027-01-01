@@ -30,7 +30,7 @@ const name = p?.displayName ?? (await arrivedName(env, user.id).catch(() => ''))
 const missing = p ? missingForPublish(p, true) : [];
 const stage = due ? 'welcome' : !p ? 'who' : missing.length ? 'what' : user.emailVerified ? 'where' : 'confirm';
 const gated = earlyAccess(env);
-const canInvite = !gated || (await invitesLeft(env.DB, user).catch(() => 0)) > 0 || p?.status !== 'published';
+const canInvite = !gated || (await invitesLeft(env, user).catch(() => 0)) > 0 || p?.status !== 'published';
 const state = {
   stage, verified: user.emailVerified, name, handle: p?.handle ?? '', photo: p?.photoKey ? mediaUrl(p.photoKey) : '', gated,
   roles: p ? [p.primarySpecialty, ...p.specialties.filter((s) => s !== p.primarySpecialty)] : [], place: p?.placeId ?? '', uid: user.id, vis: p?.locationVisibility ?? 'city', arrival: due, home: MEMBER_LANDING,

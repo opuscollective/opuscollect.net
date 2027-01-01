@@ -44,7 +44,7 @@ dialog.pov:focus-visible { outline: none; }
 :is(.pov__stage, .fpg--one) :is(.fa__cur, .fa__tot) { grid-area: cur; display: inline; align-self: start; margin-top: 10px; font-size: 14px; text-align: left; } :is(.pov__stage, .fpg--one) .fa__tot { grid-area: tot; text-align: right; }
 :is(.pov__stage, .fpg--one) .fa__bars:is(.fa__bars--w, .fa__bars--n) { display: none; }
 :is(.pov__stage, .fpg--one) .fa__bars--x { display: block; }
-:is(.pov__stage, .fpg--one) .fa__bars path { stroke-width: 2; }
+:is(.pov__stage, .fpg--one) .fa__bars path { stroke-width: 1.75; }
 /* A phone: 160 strokes would close up into a block, and the play control has to stand above the tab bar. */
 @media (max-width: 640px) {
   .fpg--one .fa { gap: 18px; } .fpg--one .fa__t { gap: 14px; }

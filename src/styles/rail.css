@@ -59,7 +59,7 @@
   #app-rail .rail__brand { flex: 1; min-width: 0; height: 56px; margin: 0; color: var(--text); border-radius: 12px; }
   #app-rail .rail__brand .rail__ic { height: 56px; transition: opacity var(--m-hover) var(--m-ease); }
   #app-rail .rail__l.rail__word { padding-left: 2px; font-size: 11.5px; font-weight: 500; letter-spacing: 0.17em; line-height: 1.32; white-space: normal; width: min-content; }
-  #app-rail .rail__l.rail__word.rail__word--opus { font-size: 22px; font-weight: 600; letter-spacing: -.035em; line-height: 1; }
+  #app-rail .rail__l.rail__word.rail__word--opus { font-size: 19px; font-weight: 600; letter-spacing: .1em; line-height: 1; white-space: nowrap; }
   #app-rail .rail__tog { flex: none; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--text-3); cursor: pointer; transition: color var(--m-hover) var(--m-ease), background-color var(--m-hover) var(--m-ease), opacity var(--m-hover) var(--m-ease); }
   #app-rail .rail__tog svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
   @media (hover: hover) { #app-rail .rail__tog:hover { color: var(--text); background: var(--rail-hover); } }
