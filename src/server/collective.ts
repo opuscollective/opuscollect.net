@@ -7,6 +7,8 @@
  */
 import { COLLECTIVE, type CollectiveFacts } from '../lib/collective.ts';
 import { confirmedOwner, hiddenOwners, revokedOwners } from './directory.ts';
+import { narrowed } from './identity.ts';
+import { maySee } from '../lib/profile-identity.ts';
 import { hasInWorld, hasTable } from './schema.ts';
 import { population } from './population.ts';
 import { liveStatus } from './status.ts';
@@ -101,9 +103,10 @@ export async function collectiveFacts(env: Env, t = Date.now()): Promise<Collect
 export interface NewMember { id: string; name: string; href: string; photo: string | null; verified: boolean }
 /** The newest people listed, for the page's one row of faces. Nobody blocked either way, and not the reader. */
 export async function newestMembers(env: Env, viewerId: string, max = 12): Promise<NewMember[]> {
-  const hide = new Set(await hiddenOwners(env, viewerId)); hide.add(viewerId);
+  const [out, vis] = await Promise.all([hiddenOwners(env, viewerId), narrowed(env.DB)]), hide = new Set(out); hide.add(viewerId);
   const { results } = await env.DB.prepare(`SELECT p.id, p.handle, p.display_name, p.photo_key, p.verification FROM profiles p
-    WHERE ${await listed(env.DB)} ORDER BY p.created_at DESC LIMIT ?2`).bind(JSON.stringify([...hide]), max)
+    WHERE ${await listed(env.DB)} ORDER BY p.created_at DESC LIMIT ?2`).bind(JSON.stringify([...hide]), max * 3)
     .all<{ id: string; handle: string; display_name: string; photo_key: string | null; verification: string | null }>();
-  return results.map((r) => ({ id: r.id, name: r.display_name, href: '/' + r.handle, photo: mediaUrl(r.photo_key) ?? null, verified: r.verification === 'verified' }));
+  // Someone who keeps the day they joined to themselves is not shown as new.
+  return results.filter((r) => { const v = vis.get(r.id); return !v || maySee(v, 'joined', 'all'); }).slice(0, max).map((r) => ({ id: r.id, name: r.display_name, href: '/' + r.handle, photo: mediaUrl(r.photo_key) ?? null, verified: r.verification === 'verified' }));
 }

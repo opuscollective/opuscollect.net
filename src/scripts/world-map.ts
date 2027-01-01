@@ -20,7 +20,7 @@ import { hasPoint, type Listing } from '@/types/directory';
 import { sunAt, sunlight, dayAmount } from '@/lib/sun';
 import { GLOBE_LABELS, globeLabelEl } from '@/data/globe-labels';
 import { mountLandmark, type LandmarkOpts } from './world-landmark';
-import { aggregate, levelForZoom, nextZoom, placePoints, type Aggregate, type GeoLevel } from '@/lib/world-geo';
+import { aggregate, levelForZoom, type Aggregate, type GeoLevel } from '@/lib/world-geo';
 
 const OFM = 'https://tiles.openfreemap.org';
 
@@ -171,7 +171,6 @@ export interface WorldMapApi {
   setData(listings: Listing[]): void;
   /** Resolves when the camera has settled on the city (or after a few seconds at most). */
   flyToCity(lat: number, lng: number): Promise<void>;
-  flyToListing(l: Listing): void;
   /** Pan just enough to bring a listing into view, without changing the zoom the visitor chose. */
   ensureVisible(l: Listing): void;
   setActive(id: string | null): void;
@@ -218,9 +217,12 @@ export interface PartyPin { id: string; href: string; title: string; host: strin
 
 export interface MapCallbacks {
   onSelect: (id: string) => void;
-  onMove: () => void;
-  /** A grouped marker (country, region, metro or cluster) was opened. */
-  onGroup?: (name: string | null) => void;
+  /** The camera came to rest. `byHand`: a person moved it (never the slow turn of the globe, or a flight Opus started). */
+  onMove: (byHand: boolean) => void;
+  /** One city's marker was opened. */
+  onCity: (p: { name: string; lat: number; lng: number }) => void;
+  /** A marker holding several cities was opened: the map goes closer, the list stays. */
+  onGroup?: () => void;
 }
 
 export async function mountWorldMap(
@@ -273,19 +275,11 @@ export async function mountWorldMap(
   const groups = new Map<string, Aggregate>();
   function toGeo(): GeoJSON.FeatureCollection {
     groups.clear();
-    if (level === 'place') {
-      return {
-        type: 'FeatureCollection',
-        features: placePoints(data).map((p) => ({
-          type: 'Feature', properties: { id: p.id, kind: p.kind, approx: p.approx, n: p.kind === 'musician' ? 1 : 0 }, geometry: { type: 'Point', coordinates: [p.lng, p.lat] },
-        })),
-      };
-    }
     const aggs = aggregate(data, level);
     for (const a of aggs) groups.set(a.key, a);
     return {
       type: 'FeatureCollection',
-      features: aggs.map((a) => ({ type: 'Feature', properties: { agg: a.key, n: a.count }, geometry: { type: 'Point', coordinates: [a.lng, a.lat] } })),
+      features: aggs.map((a) => ({ type: 'Feature', properties: { agg: a.key, ks: a.key + '\n' }, geometry: { type: 'Point', coordinates: [a.lng, a.lat] } })),
     };
   }
 
@@ -339,7 +333,7 @@ export async function mountWorldMap(
   // Groups that would overlap on screen merge into one count (summed), then split as you zoom in.
   map.addSource('listings', {
     type: 'geojson', data: toGeo(), cluster: true, clusterRadius: 46, clusterMaxZoom: 13,
-    clusterProperties: { n: ['+', ['get', 'n']] },
+    clusterProperties: { ks: ['concat', ['get', 'ks']] },
   });
   // Invisible layer so querySourceFeatures has something to read; markers are HTML for full styling control.
   map.addLayer({ id: 'listings-hit', type: 'circle', source: 'listings', paint: { 'circle-radius': 0, 'circle-opacity': 0 } });
@@ -349,48 +343,57 @@ export async function mountWorldMap(
   let onScreen = new Map<string, maplibregl.Marker>();
   let active: string | null = null;
   let hover: string | null = null;
-  const size = (n: number) => String(Math.round(Math.min(54, 28 + Math.sqrt(n) * 3.6)));
+  let byId = new Map(data.map((l) => [l.id, l]));
+  let placeName = '';
+  /** Who each marker on screen stands for, so the chosen or pointed-at person lights up the marker they are in. */
+  const held = new Map<string, Set<string>>();
+  const attr = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  /**
+   * People are the markers (Bogo 2027-01-01): one person is their own picture, several are up to three overlapping pictures
+   * and how many they are. A city's people always stand together on the city's own point, at every zoom: nobody is ever
+   * given a spot of their own inside it. A place with only studios is a square, so the two never look alike.
+   */
+  function faces(ids: string[], count: number): string {
+    const all = ids.map((id) => byId.get(id)).filter((l): l is Listing => !!l), people = all.filter((l) => l.kind === 'musician');
+    const from = people.length ? people : all, pic = (l: Listing) => l.photo ?? (l.kind === 'musician' ? l.art : undefined) ?? '';
+    const top = [...from].sort((a, b) => Number(!!pic(b)) - Number(!!pic(a)) || a.id.localeCompare(b.id)).slice(0, 3);
+    return `<span class="wm__f${people.length ? '' : ' wm__f--sq'}">${top.map((l) => `<i${pic(l) ? ` style="background-image:url(&quot;${attr(encodeURI(decodeURI(pic(l))))}&quot;)"` : ' class="is-blank"'}></i>`).join('')}</span>${count > 1 ? `<b>${count.toLocaleString('en-US')}</b>` : ''}`;
+  }
 
   type SrcFeature = ReturnType<typeof map.querySourceFeatures>[number];
-  function makeEl(f: SrcFeature): HTMLElement {
+  function makeEl(f: SrcFeature, key: string): HTMLElement {
     const p = f.properties as Record<string, unknown>;
     const btn = document.createElement('button');
     btn.type = 'button';
     const at = (f.geometry as GeoJSON.Point).coordinates as [number, number];
-    if (p.cluster) {
-      const n = Number(p.n || p.point_count);
-      btn.className = 'wm wm--cluster';
-      btn.style.setProperty('--s', size(n));
-      btn.innerHTML = '<span>' + n + '</span>';
-      btn.setAttribute('aria-label', n + ' here. Zoom in');
-      btn.addEventListener('click', async (e) => {
-        e.stopPropagation(); stop();
-        const src = map.getSource('listings') as GeoJSONSource;
-        const z = await src.getClusterExpansionZoom(Number(p.cluster_id));
-        map.easeTo({ center: at, zoom: Math.min(z + 0.4, 16), duration: dur(700) });
-        cb.onGroup?.(null);
-      });
-    } else if (p.agg) {
-      const a = groups.get(String(p.agg))!;
-      btn.className = 'wm wm--agg wm--' + a.level;
-      btn.dataset.agg = a.key;
-      btn.style.setProperty('--s', size(a.count));
-      btn.innerHTML = '<span>' + a.count + '</span><em>' + a.name.replace(/[&<>"]/g, '') + '</em>';
-      btn.setAttribute('aria-label', a.count + ' in ' + a.name + '. Show them');
+    const gs = (p.cluster ? String(p.ks).split('\n') : [String(p.agg)]).map((k) => groups.get(k)).filter((a): a is Aggregate => !!a);
+    const ids = gs.flatMap((a) => a.ids);
+    held.set(key, new Set(ids));
+    btn.className = 'wm wm--g';
+    const cities = [...new Map(gs.flatMap((a) => a.cities).map((c) => [c.lat + ',' + c.lng, c])).values()];
+    const people = ids.some((id) => byId.get(id)?.kind === 'musician');
+    const n = gs.reduce((t, a) => t + (people && !a.people ? 0 : a.count), 0);
+    const only = ids.length === 1 && n < 2 ? byId.get(ids[0]!) : undefined, one = gs.length === 1 ? gs[0]! : null, city = cities.length === 1 ? cities[0]! : null;
+    btn.innerHTML = faces(ids, n) + (!only && (city || one) ? `<em>${attr(city?.name ?? one!.name)}</em>` : '');
+    if (only) {
+      btn.dataset.id = only.id;
+      btn.setAttribute('aria-label', `${only.name}, ${only.location.city || only.location.region || ''}. Open preview`);
+      btn.addEventListener('click', (e) => { e.stopPropagation(); stop(); cb.onSelect(only.id); });
+    } else if (city) {
+      const c = city;
+      btn.dataset.city = c.name;
+      btn.setAttribute('aria-label', `${n} in ${c.name}. Open ${c.name}`);
+      btn.addEventListener('click', (e) => { e.stopPropagation(); stop(); cb.onCity(c); });
+    } else {
+      btn.setAttribute('aria-label', `${n} ${one ? `in ${one.name}` : 'around here'}. Move closer`);
       btn.addEventListener('click', (e) => {
         e.stopPropagation(); stop();
-        const [w, s, ea, n] = a.bounds;
-        const z = nextZoom(a.level);
-        if (ea - w < 0.05 && n - s < 0.05) map.flyTo({ center: [a.lng, a.lat], zoom: z, duration: dur(900), essential: true });
-        else map.fitBounds([[w, s], [ea, n]], { padding: 90, maxZoom: z, duration: dur(900) });
-        cb.onGroup?.(a.name);
+        const w = Math.min(...gs.map((a) => a.bounds[0])), s = Math.min(...gs.map((a) => a.bounds[1])), ea = Math.max(...gs.map((a) => a.bounds[2])), no = Math.max(...gs.map((a) => a.bounds[3]));
+        // Closer every time, even when the group already fills the view.
+        const fit = map.cameraForBounds([[w, s], [ea, no]], { padding: 90, maxZoom: 9 });
+        map.flyTo({ center: fit?.center ?? at, zoom: Math.min(16, Math.max(fit?.zoom ?? 0, map.getZoom() + 1)), padding: base(), duration: dur(900), essential: true });
+        cb.onGroup?.();
       });
-    } else {
-      btn.className = 'wm wm--' + p.kind + (p.approx ? ' wm--approx' : '');
-      btn.dataset.id = String(p.id);
-      btn.setAttribute('aria-label', 'Show listing ' + p.id);
-      btn.innerHTML = '<i></i>';
-      btn.addEventListener('click', (e) => { e.stopPropagation(); stop(); cb.onSelect(String(p.id)); });
     }
     return btn;
   }
@@ -407,38 +410,41 @@ export async function mountWorldMap(
       if (next.size >= MAX_MARKERS) break;
       const p = f.properties as Record<string, unknown>;
       if (!near((f.geometry as GeoJSON.Point).coordinates as [number, number])) continue;
-      const key = p.cluster ? 'c' + p.cluster_id + ':' + p.n : p.agg ? String(p.agg) : String(p.id);
+      const key = p.cluster ? 'c:' + p.ks : String(p.agg);
       if (next.has(key)) continue;
       // Right after a level change the source can still return the previous level's features for a frame.
-      if (p.agg && !groups.has(String(p.agg))) continue;
-      if (!p.cluster && !p.agg && level !== 'place') continue;
+      if (!(p.cluster ? String(p.ks).split('\n') : [String(p.agg)]).some((k) => groups.has(k))) continue;
       let m = markers.get(key);
       if (!m) {
-        m = new maplibregl.Marker({ element: makeEl(f) }).setLngLat((f.geometry as GeoJSON.Point).coordinates as [number, number]);
+        m = new maplibregl.Marker({ element: makeEl(f, key) }).setLngLat((f.geometry as GeoJSON.Point).coordinates as [number, number]);
         markers.set(key, m);
       }
       next.set(key, m);
       if (!onScreen.has(key)) m.addTo(map);
     }
+    const moved = next.size !== onScreen.size || [...next.keys()].some((k) => !onScreen.has(k));
     for (const [k, m] of onScreen) if (!next.has(k)) m.remove();
     onScreen = next;
     paintStates();
+    if (moved && liveList.length) drawLive();
   }
 
   /** The selected or hovered listing lights up its own marker, or the group that holds it. */
   function paintStates() {
     for (const [k, m] of onScreen) {
       const e = m.getElement();
-      const g = groups.get(k);
-      e.classList.toggle('is-active', g ? !!active && g.ids.includes(active) : k === active);
-      e.classList.toggle('is-hover', g ? !!hover && g.ids.includes(hover) : k === hover);
+      const g = held.get(k);
+      e.classList.toggle('is-active', !!active && !!g?.has(active));
+      e.classList.toggle('is-hover', !!hover && !!g?.has(hover));
+      // The city being looked at is already named by its own ring.
+      e.classList.toggle('is-here', !!placeName && e.dataset.city === placeName);
     }
   }
 
   function refreshData() {
     (map.getSource('listings') as GeoJSONSource).setData(toGeo());
     for (const m of onScreen.values()) m.remove();
-    onScreen.clear(); markers.clear();
+    onScreen.clear(); markers.clear(); held.clear();
   }
 
   let raf = 0;
@@ -446,7 +452,11 @@ export async function mountWorldMap(
   const schedule = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; renderMarkers(); }); };
   map.on('render', () => { if (map.isSourceLoaded('listings')) schedule(); });
   map.on('zoom', () => { const l = levelForZoom(map.getZoom()); if (l !== level) { level = l; refreshData(); } });
-  map.on('moveend', () => cb.onMove());
+  let byHand = false;
+  // A wheel does not carry its event the way a drag does, so the wheel itself is the sign.
+  map.on('wheel', () => { byHand = true; });
+  map.on('move', (e) => { if ((e as { originalEvent?: Event }).originalEvent) byHand = true; });
+  map.on('moveend', () => { const h = byHand; byHand = false; cb.onMove(h); });
 
   // Slow idle spin on the globe until the visitor touches the map (first visit only, never when restoring a view).
   let spinning = !reduce && !opts.camera;
@@ -459,6 +469,8 @@ export async function mountWorldMap(
   const stop = () => { spinning = false; };
   const onMotionChange = () => { if (motion() !== 'fluid') stop(); };
   window.addEventListener('opus:motion', onMotionChange);
+  // It also holds still as soon as a pointer is over it: nobody should have to press a marker that is moving away.
+  el.addEventListener('pointerenter', () => { if (spinning) { stop(); map.stop(); } });
   ['mousedown', 'touchstart', 'wheel', 'dragstart'].forEach((ev) => map.on(ev as 'mousedown', stop));
   spin();
 
@@ -482,25 +494,32 @@ export async function mountWorldMap(
       const g = groups.find((o) => Math.hypot(o.x - pt.x, o.y - pt.y) < 64);
       if (g) g.n += c.n; else groups.push({ c, x: pt.x, y: pt.y, n: c.n });
     }
-    const key = groups.map((g) => g.c.id + ':' + g.n).join('|');
+    // A Live pin stands on the people it belongs to, above their pictures, never across them.
+    const on = groups.map((g) => {
+      let best: maplibregl.Marker | null = null, d = 72;
+      for (const m of onScreen.values()) { const q = map.project(m.getLngLat()), w = Math.hypot(q.x - g.x, q.y - g.y); if (w < d) { d = w; best = m; } }
+      return best;
+    });
+    const at = on.map((m) => m?.getLngLat().toString() ?? '');
+    const key = groups.map((g, i) => g.c.id + ':' + g.n + at[i]).join('|');
     if (key === liveKey && liveMarkers.length === groups.length) return;
     liveKey = key;
     for (const m of liveMarkers) m.remove();
-    liveMarkers = groups.map(({ c, n }) => {
+    liveMarkers = groups.map(({ c, n }, i) => {
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'wm-live';
       b.setAttribute('aria-label', `${n.toLocaleString()} live ${n === 1 ? 'session' : 'sessions'} ${n === c.n ? 'in' : 'around'} ${c.name}`);
       const dot = document.createElement('i'), word = document.createElement('b'), num = document.createElement('span');
       word.textContent = 'Live'; num.textContent = liveCount(n); b.append(dot, word, num);
       b.addEventListener('click', (e) => { e.stopPropagation(); liveOpen(c.id); });
-      return new maplibregl.Marker({ element: b, anchor: 'bottom', offset: [0, -16] }).setLngLat([c.lng, c.lat]).addTo(map);
+      return new maplibregl.Marker({ element: b, anchor: 'bottom', offset: [0, on[i] ? -24 : -16] }).setLngLat(on[i]?.getLngLat() ?? [c.lng, c.lat]).addTo(map);
     });
   }
   map.on('zoomend', () => { if (liveList.length) drawLive(); });
   const landmark = mountLandmark(map, { inset: opts.inset, ...opts.landmark });
   return {
     landmark,
-    setData(ls) { data = ls; refreshData(); },
+    setData(ls) { data = ls; byId = new Map(ls.map((l) => [l.id, l])); refreshData(); },
     flyToCity(lat, lng) {
       stop();
       // Settled = the move that ends at the city, not an earlier move this fly interrupted.
@@ -510,13 +529,13 @@ export async function mountWorldMap(
         const t = setTimeout(done, 9000);
         map.on('moveend', check);
       });
-      // Fluid: a flight whose length follows the distance travelled. Reduced: a short direct move. Off: a cut.
-      const m = motion();
-      if (m === 'fluid') map.flyTo({ center: [lng, lat], padding: base(), zoom: 10.2, speed: 1.1, curve: 1.6, essential: true });
+      // Fluid: one continuous flight, a little longer the further it goes and never long enough to wait for. A touch or a
+      // new choice takes over from wherever it is. Reduced: a short direct move. Off: a cut.
+      const m = motion(), far = map.getCenter().distanceTo(new maplibregl.LngLat(lng, lat)) / 1000;
+      if (m === 'fluid') map.flyTo({ center: [lng, lat], padding: base(), zoom: 10.2, duration: Math.min(1900, 1100 + far / 8), curve: 1.5, essential: true });
       else map.easeTo({ center: [lng, lat], padding: base(), zoom: 10.2, duration: m === 'off' ? 0 : 400, essential: true });
       return settled;
     },
-    flyToListing(l) { stop(); map.flyTo({ center: [l.location.lng, l.location.lat], padding: base(), zoom: Math.max(map.getZoom(), l.location.precision === 'approximate' ? 11 : 12.5), duration: dur(900) }); },
     ensureVisible(l) {
       if (!hasPoint(l) || l.onMap === false) return;
       if (map.getBounds().contains([l.location.lng, l.location.lat])) return;
@@ -544,7 +563,7 @@ export async function mountWorldMap(
       drawLive();
     },
     setPlace(p) {
-      place?.remove(); place = null;
+      place?.remove(); place = null; placeName = p?.name ?? ''; paintStates();
       if (!p) return;
       const pe = document.createElement('div');
       pe.className = 'wm-place';

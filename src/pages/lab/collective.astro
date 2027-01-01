@@ -101,7 +101,7 @@ const HEADS = [
       import { COLLECTIVE } from '@/lib/collective';
       const host = document.querySelector<HTMLElement>('[data-map]')!;
       const { lat, lng } = COLLECTIVE.founded;
-      void mountWorldMap(host, [], { onSelect() {}, onMove() {} }, { camera: { center: [lng + 8, lat - 4], zoom: 2.4 }, landmark: { facts: async () => null } }).then((m) => {
+      void mountWorldMap(host, [], { onSelect() {}, onMove() {}, onCity() {} }, { camera: { center: [lng + 8, lat - 4], zoom: 2.4 }, landmark: { facts: async () => null } }).then((m) => {
         const go = async (z: string) => {
           m.landmark.close();
           if (z === 'globe') { m.setPlace(null); m.resetView(); return; }

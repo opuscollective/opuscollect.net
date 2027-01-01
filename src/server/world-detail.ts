@@ -12,7 +12,7 @@ import { madeWith, profileReleases } from './releases';
 import { workKind } from '@/lib/mediums';
 import { LINK_KEYS, listGallery, mediaUrl, type Credit, type PortfolioItem } from './profiles';
 import { sampleAllowed } from '@/lib/sample-data';
-import { hiddenOwners, publicClans, publicMusicians, publicStudios, withProof } from './directory';
+import { hiddenOwners, publicClans, publicMusicians, publicStudios } from './directory';
 import { membershipsOf, roster } from './clans';
 import { money } from '@/lib/booking-time';
 import { feedbackReady, tracksBy } from './feedback';
@@ -214,6 +214,12 @@ function sampleDetail(l: Listing): ProfileDetail {
 /** One listing's card. Someone revoked, or blocked either way with the viewer, is not found (the same 404 as a private profile). */
 export async function worldDetail(env: Env, id: string, viewerId?: string | null): Promise<{ listing: Listing; detail: ProfileDetail } | null> {
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) return null;
+  if (/^fx-\d+$/.test(id)) {
+    // Example people of a private preview; null on production (src/data/lab/world.ts).
+    const { fixtureListing } = await import('@/data/lab/world');
+    const l = fixtureListing(env.SITE_ENV, id);
+    return l ? { listing: l, detail: sampleDetail(l) } : null;
+  }
   if (/^[mso]-\d+$/.test(id)) {
     // Sample ids only resolve where sample data is switched on, and never in production.
     if (env.SHOW_SAMPLE_DATA !== '1' || env.SITE_ENV === 'production') return null;
@@ -223,7 +229,6 @@ export async function worldDetail(env: Env, id: string, viewerId?: string | null
   }
   const hide = await hiddenOwners(env, viewerId);
   const [m, s, c] = await Promise.all([publicMusicians(env.DB, id, hide), publicStudios(env.DB, id, hide), publicClans(env.DB, id, sampleAllowed(env)).catch(() => [])]);
-  if (m[0]) await withProof(env, m);
   const l: Listing | undefined = m[0] ?? s[0] ?? c[0];
   if (!l) return null;
   const detail = await realDetail(env, l, viewerId);

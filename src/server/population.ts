@@ -12,12 +12,13 @@
  * Counted live from the rows, never stored or stepped, so leaving, moving, hiding or deleting an account is right at once.
  */
 import type { Arrival, CityPop, Population } from '@/lib/population';
-import { confirmedOwner, revokedOwners } from './directory';
+import { confirmedOwner, hiddenOwners } from './directory';
 import { hasInWorld } from './schema';
 
-async function members(env: Env) {
+/** `viewerId`: leave out whoever that member never sees (blocked either way), for a number that stands beside a list of people. */
+async function members(env: Env, viewerId?: string) {
   const db = env.DB;
-  const [listed, confirmed, revoked] = await Promise.all([hasInWorld(db), confirmedOwner(db, 'p.owner_user_id'), revokedOwners(env)]);
+  const [listed, confirmed, revoked] = await Promise.all([hasInWorld(db), confirmedOwner(db, 'p.owner_user_id'), hiddenOwners(env, viewerId)]);
   const gone = JSON.stringify([...revoked]);
   return {
     gone,
@@ -26,8 +27,8 @@ async function members(env: Env) {
   };
 }
 
-export async function worldPopulation(env: Env): Promise<number> {
-  const { who, gone } = await members(env);
+export async function worldPopulation(env: Env, viewerId?: string): Promise<number> {
+  const { who, gone } = await members(env, viewerId);
   return (await env.DB.prepare(`SELECT COUNT(DISTINCT p.owner_user_id) AS n FROM profiles p WHERE ${who}`).bind(gone).first<{ n: number }>())?.n ?? 0;
 }
 
@@ -35,10 +36,10 @@ type Row = { id: string; name: string; region: string | null; country_name: stri
 const city = (r: Row): CityPop => ({ id: r.id, name: r.name, ...(r.region ? { region: r.region } : {}), countryName: r.country_name, lat: r.lat, lng: r.lng, n: r.n });
 
 /** Every city with somebody in it, most first, and the world's own number. */
-export async function population(env: Env): Promise<Population> {
-  const { who, shown, gone } = await members(env);
+export async function population(env: Env, viewerId?: string): Promise<Population> {
+  const { who, shown, gone } = await members(env, viewerId);
   const [world, { results }] = await Promise.all([
-    worldPopulation(env),
+    worldPopulation(env, viewerId),
     env.DB.prepare(`SELECT m.id, m.name, m.region, m.country_name, m.lat, m.lng, COUNT(DISTINCT p.owner_user_id) AS n
       FROM profiles p JOIN places pl ON pl.id = p.place_id JOIN places m ON m.id = pl.metro_id
       WHERE ${who} AND ${shown} GROUP BY m.id ORDER BY n DESC, m.name LIMIT 5000`).bind(gone).all<Row>(),

@@ -14,3 +14,6 @@ The site labels each one "Placeholder photo". None of these people are Opus memb
 | mixing-engineer.jpg | Samuel Spagl | https://unsplash.com/photos/2MataGOf0BU |
 
 studio-control-room.jpg (one folder up) was supplied by Bogo.
+
+`people/01.jpg` to `people/18.jpg`: free portraits from Unsplash (same license), 320px, used only by the example people of
+World's private previews (`src/data/lab/world.ts`). Never used on production. None of them are Opus members.

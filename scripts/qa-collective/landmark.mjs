@@ -10,7 +10,7 @@ const spot = (p) => p.evaluate(() => { const r = document.querySelector('.lm').g
 const hit = (a, c) => a && c && a.x < c.x + c.width && c.x < a.x + a.width && a.y < c.y + c.height && c.y < a.y + a.height;
 
 await Promise.all([(async () => {
-  const p = await open(); await p.goto(B + '/world'); await p.waitForSelector('.lm[data-level="city"] .lm__m'); await p.waitForTimeout(3500);
+  const p = await open(); await p.goto(B + '/world/birmingham'); await p.waitForSelector('.lm[data-level="city"] .lm__m'); await p.waitForTimeout(3500);
   ok(!hit(await p.locator('.lm__m').boundingBox(), await p.locator('.wm-city').boundingBox()), 'clear of the city card');
   ok(!(await p.locator('.world').innerText()).match(/Welcome back|Groups/), 'no greeting, no Groups');
   const at = await spot(p);
@@ -29,7 +29,7 @@ await Promise.all([(async () => {
   ok(!(await shown(p)) && await p.evaluate(() => !document.querySelector('.world').hasAttribute('data-landmark')), 'panned away, it closes');
   await p.close();
 })(), (async () => {
-  const p = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' }); await p.goto(B + '/world'); await p.waitForTimeout(2500);
+  const p = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' }); await p.goto(B + '/world/birmingham'); await p.waitForTimeout(2500);
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'phone: no sideways scroll');
   await p.locator('button[data-view="map"]:visible, [data-view-btn="map"]:visible').first().click(); await p.waitForSelector('.lm[data-level="city"] .lm__m'); await p.waitForTimeout(3000);
   const m = await p.locator('.lm__m').boundingBox(), n = await p.locator('.lm__name').boundingBox();
@@ -41,7 +41,7 @@ await Promise.all([(async () => {
   ok(await p.evaluate(() => document.querySelector('.world').dataset.view === 'map') && await shown(p), 'phone: Back returns to the map, card open');
   await p.close();
 })(), (async () => {
-  const p = await open(); await p.goto(B + '/world'); await p.waitForTimeout(2500); const box = p.locator('.world [data-search] input').first();
+  const p = await open(); await p.goto(B + '/world/birmingham'); await p.waitForTimeout(2500); const box = p.locator('.world [data-search] input').first();
   await box.fill('opus collective'); await p.waitForTimeout(900); ok(await p.locator('[data-collective-row]').isVisible(), 'search finds it'); ok(!(await p.locator('.world').innerText()).includes('Nothing in World matches'), 'and does not say nothing matches');
   await box.fill('producer'); await p.waitForTimeout(700); ok(!(await p.locator('[data-collective-row]').isVisible()), 'not for other words');
   await p.close();
