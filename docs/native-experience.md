@@ -95,5 +95,7 @@ Look for the problem before he does, say when a suggestion would make a screen w
 
 While another Session is already running, its bar takes 74px. Start a Session still fits on ordinary phones; In person on the smallest phones and on a phone held sideways then scrolls by 22 to 98px, with everything reached.
 
+The first iPhone SE held sideways (568x320) scrolls about 200px too: too short for the tall layout, too narrow for two halves. Everything is reached.
+
 Not measured: each setup step for a brand-new member, Connect Discord (the fixture is already connected), playback, recording.
 **Not verified anywhere: Safari, a real iPhone or iPad, a real keyboard (simulated through `--kb`), a 120 Hz or 240 Hz display.**

@@ -91,6 +91,10 @@ html:has(.rm) body::before, html:has(.rm[data-rm='start']) .mtop::after { conten
 .rs__note > * { grid-area: 1 / 1; }
 .rs__note:has(.rs__err:not(:empty)) > :not(.rs__err), .rs__note:has(.fnew__kept) > .rs__dc { visibility: hidden; }
 .rs__err { margin: 0; font-size: var(--fs-sub); line-height: 1.4; color: var(--danger); text-wrap: balance; } .rs__err:empty { display: none; }
+/* A draft came back and the place is in another time zone: both are said, side by side. */
+.rs__note:has(.fnew__kept):has(> .rs__dc:not([hidden]) > [data-place-note]:not(:empty)) { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 6px; }
+.rs__note:has(.fnew__kept):not(:has(.rs__err:not(:empty))) > .rs__dc:has([data-place-note]:not(:empty)) { visibility: visible; }
+.rs__note:has(.fnew__kept):has(.rs__err:not(:empty)) > :not(.rs__err) { display: none; }
 .rs__dc { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; font-size: var(--fs-meta); line-height: 20px; color: var(--text-2); }
 .rs__dc img { margin: 0 0 0 6px; border-radius: 50%; }
 /* The rest of the settings, said in one line that is plainly a control. */

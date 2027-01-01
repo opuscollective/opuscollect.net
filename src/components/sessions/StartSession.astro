@@ -55,7 +55,7 @@ const connect = '/sessions/connect?next=' + encodeURIComponent(p.next ?? '/sessi
       {p.likely.map((x) => <li data-h={x.handle} set:html={inviteeHtml(x, false)} />)}
     </ul>}
 
-    <button class="rs__sum" type="button" data-opts-open data-calm aria-haspopup="dialog" aria-label="Session settings" aria-describedby="rs-sum"><Fragment set:html={ic('tune')} /><span id="rs-sum" data-sum>{`Anyone can ask · ${people} people${p.kind === 'remote' ? ' · Now' : ''}`}</span></button>
+    <button class="rs__sum" type="button" data-opts-open data-calm aria-haspopup="dialog"><Fragment set:html={ic('tune')} /><span class="sr-only">Session settings: </span><span data-sum>{`Anyone can ask · ${people} people${p.kind === 'remote' ? ' · Now' : ''}`}</span></button>
 
     <div class="rs__go">
       {/* Without Discord there is no room to open, so connecting is the one button, not an error after a press. */}

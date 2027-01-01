@@ -67,6 +67,8 @@ export function mountStart(form: HTMLFormElement, api: StartApi = startApi): voi
   const remote = () => form.dataset.kind === 'remote', now = () => remote() && radio('start') !== 'later';
   const say = (t: string) => errs.forEach((e) => { e.textContent = t; });
   let studio: Studio | null = null;
+  // A place chosen after the draft came back: what is said about the place takes the line from then on.
+  const placed = () => $('[data-note] > .fnew__kept')?.remove();
 
   // ---- The name: as tall as it needs to be, never two lines by accident of a return key.
   const copy = $('[data-copy]')!, grow = () => { copy.textContent = title.value || ' '; copy.parentElement!.dataset.len = String(nameSize(title.value)); };
@@ -164,7 +166,7 @@ export function mountStart(form: HTMLFormElement, api: StartApi = startApi): voi
     };
     const look = async (s: Studio) => { const yes = await studioPreview(s, api.studio, studio?.id === s.id); if (yes) { set(s); where.close(); } };
     const set = (s: Studio | null) => {
-      studio = s; placeBox.hidden = !!s; card.hidden = !s; say('');
+      studio = s; placeBox.hidden = !!s; card.hidden = !s; say(''); if (s) placed();
       if (s) {
         card.innerHTML = studioCard(s); void fillClocks(card);
         card.querySelector('[data-look]')!.addEventListener('click', () => void look(s));
@@ -194,7 +196,7 @@ export function mountStart(form: HTMLFormElement, api: StartApi = startApi): voi
     const rows = () => [...res.querySelectorAll<HTMLElement>('button.rs-st')];
     q.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown') { const r = rows()[0]; if (r) { e.preventDefault(); r.focus(); } } else if (e.key === 'Enter') { e.preventDefault(); if (q.value.trim()) rows()[0]?.click(); } });
     res.addEventListener('keydown', (e) => { const l = rows(), i = l.indexOf(document.activeElement as HTMLElement); if (i < 0) return; if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); (e.key === 'ArrowDown' ? l[Math.min(l.length - 1, i + 1)] : i ? l[i - 1] : q)!.focus(); } });
-    city.addEventListener('change', () => { if (!city.value) return; void run(); void zone(); });
+    city.addEventListener('change', () => { if (!city.value) return; say(''); placed(); void run(); void zone(); });
     const pre = parse<Studio>(q.dataset.pre); if (pre) { asked = true; set(pre); }
     if (!remote()) studios();
     $('[data-where-open]')!.addEventListener('click', () => { where.showModal(); if (matchMedia('(hover: hover)').matches && !studio) q.focus(); });
