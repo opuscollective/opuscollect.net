@@ -215,6 +215,13 @@
   html[data-rail='collapsed'] #app-rail.is-moving .rail__me .rail__l { display: flex; }
   html:not([data-rail='collapsed']) #app-rail.is-moving :is(.rail__l, .rail__create-l, .rail__n, .rail__tog) { animation: rail-say 220ms var(--m-ease) 70ms backwards; }
 }
+/* Turning (AppRail.astro): the bar is laid out once, held at its open width and uncovered or covered from its right edge, so
+   no frame of it lays anything out. Its words are still there while it closes; the script fades them. */
+@media (min-width: 1280px) {
+  html[data-rail='collapsed'] #app-rail.is-turning .rail__l { display: inline; }
+  html[data-rail='collapsed'] #app-rail.is-turning .rail__me .rail__l { display: flex; }
+  #app-rail.is-turning { overflow: hidden; background-color: var(--bg); will-change: clip-path; }
+}
 @keyframes rail-on { from { opacity: 0; transform: scale(.86); } }
 @keyframes rail-off { to { opacity: 0; } }
 @keyframes rail-say { from { opacity: 0; transform: translateX(-6px); } }
