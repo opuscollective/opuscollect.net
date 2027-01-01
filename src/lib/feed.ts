@@ -126,3 +126,16 @@ export function momentIn(v: unknown, soundMs: number): number | null {
 /** Comment text: plain, line breaks kept, control characters dropped. */
 export const cleanText = (v: unknown, max: number): string =>
   (typeof v === 'string' ? v : '').slice(0, max * 2).replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
+
+/**
+ * Comments that point into a sound, as places under its waveform. Two that would stand closer than `room` pixels on a
+ * waveform `width` pixels wide are one place, at the earliest of them, so no picture ever covers another.
+ */
+export function groupMoments(said: { id: string; ms: number }[], length: number, width: number, room: number): { ms: number; ids: string[] }[] {
+  const out: { ms: number; ids: string[] }[] = [], x = (ms: number) => (length > 0 ? (Math.min(ms, length) / length) * width : 0);
+  for (const s of [...said].sort((a, b) => a.ms - b.ms)) {
+    const last = out[out.length - 1];
+    if (last && x(s.ms) - x(last.ms) < room) last.ids.push(s.id); else out.push({ ms: s.ms, ids: [s.id] });
+  }
+  return out;
+}

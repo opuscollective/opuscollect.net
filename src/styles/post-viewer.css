@@ -36,11 +36,12 @@ dialog.pov:focus-visible { outline: none; }
 :is(.pov__stage, .fpg--one) .fa__title { text-align: center; gap: 4px; }
 :is(.pov__stage, .fpg--one) .fa__title b { font-size: 22px; letter-spacing: -.02em; }
 :is(.pov__stage, .fpg--one) .fa__title span { font-size: 15px; }
-:is(.pov__stage, .fpg--one) .fa__row { grid-template: 'wave wave wave' auto 'marks marks marks' auto '. ctl time' auto / minmax(0, 1fr) auto minmax(0, 1fr); gap: 0 16px; }
+:is(.pov__stage, .fpg--one) .fa__row { grid-template: 'wave wave wave' auto 'marks marks marks' auto 'cur ctl tot' auto / minmax(0, 1fr) auto minmax(0, 1fr); gap: 0 16px; }
 :is(.pov__stage, .fpg--one) .fa__wave { grid-area: wave; height: clamp(84px, 15vh, 132px); }
 :is(.pov__stage, .fpg--one) .fa__ctl { grid-area: ctl; width: 56px; height: 56px; margin-top: 18px; }
 :is(.pov__stage, .fpg--one) .fa__ctl svg { width: 24px; height: 24px; }
-:is(.pov__stage, .fpg--one) .fa__time { grid-area: time; display: block; align-self: start; margin-top: 10px; font-size: 14px; }
+:is(.pov__stage, .fpg--one) .fa__time { display: contents; } :is(.pov__stage, .fpg--one) .fa__cur::after { content: none; }
+:is(.pov__stage, .fpg--one) :is(.fa__cur, .fa__tot) { grid-area: cur; display: inline; align-self: start; margin-top: 10px; font-size: 14px; text-align: left; } :is(.pov__stage, .fpg--one) .fa__tot { grid-area: tot; text-align: right; }
 :is(.pov__stage, .fpg--one) .fa__bars:is(.fa__bars--w, .fa__bars--n) { display: none; }
 :is(.pov__stage, .fpg--one) .fa__bars--x { display: block; }
 :is(.pov__stage, .fpg--one) .fa__bars path { stroke-width: 2; }
@@ -57,6 +58,18 @@ dialog.pov:focus-visible { outline: none; }
 .fa__mark .person__pic { display: block; width: 24px; height: 24px; border-radius: 50%; background-size: cover; background-position: center 25%; }
 .fa__mark[data-now] { z-index: 2; transform: scale(1.25); } .fa__mark[data-now]::before { opacity: 1; }
 .fa__mark:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+/* Several at one place: one picture, and how many. */
+.fa__many { position: absolute; top: -5px; left: 14px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--text); color: var(--bg); font-size: 11px; font-weight: 600; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; }
+@media (pointer: coarse) { .fa__mark::after { content: ''; position: absolute; inset: -6px -8px -14px; } }
+/* What was said there, at a glance. It rises from the picture, over the waveform, and never under the play control. */
+.fa__peek { position: absolute; z-index: 6; bottom: calc(100% + 10px); width: max-content; min-width: 180px; max-width: min(300px, 100%); max-height: 216px; padding: 6px; border-radius: 14px; overflow: hidden auto; overscroll-behavior: contain; background: #1b1b1f; color: #f5f5f6; box-shadow: 0 12px 36px rgb(0 0 0 / .4); animation: fa-peek var(--m-control) var(--m-ease); }
+@keyframes fa-peek { from { opacity: 0; transform: translateY(4px) scale(.97); } }
+.fa__marks:has(.fa__peek)::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 12px; }
+.fa__said { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 0 10px; width: 100%; padding: 8px; border: 0; border-radius: 9px; background: none; color: inherit; font: inherit; font-size: 13px; line-height: 1.4; text-align: left; cursor: pointer; }
+.fa__said .person__pic { grid-row: 1 / span 2; width: 24px; height: 24px; border-radius: 50%; background-size: cover; background-position: center 25%; }
+.fa__who { overflow: hidden; font-weight: var(--fw-title); text-overflow: ellipsis; white-space: nowrap; } .fa__when { color: rgb(245 245 246 / .6); font-variant-numeric: tabular-nums; }
+.fa__words { grid-column: 2 / -1; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; color: rgb(245 245 246 / .82); }
+@media (hover: hover) { .fa__said:hover { background: rgb(255 255 255 / .08); } }
 @media (hover: hover) { .fa__mark:hover { z-index: 3; transform: scale(1.25); } }
 
 /* A shared release: the cover leads to its page. */

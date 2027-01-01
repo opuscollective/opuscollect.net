@@ -10,7 +10,7 @@
 import { postGone } from '@/scripts/interact/profile-place';
 import { POSTS } from '@/lib/posts';
 import { glide } from '@/lib/motion';
-import { FEED } from '@/lib/feed';
+import { FEED, groupMoments } from '@/lib/feed';
 import { clock } from '@/lib/demos';
 import { confirmSheet } from './confirm-sheet';
 import { wish, type Wish } from '@/lib/interact';
@@ -48,21 +48,26 @@ export function paintAudio(s: PlayerState) {
   document.querySelectorAll<HTMLElement>('[data-audio]').forEach((el) => {
     const mine = !!s.src && trackOf(el).src === s.src;
     el.dataset.state = mine ? (s.playing ? 'playing' : s.loading ? 'loading' : 'paused') : 'idle';
-    const on = el.querySelector<HTMLElement>('[data-fa-on]'), time = el.querySelector<HTMLElement>('[data-fa-time]'), seek = el.querySelector<HTMLElement>('[data-fa-seek]');
+    const on = el.querySelector<HTMLElement>('[data-fa-on]'), time = el.querySelector<HTMLElement>('[data-fa-time]'), cur = el.querySelector<HTMLElement>('[data-fa-cur]'), seek = el.querySelector<HTMLElement>('[data-fa-seek]');
     const total = (Number(el.dataset.ms) || 0) / 1000;
     const f = mine && s.d ? Math.min(1, s.t / s.d) : 0;
     if (on) on.style.clipPath = `inset(0 ${(100 - f * 100).toFixed(2)}% 0 0)`;
+    if (cur) cur.textContent = clock((mine ? s.t : 0) * 1000);
     if (time) time.textContent = mine && (s.t > 0 || s.playing) ? clock(s.t * 1000) : clock(total * 1000);
     if (seek) { seek.setAttribute('aria-valuenow', String(Math.round(mine ? s.t : 0))); seek.setAttribute('aria-valuetext', clock((mine ? s.t : 0) * 1000) + ' of ' + clock(total * 1000)); }
     el.querySelector('.fa__ctl, [data-fa-ctl]')?.setAttribute('aria-label', (mine && s.playing ? 'Pause ' : 'Play ') + (el.dataset.title ?? ''));
   });
 }
-/** Plays a post's sound from a place in it (0 to 1). One that has not started yet starts, and moves as soon as its length is known. */
-function playFrom(el: HTMLElement, f: number) {
+/**
+ * Plays a post's sound from a place in it: a part of the whole (0 to 1), or a moment in milliseconds, which is turned into a
+ * part by the length the player itself measured. One that has not started yet starts, and moves as soon as that is known.
+ */
+function playFrom(el: HTMLElement, to: number | { ms: number }) {
   const p = w.opusPlayer; if (!p) return;
+  const part = (d: number) => (typeof to === 'number' ? to : Math.min(1, to.ms / 1000 / d));
   const t = trackOf(el), s = p.state();
-  if (s.src === t.src && s.d) { p.seek(f); if (!s.playing) p.play(t); return; }
-  const on = (e: Event) => { const n = (e as CustomEvent<PlayerState>).detail; if (n.src !== t.src) off(); else if (n.d) { off(); p.seek(f); } };
+  if (s.src === t.src && s.d) { p.seek(part(s.d)); if (!s.playing) p.play(t); return; }
+  const on = (e: Event) => { const n = (e as CustomEvent<PlayerState>).detail; if (n.src !== t.src) off(); else if (n.d) { off(); p.seek(part(n.d)); } };
   const off = () => { removeEventListener('opus:player', on); clearTimeout(end); }, end = setTimeout(() => off(), 8000);
   addEventListener('opus:player', on);
   p.play(t);
@@ -289,15 +294,69 @@ export function bindComments(box: Talk) {
     const row = sound()?.closest('.pov, .fpg--one') ? sound()!.querySelector('.fa__row') : null;
     return row ? row.querySelector<HTMLElement>('.fa__marks') ?? row.appendChild(Object.assign(document.createElement('div'), { className: 'fa__marks' })) : null;
   };
-  const mark = (c: CommentItem) => {
-    const m = c.moment === null || c.moment === undefined ? null : marks(), ms = Number(sound()?.dataset.ms) || 0, row = list.querySelector<HTMLElement>(`[data-c="${CSS.escape(c.id)}"]`);
-    if (!m || !ms || !row || m.querySelector(`[data-mark="${CSS.escape(c.id)}"]`)) return;
-    const b = document.createElement('button'), face = row.querySelector('.fc__face')?.firstElementChild?.cloneNode(true);
-    b.type = 'button'; b.className = 'fa__mark'; b.dataset.mark = c.id; b.dataset.at = String(c.moment); b.style.left = Math.min(100, (c.moment! / ms) * 100) + '%';
-    b.setAttribute('aria-label', `${row.querySelector('.fc__name__n')?.textContent ?? 'Comment'} at ${clock(c.moment!)}`);
-    if (face) b.append(face);
-    b.addEventListener('click', (e) => { e.stopPropagation(); playFrom(sound()!, c.moment! / ms); row.scrollIntoView({ block: 'center', behavior: glide() }); });
-    m.append(b);
+  /**
+   * Draws every pointed comment as its writer's picture under the waveform. Ones that would stand on each other are one
+   * picture with a count, and its preview holds them all. Read from the list each time, so the two never disagree.
+   */
+  let peek: HTMLElement | null = null, peekT = 0, seen = 0;
+  const hush = () => { clearTimeout(peekT); peek?.remove(); peek = null; };
+  const rowOf = (cid: string) => list.querySelector<HTMLElement>(`[data-c="${CSS.escape(cid)}"]`);
+  const go = (cid: string) => {
+    const row = rowOf(cid), el = sound(); if (!row || !el) return;
+    playFrom(el, { ms: Number(row.querySelector<HTMLElement>('[data-c-at]')?.dataset.cAt) || 0 });
+    // Beside the waveform the list goes to the comment; under it, the page stays where the waveform can be seen.
+    const scroller = row.closest<HTMLElement>('.pov__talk'); if (!scroller) return;
+    const a = row.getBoundingClientRect(), b = scroller.getBoundingClientRect();
+    scroller.scrollBy({ top: a.top - b.top - (b.height - a.height) / 2, behavior: glide() });
+    row.animate([{ backgroundColor: 'var(--fill-2)', boxShadow: '0 0 0 8px var(--fill-2)' }, { backgroundColor: 'transparent', boxShadow: '0 0 0 8px transparent' }], { duration: 1200, easing: 'ease-out' });
+  };
+  /** What was said there, over the waveform. The words are in the list for everyone; this is the same thing at a glance. */
+  const show = (b: HTMLElement, m: HTMLElement) => {
+    if (peek?.dataset.of === b.dataset.mark) { clearTimeout(peekT); return; }
+    hush();
+    peek = Object.assign(document.createElement('div'), { className: 'fa__peek' }); peek.dataset.of = b.dataset.mark; peek.setAttribute('aria-hidden', 'true');
+    for (const cid of b.dataset.mark!.split(' ')) {
+      const row = rowOf(cid); if (!row) continue;
+      const one = Object.assign(document.createElement('button'), { type: 'button', className: 'fa__said', tabIndex: -1 }), face = row.querySelector('.fc__face')?.firstElementChild?.cloneNode(true);
+      const words = row.querySelector('.fc__body')!.cloneNode(true) as HTMLElement; words.querySelector('.fc__at')?.remove();
+      const add = (cls: string, text: string) => one.append(Object.assign(document.createElement('span'), { className: cls, textContent: text }));
+      if (face) one.append(face);
+      add('fa__who', row.querySelector('.fc__name__n')?.textContent ?? ''); add('fa__when', clock(Number(row.querySelector<HTMLElement>('[data-c-at]')?.dataset.cAt))); add('fa__words', words.textContent?.trim() ?? '');
+      one.addEventListener('click', (e) => { e.stopPropagation(); go(cid); });
+      peek.append(one);
+    }
+    m.append(peek);
+    const half = peek.offsetWidth / 2, x = b.offsetLeft + b.offsetWidth / 2;
+    peek.style.left = Math.max(half, Math.min(m.clientWidth - half, x)) - half + 'px';
+    peek.style.transformOrigin = `${Math.max(0, Math.min(half * 2, x - Number.parseFloat(peek.style.left)))}px 100%`;
+  };
+  const later = () => { clearTimeout(peekT); peekT = window.setTimeout(hush, 140); };
+  const mark = () => {
+    const said = [...list.querySelectorAll<HTMLElement>('.fc [data-c-at]')].map((n) => ({ id: n.closest<HTMLElement>('[data-c]')!.dataset.c!, ms: Number(n.dataset.cAt) }));
+    const m = sound()?.querySelector('.fa__marks') || said.length ? marks() : null, ms = Number(sound()?.dataset.ms) || 0;
+    if (!m || !ms) return;
+    hush(); m.replaceChildren();
+    if (!said.length) return;
+    m.append(document.createElement('i')); // holds the row's height while it is measured
+    seen = m.clientWidth;
+    const room = matchMedia('(pointer: coarse)').matches ? 40 : 28;
+    for (const g of groupMoments(said, ms, seen, room)) {
+      const b = document.createElement('button'), names = g.ids.map((c) => rowOf(c)?.querySelector('.fc__name__n')?.textContent ?? 'Comment'), face = rowOf(g.ids[0]!)?.querySelector('.fc__face')?.firstElementChild?.cloneNode(true);
+      b.type = 'button'; b.className = 'fa__mark'; b.dataset.mark = g.ids.join(' '); b.dataset.at = String(g.ms); b.style.left = Math.min(100, (g.ms / ms) * 100) + '%';
+      b.setAttribute('aria-label', g.ids.length > 1 ? `${g.ids.length} comments from ${clock(g.ms)}` : `${names[0]} at ${clock(g.ms)}`);
+      if (face) b.append(face);
+      if (g.ids.length > 1) b.append(Object.assign(document.createElement('span'), { className: 'fa__many', textContent: g.ids.length > 9 ? '9+' : String(g.ids.length) }));
+      b.addEventListener('click', (e) => { e.stopPropagation(); show(b, m); go(g.ids[0]!); });
+      b.addEventListener('focus', () => { if (b.matches(':focus-visible')) show(b, m); }); b.addEventListener('blur', later);
+      m.append(b);
+    }
+    if (m.dataset.wired) return; m.dataset.wired = '1';
+    // A pointer that rests on a picture shows its words, and may move on to them. A finger shows them with the press, until it touches elsewhere.
+    m.addEventListener('pointerover', (e) => { if (e.pointerType !== 'mouse') return; const b = (e.target as Element).closest<HTMLElement>('.fa__mark'); if (b) show(b, m); else if ((e.target as Element).closest('.fa__peek')) clearTimeout(peekT); });
+    m.addEventListener('pointerout', (e) => { if (e.pointerType === 'mouse' && !(e.relatedTarget as Element | null)?.closest?.('.fa__mark, .fa__peek')) later(); });
+    const away = (e: Event) => { if (!m.isConnected) { document.removeEventListener('pointerdown', away, true); return; } if (!m.contains(e.target as Node)) hush(); };
+    document.addEventListener('pointerdown', away, true);
+    new ResizeObserver(() => { if (m.isConnected && m.clientWidth && Math.abs(m.clientWidth - seen) > 8) mark(); }).observe(m);
   };
   box.tick = (s) => {
     if (!timed) return;
@@ -315,9 +374,9 @@ export function bindComments(box: Talk) {
     try {
       const r = await api<{ items: CommentItem[]; next: string | null; timed: boolean }>(`/api/posts/${encodeURIComponent(post)}/comments${!first && next ? '?cursor=' + encodeURIComponent(next) : ''}`);
       if (post !== id()) return; // the sheet moved on to another post
-      if (first) { list.innerHTML = ''; marks()?.replaceChildren(); }
+      if (first) list.innerHTML = '';
       timed = r.timed; paintPin();
-      r.items.forEach((c) => { place(list, c); mark(c); });
+      r.items.forEach((c) => place(list, c)); mark();
       next = r.next; more.hidden = !next; delete box.dataset.state;
     } catch (e) { if (post === id()) delete box.dataset.state; toast((e as Error).message, true); }
   };
@@ -333,7 +392,7 @@ export function bindComments(box: Talk) {
     send.dataset.busy = '1';
     try {
       const r = await api<CommentItem & { comments: number }>(`/api/posts/${encodeURIComponent(id())}/comments`, { json: { body, parent: parent || undefined, moment: pinned && !parent ? held ?? undefined : undefined } });
-      place(list, r); mark(r);
+      place(list, r); mark();
       draft.set(uid(), 'comment.' + id(), ''); input.value = ''; input.style.height = 'auto'; send.disabled = true; unpin(); setReply('', '');
       list.querySelector(`[data-c="${CSS.escape(r.id)}"]`)?.scrollIntoView({ block: 'nearest', behavior: glide() });
       document.querySelectorAll(`[data-post="${CSS.escape(id())}"] [data-act="comment"]`).forEach((b) => setCount(b, r.comments));
@@ -344,15 +403,16 @@ export function bindComments(box: Talk) {
     const t = e.target as HTMLElement, row = t.closest<HTMLElement>('[data-c]');
     if (!row) return;
     const at = t.closest<HTMLElement>('[data-c-at]'), el = at && sound();
-    if (at) { if (el) playFrom(el, Number(at.dataset.cAt) / Math.max(1, Number(el.dataset.ms))); return; }
+    if (at) { if (el) playFrom(el, { ms: Number(at.dataset.cAt) }); return; }
+    if (t.closest('.menu__row')) row.querySelectorAll('details').forEach((m) => { m.open = false; });
     if (t.closest('[data-c-reply]')) { setReply(row.dataset.parent || row.dataset.c!, 'Replying to ' + (t.closest<HTMLElement>('[data-c-reply]')!.dataset.name ?? '')); return; }
     if (t.closest('[data-c-remove]')) {
       if (!(await confirmSheet({ title: 'Delete this comment?', text: 'Replies to it are removed with it.', yes: 'Delete' }))) return;
       try {
         const r = await api<{ comments: number }>(`/api/posts/${encodeURIComponent(id())}/comments?c=${encodeURIComponent(row.dataset.c!)}`, { method: 'DELETE' });
-        sound()?.querySelector(`[data-mark="${CSS.escape(row.dataset.c!)}"]`)?.remove();
         void leave([row, ...list.querySelectorAll<HTMLElement>(`[data-parent="${CSS.escape(row.dataset.c!)}"]`)]);
         document.querySelectorAll(`[data-post="${CSS.escape(id())}"] [data-act="comment"]`).forEach((b) => setCount(b, r.comments));
+        list.querySelectorAll(`[data-c="${CSS.escape(row.dataset.c!)}"] .fc__at`).forEach((n) => n.remove()); mark();
       } catch (err) { toast((err as Error).message, true); }
     }
   });

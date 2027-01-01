@@ -88,7 +88,7 @@ export function audioHtml(a: Audio, o: { id: string; by: string; cover: string |
     <div class="fa__row">
       <button class="fa__ctl" type="button" data-fa-play aria-label="Play ${esc(title)}">${FEED_ICON.play}</button>
       <div class="fa__wave" data-fa-seek role="slider" tabindex="0" aria-label="Position in ${esc(title)}" aria-valuemin="0" aria-valuemax="${Math.round(a.ms / 1000)}" aria-valuenow="0">${bars('')}<span class="fa__on" data-fa-on>${bars('fa__bars--on')}</span></div>
-      <span class="fa__time" data-fa-time>${clock(a.ms)}</span>
+      <span class="fa__time"><span class="fa__cur" data-fa-cur>0:00</span><span class="fa__tot">${clock(a.ms)}</span></span>
     </div>
   </div>
 </div>`;
@@ -182,13 +182,17 @@ export function postHtml(e: EntryLike, t: number, o: { single?: boolean } = {}):
 
 /** One comment. A reply carries its parent's id and is drawn indented under it. */
 export function commentHtml(c: CommentLike, t: number): string {
+  // What is offered here is only an offer: the server decides again who may take a comment down (removeComment).
+  const menu = (c.mine ? '' : `<button class="menu__row" type="button" data-report-kind="comment" data-report-id="${esc(c.id)}" data-report-name="${esc(c.by.name)}’s comment">Report</button>`)
+    + (c.canRemove ? '<button class="menu__row menu__row--danger" type="button" data-c-remove>Delete</button>' : '');
   return `<div class="fc${c.parent ? ' fc--reply' : ''}" data-c="${esc(c.id)}"${c.parent ? ` data-parent="${esc(c.parent)}"` : ''}>
   ${c.by.handle ? `<a class="fc__face" href="${esc(profileHref(c.by))}" tabindex="-1" aria-hidden="true">${facePic(c.by.photo)}</a>` : `<span class="fc__face" aria-hidden="true">${facePic(c.by.photo)}</span>`}
   <div class="fc__t">
     <div class="fc__head">${nameHtml(c.by, 'fc__name')}<span class="fc__meta">${shortAgo(c.at, t)}</span></div>
     <div class="fc__body">${typeof c.moment === 'number' ? `<button class="fc__at" type="button" data-c-at="${c.moment}" aria-label="Play from ${clock(c.moment)}">${clock(c.moment)}</button> ` : ''}${bodyHtml(c.body)}</div>
-    <div class="fc__acts"><button type="button" data-c-reply data-name="${esc(c.by.name)}">Reply</button>${c.canRemove ? '<button type="button" data-c-remove>Delete</button>' : ''}${c.mine ? '' : `<button type="button" data-report-kind="comment" data-report-id="${esc(c.id)}" data-report-name="${esc(c.by.name)}’s comment">Report</button>`}</div>
+    <div class="fc__acts"><button type="button" data-c-reply data-name="${esc(c.by.name)}">Reply</button></div>
   </div>
+  ${menu ? `<details class="fp__more fc__more"><summary class="icon-btn" aria-label="More for ${esc(c.by.name)}’s comment">${FEED_ICON.more}</summary><div class="menu">${menu}</div></details>` : ''}
 </div>`;
 }
 
