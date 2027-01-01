@@ -18,6 +18,17 @@ Read this first instead of re-exploring the repo. Keep Claude usage low: batch s
 - Edit profile is left by a full load on purpose (`beforeunload`), so `qa-soft/pages.mjs` always says FAIL for it.
 - Journeys with several accounts: `scripts/qa-journeys/create-together.mjs`, `early-access.mjs`.
 
+## Final refinement, and the scope freeze (Bogo 2027-01-01, 1:10 PM PT; PREVIEW ONLY with PR 151)
+- His words: "I approve the overall visual and product direction"; "Do not initiate another fundamental redesign"; "We are temporarily freezing major feature expansion"; "I will separately authorize the production release." PR 144's two fixes are live (main e22f847). Frozen until he says otherwise: hosted video, film, advanced organisations, marketplace, 3D geography.
+- **One waveform everywhere**: `src/lib/wave.ts` and `.owave`, thin symmetrical bars from the measured sound. Never rounded blocks, never a second drawing of one.
+- **A sound with no cover** gets its own drawn one from its id (`src/lib/sound-art.ts`): the same everywhere, graphite and silver. Real artwork is always shown before drawn artwork where there is a choice.
+- **A member with no photo is their initials** on one of six graphite tones (`src/lib/face.ts`: `faceAttrs`, `faceProps`, `setFace`). SUPERSEDES "never initials" for people; a thing (studio, group) still falls back to the Opus mark. Real photographs are unchanged. My choice, unconfirmed.
+- **Search acts in place**: play a sound, Save, Connect, a Sessions strip. **Sessions with nothing live** shows Start session, people to start with (past Sessions, then connections), then Coming up and Recent; real rows only (`src/server/session-people.ts`).
+- **Invitations can be renewed**: "New link" and "Renew N expired" at `/account/access/manage`; the old code stops working.
+- The privacy page says what the code does. **When a feature changes what is stored or who sees it, change `legal/privacy.astro` in the same pull request.**
+- Example wording is written by script on previews only, never in the page's markup. Check a build in production mode before a release.
+- `scripts/qa-webkit/run.mjs` drives the real WebKit engine on Linux. Say exactly that: it is not Safari and not an iPhone.
+
 ## Phase: early access (Bogo 2026-12-12; supersedes "refinement, not expansion")
 - Real creatives start using Opus the week of **2026-12-14 to 20**. Fewer, reliable, connected experiences beat more incomplete ones. The full brief is in the project chat (2026-12-12); its priorities: A launch foundations, B Demos, C Discover, D studios / Business / available for hire, E integration, F early-access preparation.
 - Threads: "Prepare Opus for early access" owns A and F plus onboarding, navigation, notifications, trust and legal, mobile, early-access access and feedback. "Build Demos for unfinished music" owns B. Discover (C) and commercial (D) start after Demos lands.
@@ -705,6 +716,8 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - Do not start a native app or imitate system surfaces inside the website.
 
 # Part 2 — Reference and decision history
+
+- 2027-01-01 (1:10 PM PT): Bogo approved the candidate's direction, asked for one refinement pass and froze the scope (Part 1, "Final refinement, and the scope freeze"). No migration in this pass. Production still waits for his word.
 
 - 2026-12-31 (8:12 PM CT): Bogo's social presence and live creation brief. Phase 1 built on a preview (Part 1, "Presence, alerts and Live Sessions"); session posts, video, films and sounds are plans only. Supersedes the 24-hour limit on a status ("Until I change it" is a choice now).
 
