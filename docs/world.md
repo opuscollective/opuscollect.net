@@ -20,11 +20,24 @@ Bogo, 2027-01-01: "Opus is global by default and local by choice."
 - The list and the number beside it leave out the same people. The day someone joined is sent, never the time, and not at all when they keep it to themselves.
 - The profile's city and World's opening city are separate things, and saving one never writes the other.
 
+## On a phone
+- World opens on the globe with the directory in a sheet over its lower half. The member's last choice of List or Map is kept on the device and wins; a phone that asks for less data opens on the list.
+- Three heights: at rest (where you are and the search, measured so a long city name fits), half, full. It follows the finger, also when pulled down from the top of the list; a sideways swipe belongs to the row under it. Searching opens it fully.
+- The sheet carries the city's name, time, Opus Population and Follow, so no card covers the map. The list keeps its photograph card.
+- Three whole portraits and a glimpse of the fourth, at every phone width (`--wp` in `world-scope.css`). World only.
+
+## The map
+- The globe fills the pane it has (`homeZoom` in `world-map.ts`).
+- **A city is never an empty dark field.** Streets come from OpenFreeMap. Until they arrive, or if they do not, Opus draws its own ground: coast, water, built-up land, main roads and town names (`world-ground.ts`, files made by `scripts/gen-ground.py` from Natural Earth, public domain, and GeoNames). It steps back when the streets are there.
+
+## Live Sessions
+One swipe row under the search (`world-live.ts`): the host, what they are making, who they are looking for, who is in, and the one action this member has. Invitations first, then their own, then the city on screen. Request to join asks from the card and the host still decides. Nothing live = nothing drawn. `?people=50` or `many` adds five example Sessions on previews.
+
 ## Done, simulated, later
 - **Phase 1, built**: worldwide by default, the preference, Recently joined, Rest of World, search by scope, Opus Population, Groups and city recommendations gone.
-- **Phase 2, partly built**: city markers with faces, the landmark, calmer city cards, place and time in previews, Back. **Not built**: a phone sheet with three heights and the city header inside it, and loading the directory in parts. Today one answer carries every listing without its full profile, which is comfortable into the low thousands.
+- **Phase 2, partly built**: city markers with faces, the landmark, calmer city cards, place and time in previews, Back. The phone sheet too (below). **Not built**: loading the directory in parts. Today one answer carries every listing without its full profile, which is comfortable into the low thousands.
 - **Phase 3, not started**: presence and availability on the map, Session invitations from a preview, following a city, personal ordering.
 - **Simulated**: `?people=none|1|50|many` on previews (`src/data/lab/world.ts`). It replaces the real rows, never mixes with them, and answers nothing on production.
 
 ## Checks (local only)
-`scripts/qa-world/scope.mjs` (55: behaviour and seven window sizes), `privacy.mjs` (434), `scripts/qa-collective/verify.mjs` and `landmark.mjs`, `tests/world-scope.test.ts`. Chromium only. Not verified: Safari, a real iPhone, the street map itself (its tiles do not load here).
+`scripts/qa-world/scope.mjs` (behaviour, the phone sheet by real touch events, and six window sizes), `privacy.mjs` (434), `scripts/qa-collective/verify.mjs` and `landmark.mjs`, `tests/world-scope.test.ts`. Chromium only. Not verified: Safari, a real iPhone, the street map itself (its tiles do not load here).

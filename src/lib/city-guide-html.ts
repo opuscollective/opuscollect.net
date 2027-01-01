@@ -12,6 +12,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 
 export interface GuideCounts { name: string; total: number; musicians: number; studios: number; organizations: number }
 
+export const FOLLOW_ICON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="wg__fplus" d="M12 5v14M5 12h14"/><path class="wg__fcheck" d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
 /**
  * What the card says under the photograph (Bogo, early access: "remove real-world population from World"). One number
  * is large, Opus Population: the creatives who belong to this city on Opus, filled in by World from /api/population and
@@ -19,7 +20,7 @@ export interface GuideCounts { name: string; total: number; musicians: number; s
  */
 function facts(g: GuideCounts, invite: boolean, followId?: string): string {
   const follow = followId
-    ? `<button type="button" class="btn-app btn-app--soft btn-app--sm wg__follow" data-follow="${esc(followId)}" data-follow-name="${esc(g.name)}" aria-pressed="false"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="wg__fplus" d="M12 5v14M5 12h14"/><path class="wg__fcheck" d="m5 12.5 4.5 4.5L19 7.5"/></svg><span data-follow-label>Follow City</span></button>` : '';
+    ? `<button type="button" class="btn-app btn-app--soft btn-app--sm wg__follow" data-follow="${esc(followId)}" data-follow-name="${esc(g.name)}" aria-pressed="false">${FOLLOW_ICON}<span data-follow-label>Follow City</span></button>` : '';
   const ask = invite ? '<a class="btn-app btn-app--soft btn-app--sm wg__invite" href="/account/invite">Invite Creatives</a>' : '';
   return `<div class="wg__facts">
   <p class="wg__pop" data-pop aria-live="polite"><strong data-pop-n>&nbsp;</strong><span data-pop-l></span><span data-pop-s></span></p>

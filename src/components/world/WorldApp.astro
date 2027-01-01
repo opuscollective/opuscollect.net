@@ -41,9 +41,13 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
   <ProductNav product={navProduct} current={navCurrent} noCta={kind !== 'studio'} />
   <div class="world" data-world data-view="split" data-default-kind={kind || undefined} data-city={city} data-incity={city ? '' : undefined}>
     <h1 class="sr-only">{title}</h1>
-    {/* Phones open on the list, so say so before the first paint: the sheet then never starts as a peek at the bottom and slides up (layout shift). Same rule as `fit` in world-page.ts. */}
+    {/* Phones open on the globe and its sheet, unless the list was chosen last or the phone saves data: said before the first paint, so nothing jumps. Same rule as `view` in world-page.ts. */}
     <script is:inline>
-      if (matchMedia('(max-width: 860px)').matches && !/[?&]view=(map|split)/.test(location.search)) document.currentScript.parentElement.dataset.view = 'list';
+      if (matchMedia('(max-width: 860px)').matches) {
+        var v = (/[?&]view=(map|split|list)/.exec(location.search) || [])[1];
+        try { v = v || (JSON.parse(localStorage.getItem('opus.world.view.v2') || '{}') || {}).phone; } catch (e) { /* the usual opening */ }
+        document.currentScript.parentElement.dataset.view = v === 'list' || (!v && navigator.connection && navigator.connection.saveData) ? 'list' : 'map';
+      }
       // Sessions is this same page with ?show=sessions, and the page is a static file that cannot know that: say so
       // before the first paint, here and on the bar, so World is never seen on the way to Sessions.
       if (new URLSearchParams(location.search).get('show') === 'sessions') {
@@ -102,6 +106,7 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
           <p class="wsc__line" data-scope-line></p>
           <button type="button" class="wsc__back" data-to-before hidden>Back to <span></span></button>
         </div>
+        <span class="wsc__follow" data-scope-follow></span>
         <details class="wsc__menu" data-scope-menu>
           <summary class="icon-btn" aria-label="World options"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></summary>
           <div class="menu"></div>
@@ -283,7 +288,6 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
         </div>
       </form>
     </dialog>
-    <button type="button" class="world__mode" data-mode hidden></button>
   </div>
   <LivePop />
 </BaseLayout>

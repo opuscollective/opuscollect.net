@@ -36,8 +36,8 @@
 .world .maplibregl-ctrl-bottom-right .maplibregl-ctrl { margin: 0 12px 12px 0; }
 .world .maplibregl-ctrl-group button + button { border-top: 1px solid var(--c-hairline); }
 .world .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1) brightness(0.8); }
-.world .maplibregl-ctrl-attrib { background: var(--glass) !important; color: var(--text-3); font-size: 10px; }
-.world .maplibregl-ctrl-attrib a { color: var(--text-3); }
+.world .maplibregl-ctrl-attrib { background: var(--glass) !important; color: var(--text-2); font-size: 10px; }
+.world .maplibregl-ctrl-attrib :is(a, .maplibregl-ctrl-attrib-inner) { color: var(--text-2); }
 .world .maplibregl-ctrl-attrib-button { filter: invert(1); }
 
 /* ---------- Markers ---------- */
@@ -62,6 +62,10 @@
 /* The searched city: a quiet accent ring with its name, behind the markers. */
 .wm-place { position: relative; display: grid; place-items: center; pointer-events: none; z-index: 1 !important; }
 .maplibregl-marker.wm { z-index: 2; }
+/* Town names of World's own ground (world-ground.ts): drawing, not controls. */
+.wm-town { color: var(--map-label); font-size: var(--fs-meta); font-weight: 500; line-height: 1; white-space: nowrap; pointer-events: none; text-shadow: 0 0 3px var(--map-land), 0 0 6px var(--map-land); }
+.wm-town--lg { color: var(--map-label-strong); font-weight: 600; }
+.maplibregl-marker.wm-town { z-index: 0; }
 .maplibregl-marker.wm.is-hover { z-index: 4; }
 .wm-place i { width: 96px; height: 96px; border-radius: 50%; border: 1px solid var(--c-accent-line); background: radial-gradient(circle, color-mix(in srgb, var(--accent) 10%, transparent), rgba(169, 199, 236, 0) 70%); animation: wplace var(--m-modal) var(--ease) both; }
 .wm-place span { position: absolute; top: calc(50% + 54px); white-space: nowrap; padding: 3px 8px; border-radius: var(--r-pill); background: var(--glass); color: var(--c-accent-strong); font-size: 12px; font-weight: 500; }
@@ -388,7 +392,6 @@ html:not([data-motion='fluid']) .pv--in .pv__body > *, html:not([data-motion='fl
 .vb .c, .vchip .c { fill: none; stroke: var(--c-verified-ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .vchip { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; padding: 1px 6px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--c-hairline-strong); font-size: 10px; color: var(--c-fg-muted); white-space: nowrap; }
 
-.world__mode { display: none; }
 
 /* ---------- Views (desktop): Split is the base layout above ---------- */
 @media (min-width: 861px) {
@@ -443,15 +446,15 @@ html:not([data-motion='fluid']) .im.is-skel, html:not([data-motion='fluid']) .pv
     position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; height: calc(100% - 8px);
     display: block; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
     border: 0; border-radius: 20px 20px 0 0; box-shadow: 0 -12px 40px var(--shadow-c), 0 0 0 1px var(--c-hairline-strong);
-    background: var(--glass); backdrop-filter: blur(16px);
-    transform: translateY(var(--sheet-y, calc(100% - var(--peek))));
+    background: var(--bg);
+    transform: translate3d(0, var(--sheet-y, 43%), 0);
     transition: transform var(--m-modal) var(--ease-glide);
   }
   .world[data-view='map'] .world__panel:not([data-sheet='full']) { overflow-y: hidden; touch-action: none; }
   .world__panel.is-dragging { transition: none; }
   .world__grip {
     position: sticky; top: 0; z-index: 2; display: grid; place-items: center; width: 100%; height: 24px;
-    border: 0; background: var(--glass); touch-action: none; cursor: grab;
+    border: 0; background: inherit; touch-action: none; cursor: grab;
   }
   .world__grip i { width: 36px; height: 4px; border-radius: 4px; background: var(--line-strong); }
 
@@ -479,17 +482,6 @@ html:not([data-motion='fluid']) .im.is-skel, html:not([data-motion='fluid']) .pv
   .wc + .wc::before { left: 120px; }
   .world .maplibregl-ctrl-bottom-right { bottom: calc(var(--peek) + 4px); }
   .world .maplibregl-ctrl-bottom-left { bottom: calc(var(--peek) + 4px); }
-
-  /* Map / List toggle: a floating pill like a native maps app */
-  .world__mode {
-    position: absolute; z-index: 4; left: 50%; bottom: calc(var(--peek) + 14px); transform: translateX(-50%);
-    display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px; border: 0; border-radius: var(--r-pill);
-    background: var(--c-text); color: var(--bg); font-size: 14px; font-weight: 500; box-shadow: 0 8px 24px var(--shadow-c);
-    transition: bottom var(--m-card) var(--ease), transform var(--m-control);
-  }
-  .world__mode:active { transform: translateX(-50%) scale(0.97); }
-  .world[data-view='list'] .world__mode, .world__panel[data-sheet='full'] ~ .world__mode { position: fixed; bottom: 22px; }
-  .world__mode[hidden] { display: none; }
 
   /* Profile preview: a tall bottom sheet over everything */
   .world__preview[data-pv='sheet'] {
@@ -642,8 +634,6 @@ html:not([data-motion='fluid']) .im.is-skel, html:not([data-motion='fluid']) .pv
   /* The sheet coming up takes the cards' place. */
   .world[data-sheet='half'] .wcar, .world[data-sheet='full'] .wcar { opacity: 0; transform: translateY(24px); pointer-events: none; }
   .world[data-sheet='half'] .wcar__track, .world[data-sheet='full'] .wcar__track { pointer-events: none; }
-  /* With cards showing, the Map/List pill moves to the top of the map and the zoom buttons sit above the cards. */
-  .world.has-cards .world__mode:not([hidden]) { bottom: auto; top: 14px; }
   .world.has-cards .maplibregl-ctrl-bottom-right, .world.has-cards .maplibregl-ctrl-bottom-left { bottom: calc(var(--peek) + 196px); }
 }
 html:not([data-motion='fluid']) .wcar.is-entering .wt, html:not([data-motion='fluid']) .wg.is-entering .wg__head, html:not([data-motion='fluid']) .wg.is-entering .wg__shelf { animation: none; }
@@ -658,7 +648,7 @@ html:not([data-motion='fluid']) .wcar.is-entering .wt, html:not([data-motion='fl
 .world:has(.world__handoff) .world__loading { display: none; }
 
 /* While the question is up, or the globe is still arriving, World is just the globe. The directory follows. */
-.world[data-entry] .world__panel, .world[data-entry] .wcar, .world[data-entry] .world__mode,
+.world[data-entry] .world__panel, .world[data-entry] .wcar,
 .world[data-entry] .maplibregl-ctrl-bottom-right { opacity: 0; pointer-events: none; }
 @media (min-width: 861px) {
   .world .world__panel, .world .maplibregl-ctrl-bottom-right { transition: opacity var(--m-modal) var(--ease), transform calc(var(--m-modal) * 1.6) var(--ease-glide); }
@@ -666,7 +656,7 @@ html:not([data-motion='fluid']) .wcar.is-entering .wt, html:not([data-motion='fl
   /* Entered from the homepage: the directory slides in from the left as the zoom into the city begins. Its usual
      pop-in animation is off for this visit (it would override the slide and make the panel flicker). */
   .world.is-entered .world__panel { animation: none; }
-  .world.is-entered .world__panel, .world.is-entered .wcar, .world.is-entered .world__mode, .world.is-entered .maplibregl-ctrl-bottom-right {
+  .world.is-entered .world__panel, .world.is-entered .wcar, .world.is-entered .maplibregl-ctrl-bottom-right {
     transition: opacity calc(var(--m-modal) * 1.6) var(--ease) var(--m-control), transform calc(var(--m-modal) * 1.6) cubic-bezier(.16, .84, .24, 1) var(--m-control); }
   .world.is-entered[data-entry] .world__panel { transform: translateX(calc(-100% - 40px)); }
   .world.is-entered[data-entry] .wcar { transform: translateY(24px); }
@@ -1250,7 +1240,7 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
   .world:has(.world__preview.is-open[data-pv='panel']) .wm-city { visibility: hidden; }
 }
 /* Loading holds still: until World's list has arrived, only the hello, the search, the tabs and the loading shapes show. */
-.world:not([data-loaded]) :is([data-wh-new], [data-wh-people], [data-mycities], .wlive-bar, [data-parties]) { display: none !important; }
+.world:not([data-loaded]) :is([data-wh-new], [data-wh-people], [data-mycities], .wls, [data-parties]) { display: none !important; }
 .world[data-incity]:not([data-loaded]) .wp__bar, .is-signed-in .world:not([data-loaded]) .wp__bar { display: none; }
 
 /* Phones: 44px targets for the City card and shelf controls. */
@@ -1285,12 +1275,11 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
   .world .wp__kinds button::after { content: none; }
   .world .wp__kinds button { padding: 0 4px; font-size: 14px; }
   /* Map lives in the category row of the list, beside the tabs: part of the page, never floating over a shelf.
-     (Over the map itself the List pill stays where it was.) */
-  .world[data-view='list'] .vs { display: inline-flex; padding: 0; background: none; }
-  .world[data-view='list'] .vs__b--list, .world[data-view='list'] .vs__b--split { display: none; }
-  .world[data-view='list'] .vs__b--map { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--c-surface-2); color: var(--c-text); box-shadow: none; }
-  .world[data-view='list'] .vs__b--map svg { width: 20px; height: 20px; }
-  .world[data-view='list'] .world__mode { display: none; }
+     Over the map the same round button, in the same place, opens the list. */
+  .world .vs { display: inline-flex; padding: 0; background: none; }
+  .world .vs__b--split, .world[data-view='list'] .vs__b--list, .world[data-view='map'] .vs__b--map, .world.is-nomap .vs { display: none; }
+  .world[data-view='list'] .vs__b--map, .world[data-view='map'] .vs__b--list { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--c-surface-2); color: var(--c-text); box-shadow: none; }
+  .world .vs__b svg { width: 20px; height: 20px; }
   .world[data-view='list'] .wp__results { padding-bottom: 24px; }
 
   /* --- The city's photograph: names the place, two facts, one action; people start straight under the search ------- */
@@ -1313,7 +1302,7 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
   .world .maplibregl-ctrl-group button { width: 44px; height: 44px; }
   .world .maplibregl-ctrl-group button .maplibregl-ctrl-icon { background-size: 22px; }
   .world .maplibregl-ctrl-attrib, .world .maplibregl-ctrl-attrib a { font-size: 13px; }
-  .world .maplibregl-ctrl-attrib-button { width: 44px; height: 44px; }
+  .world .maplibregl-ctrl-attrib-button { width: 44px; height: 44px; background-position: center; background-repeat: no-repeat; }
   .wm-city { width: min(300px, 80vw); }
   .wm-city .wg__banner, .wm-city .wg__banner:has(.wg__live) { height: 92px; }
   .wm-city .wg__title { font-size: 24px; }
@@ -1352,7 +1341,7 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
   .world .gl-label--land { letter-spacing: .16em; }
   .world .wcar .wt__where { font-size: 13px; }
   /* The sheet's handle is a 44px touch target (its drawn bar stays small); the peek grows by the same 20px. */
-  .world { --peek: 172px; }
+  .world { --peek: 168px; }
   .world__grip { height: 44px; }
 }
 @media (max-width: 960px) { .world .wcar .wt__hit { min-height: 44px; } }
@@ -1379,8 +1368,8 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
   .world .wp__results > .wt--skeleton { display: none; }
   .world .wp__results > .wsk { display: block; padding-inline: calc(var(--page-x, 20px) - 6px); pointer-events: none; }
   .wsk__h { display: block; width: 52%; height: 28px; margin: 28px 0 20px; }
-  .wsk__row { display: flex; gap: 16px; overflow: hidden; }
-  .wsk__p { flex: 0 0 clamp(120px, 37%, 160px); min-width: 0; }
+  .wsk__row { display: flex; gap: 12px; overflow: hidden; }
+  .wsk__p { flex: 0 0 var(--wp); min-width: 0; }
   .wsk__c { display: block; width: 100%; aspect-ratio: 1; }
   .wsk__n { display: block; width: 70%; height: 16px; margin: 14px auto 0; }
 }

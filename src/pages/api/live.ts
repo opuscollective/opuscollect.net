@@ -15,7 +15,11 @@ export const GET: APIRoute = async ({ locals, url }) => {
     const env = locals.runtime.env;
     // GET /api/live?mine=1: the member's own sessions (hosting or in), never cached.
     if (url.searchParams.has('mine')) return json({ rows: locals.user ? await mySessionRows(env, locals.user.id) : [], recent: locals.user ? await myRecentRows(env, locals.user.id) : [] }, { headers: { 'cache-control': 'private, no-store' } });
-    if (url.searchParams.has('sessions')) return json({ rows: await sessionsFeed(env) }, { headers: { 'cache-control': 'public, max-age=20' } });
+    if (url.searchParams.has('sessions')) {
+      // Example Sessions beside the example people of a private preview (src/data/lab/world.ts): null on production.
+      const asked = url.searchParams.get('people'), example = asked ? (await import('@/data/lab/world')).exampleSessions(env.SITE_ENV, asked) : null;
+      return json({ rows: [...await sessionsFeed(env), ...(example ?? [])] }, { headers: { 'cache-control': 'public, max-age=20' } });
+    }
     const where = url.searchParams.get('in');
     const data = where ? await liveRows(env, where.slice(0, 80), Number(url.searchParams.get('offset')) || 0) : await liveSummary(env);
     return json(data, { headers: { 'cache-control': 'public, max-age=20' } });

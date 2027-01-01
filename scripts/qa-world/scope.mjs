@@ -65,4 +65,19 @@ for (const [w, h] of [[390, 844], [320, 640], [820, 1180], [1024, 640], [1280, 6
   const m = await p.evaluate(() => ({ x: document.documentElement.scrollWidth - innerWidth, y: document.documentElement.scrollHeight - innerHeight, q: (() => { const r = document.querySelector('[data-search]').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })(), cut: [...document.querySelectorAll('.wsc__name,.wsc__line')].some((e) => e.offsetWidth && e.getBoundingClientRect().right > innerWidth), dup: (() => { const i = [...document.querySelectorAll('.wg [data-id]')].map((e) => e.dataset.id); return i.length - new Set(i).size; })() }));
   ok(`${w}x${h} ${path}`, m.x <= 0 && (w < 861 || m.y <= 0) && m.q && !m.cut && !m.dup && !p.errs.length, JSON.stringify(m) + p.errs); await p.context().close();
 }
+
+// Phones: the globe with the directory in a sheet over it, unless the list was chosen last
+p = await open('/world?people=50', 390, 844); await p.waitForTimeout(1500);
+const cdp = await p.context().newCDPSession(p), at = () => p.evaluate(() => { const e = document.querySelector('[data-panel]'); return e.dataset.sheet; });
+const drag = async (x0, y0, x1, y1) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y: y0 }] }); for (let i = 1; i <= 8; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 + (x1 - x0) * i / 8, y: y0 + (y1 - y0) * i / 8 }] }); await p.waitForTimeout(16); } await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await p.waitForTimeout(700); };
+ok('phones open on the globe', (await p.locator('[data-world]').getAttribute('data-view')) === 'map' && (await at()) === 'half', await at());
+ok('live Sessions as people', (await p.locator('.wls__c').count()) >= 5 && (await p.locator('.wls__go').first().isVisible()));
+const row = await p.evaluate(() => document.querySelector('.wls__l').getBoundingClientRect().top + 40); await drag(330, row, 60, row + 6);
+ok('a row is swiped, the sheet stays', (await at()) === 'half' && (await p.evaluate(() => document.querySelector('.wls__l').scrollLeft)) > 100);
+await drag(200, 690, 200, 260); ok('pulled up: full', (await at()) === 'full', await at());
+const three = await p.evaluate(() => [...document.querySelector('.world .prow').children].filter((e) => e.getBoundingClientRect().right <= innerWidth).length); ok('three whole portraits', three === 3, three);
+await drag(200, 250, 200, 500); ok('pulled down from the top of the list: half', (await at()) === 'half', await at());
+await drag(200, 395, 200, 720); ok('at rest', (await at()) === 'peek', await at()); ok('the search stays in reach', await p.evaluate(() => { const r = document.querySelector('[data-search]').getBoundingClientRect(), t = document.querySelector('#app-rail').getBoundingClientRect(); return r.bottom <= Math.max(t.top, 700); }));
+await p.locator('.vs__b--list').evaluate((e) => e.click()); await p.waitForTimeout(600); await p.reload(); await p.waitForSelector('[data-world][data-loaded]');
+ok('the list is remembered', (await p.locator('[data-world]').getAttribute('data-view')) === 'list'); ok('no errors on a phone', !p.errs.length, p.errs.join()); await p.context().close();
 await b.close(); console.log(`${n - bad} of ${n} passed`); process.exit(bad ? 1 : 0);

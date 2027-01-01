@@ -55,8 +55,9 @@ export const ROLE_MIN = 3;
 
 const isPerson = (l: Listing): l is MusicianListing => l.kind === 'musician';
 const verified = (l: Listing) => l.kind === 'musician' ? l.verification === 'verified' : l.kind === 'studio' ? l.verification !== 'none' : l.verified;
-/** Verified first, then a stable order. Never paid placement. */
-export const lead = <T extends Listing>(ls: T[]): T[] => [...ls].sort((a, b) => Number(verified(b)) - Number(verified(a)) || a.id.localeCompare(b.id));
+const pictured = (l: Listing) => Number(!!l.photo || (l.kind === 'musician' && !!l.art));
+/** Verified first, then the ones with a picture, then a stable order. Never paid placement. */
+export const lead = <T extends Listing>(ls: T[]): T[] => [...ls].sort((a, b) => Number(verified(b)) - Number(verified(a)) || pictured(b) - pictured(a) || a.id.localeCompare(b.id));
 
 /** The newest members, newest first. Someone who keeps their join date to themselves has no `joined` and is not in it. */
 export const recentlyJoined = (all: Listing[], max = SHELF_MAX): MusicianListing[] =>
