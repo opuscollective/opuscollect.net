@@ -142,10 +142,13 @@
   /* ---------- Messages ---------- */
   & .ms { --ms-bub: var(--lk-hover); }
   & .ms-in { background: var(--lk-canvas); }
-  & .ms-row { border-radius: var(--lk-rMd); padding-block: calc(var(--lk-padY) * var(--lk-density)); }
-  & .ms-row[aria-current='true'] { background: var(--lk-selected); }
-  & .ms-row .ms-name { font-weight: var(--lk-wName); }
-  & .ms-row.is-new .ms-name { font-weight: 600; }
+  & .ms-row { border-radius: 12px; padding-block: calc(var(--lk-padY) * var(--lk-density)); }
+  /* One family with the side bar: the same selected surface and hover, a name a step stronger than its message, and a new one a step again. */
+  @media (hover: hover) { & :is(.ms-row:hover, .ms-li:has(.ms-row__m[aria-expanded='true']) .ms-row) { background: color-mix(in srgb, var(--lk-text) 4%, transparent); } }
+  & .ms-row[aria-current='true'] { background: color-mix(in srgb, var(--lk-text) 8%, transparent); }
+  & .ms-row .ms-name { font-weight: 560; }
+  & .ms-row.is-new .ms-name { font-weight: 640; }
+  & .ms-row.is-new time { color: var(--lk-text2); }
   & .ms-row.is-new .ms-row__p { font-weight: var(--lk-wUi); }
   & .ms-b { border-radius: var(--lk-rBub); padding: 10px 15px; font-size: var(--lk-fsBody); line-height: var(--lk-lh); }
   & .ms-m.is-mine .ms-b:not(.ms-b--big, .ms-b--gone) { background: var(--lk-text); color: var(--lk-canvas); }

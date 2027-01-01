@@ -75,8 +75,8 @@ export const TOKENS: Token[] = [
   p('Side bar', 'tIcon', 'Family', [['native', 'Native'], ['phosphor', 'Phosphor'], ['iconoir', 'Iconoir'], ['opus', 'Opus']]),
   r('Side bar', 'bSize', 'Icon size', 18, 24, 0.5, 'px'), r('Side bar', 'bStroke', 'Stroke', 1.2, 2, 0.05, 'px'),
   p('Side bar', 'bFont', 'Typeface', [['app', 'As the app'], ['geist', 'Geist'], ['inter', 'Inter'], ['system', 'System'], ['instrument', 'Instrument']]),
-  r('Side bar', 'bFs', 'Text size', 14, 16, 0.25, 'px'), r('Side bar', 'bWhite', 'Text brightness', 80, 100, 1, '%'), r('Side bar', 'bW', 'Weight', 380, 500, 10), r('Side bar', 'bWOn', 'Current place weight', 440, 600, 10),
-  r('Side bar', 'bRow', 'Row height', 38, 50, 1, 'px'), r('Side bar', 'bGap', 'Icon to text', 8, 18, 0.5, 'px'), r('Side bar', 'bWidth', 'Width', 208, 280, 2, 'px'), r('Side bar', 'bSel', 'Selected surface', 0, 14, 0.5, '%'),
+  r('Side bar', 'bFs', 'Text size', 14, 17, 0.25, 'px'), r('Side bar', 'bWhite', 'Text brightness', 80, 100, 1, '%'), r('Side bar', 'bW', 'Weight', 380, 560, 10), r('Side bar', 'bWOn', 'Current place weight', 440, 680, 10),
+  r('Side bar', 'bRow', 'Row height', 38, 56, 1, 'px'), r('Side bar', 'bGap', 'Icon to text', 8, 18, 0.5, 'px'), r('Side bar', 'bWidth', 'Width', 208, 280, 2, 'px'), r('Side bar', 'bSel', 'Selected surface', 0, 14, 0.5, '%'),
   p('Side bar', 'tCount', 'Unread', [['badge', 'Red number'], ['dot', 'Red dot'], ['number', 'Plain number'], ['pill', 'Grey pill']]), hue('bRed', 'Badge red'), p('Side bar', 'tAcct', 'Account', [['surface', 'Always a surface'], ['rest', 'Lifts when used']]),
   p('Side bar', 'tMake', 'Create', [['circle', 'Circle'], ['centre', 'Wide'], ['disc', 'Circle and word']]), p('Side bar', 'tOpen', 'Create opens', [['grow', 'Circle to menu'], ['menu', 'Menu'], ['smart', 'Fan when narrow'], ['fan', 'Always a fan']]),
   r('Side bar', 'bR', 'Fan curve', 110, 280, 5, 'px'), r('Side bar', 'bMs', 'Create time', 0, 400, 10, 'ms'),
@@ -132,7 +132,7 @@ export const HIS_COLORS: Values = { hHome: '#f5f5f7', hSearch: '#c7c7cc', hWorld
  *  The dark tones are a step deeper than the preset's and the artwork's light is stronger, for the material brief of the
  *  same day ("too flat, generic"): glass needs a dark page and something to catch. (His two navigation weights are the
  *  earlier bar's; Soft Graphite has its own.) */
-export const PICK = 'c_d.canvas-0b0b0d_d.nav-131315_d.surface-151518_d.elevated-1a1a1d_d.hover-212124_d.selected-29292d_family-geist_wNav-520_wNavOn-510_art-46_ambient-26';
+export const PICK = 'c_d.canvas-0b0b0d_d.nav-131315_d.surface-151518_d.elevated-1a1a1d_d.hover-212124_d.selected-29292d_family-geist_wNav-520_wNavOn-510_art-46_ambient-26_bSize-24_bStroke-1.65_bFs-16.5_bW-520_bWOn-620_bRow-50_bGap-14.5_bWidth-240_bSel-7';
 export const LOOK_IDS: LookId[] = ['now', 'a', 'b', 'c', 'd', 'e'];
 export const lookName = (id: LookId) => (id === 'now' ? 'Opus today' : PRESETS[id].name);
 
