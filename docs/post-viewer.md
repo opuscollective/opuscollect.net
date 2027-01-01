@@ -35,3 +35,14 @@ Video on the stage beyond the links that already play, timed comments on Sounds'
 
 ## Checks (local Chromium only)
 `scripts/qa-posts/opened.mjs`, `scripts/qa-posts/verify.mjs`, `scripts/qa-feed/verify*.mjs`, `scripts/qa-profiles/blueprint*.mjs`. Not verified: Safari, a real iPhone.
+
+## Refinements of 2026-12-31 (Bogo's January 3 brief, section 07)
+
+- **Comment controls.** Reply stays in the open; Report and Delete stand behind one "···" per comment. What the menu offers is only an offer: `removeComment` checks again that the person wrote the comment or the post. Anyone else gets a 404, as if it were not there. Hiding by Opus goes through the moderation queue, unchanged.
+- **Previews over the waveform.** Resting a pointer on a picture, reaching it by keyboard, or tapping it shows what was said. On a phone the page does not scroll away from the waveform.
+- **Overlaps.** Comments that would cover each other are one picture with a count (28px apart for a pointer, 40px for a finger), worked out again when the width changes. The preview lists them all.
+- **The exact moment.** A moment is turned into a place by the length the player measured, not the length stored at upload, so the two cannot drift apart.
+- **Time.** Elapsed and total are both shown when a sound is opened and in the wide feed. In a phone's feed there is one at a time (total at rest, elapsed while it plays), because the waveform needs the width.
+- **The draggable comments sheet, evaluated.** Adopted for the phone's feed: it opens at 62% with the post in sight, a pull up gives it the screen, a pull down goes back and then away, and unsent words stay. Not adopted for the post's own page: there the conversation is already under the sound, can be linked to, and reads as one page; a sheet over it would hide the waveform that the comments point at.
+
+Checks: `scripts/qa-posts/opened.mjs`, local Chromium only, three member accounts. Not verified: Safari, a real phone.

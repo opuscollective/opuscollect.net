@@ -590,6 +590,7 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - **One identity row** (`identityHtml`, `feed-html.ts`): add to a name there and nowhere else. Content uses the full width; no picture column. Order: like, comment, repost, share, save.
 - **Opening is on purpose** (`post-viewer.ts`, 961px and up): the real article moves into the dialog and back, never a copy. Playing, scrubbing, turning pictures and answering never open it. Phones use the post's page, the comments sheet and the picture alone.
 - **Comments at a moment** in a post's sound: `post_comments.at_ms`, migration **0059**, hidden without it. A moment is attached only when pressed.
+- **Refined 2026-12-31** (his release brief, section 07): a comment shows Reply; Report and Delete are in its "···" and the server decides who may delete (its writer or the post's author). Comments closer than a picture's width are one picture with a count (`groupMoments`). Hover, focus or a tap shows the words; choosing one plays from that exact moment (`playFrom(el, { ms })`, never a part of the stored length). Elapsed left, total right. Phones: the comments sheet has two heights (`data-sheet-tall`, `rubber.ts`).
 - My choices, unconfirmed: what phones open; moments only on top-level comments; the dark stage in the light theme.
 - `.ln` and `.op` are taken by `motion.css` and the profile: never reuse a short class name without a search.
 
