@@ -31,7 +31,7 @@ Read this first instead of re-exploring the repo. Keep Claude usage low: batch s
 
 ## Final early-access preparation (Bogo 2027-01-01, 2:51 PM PT; PREVIEW ONLY with PR 151; no migration)
 - His words: "Replace it with the official OC monogram positioned on the left, followed by OPUS in all capital letters on a single horizontal line"; the side bar itself is not redesigned; feature freeze until the first cohort has entered. Where this differs from anything in this file, it wins.
-- **OPUS in the open side bar**: three treatments in `look-rail.css` (`data-name` a, b, c), compared at `/lab/name` on previews. A, Signature, is worn and is my recommendation; he has not picked. When he does, delete the other two, `/lab/name` and the `opus_name` cookie.
+- **OPUS in the open side bar is Signature** (Bogo 2027-01-01, 3:58 PM PT: "Let's proceed with A. Use the first."): 19.5px, 600, .1em, in `look-rail.css`. The other two and their comparison page are deleted; do not bring them back.
 - **Notifications that say the same thing are one row** (`groupNotices` in `notice.ts`): never one that waits for an answer, never new with seen, never more than a week apart. The row opens to every one of them.
 - **A profile with no banner wears a drawn one** from its own id (`banner-art.ts`). A real banner always wins.
 - **Waveform strokes stand 3 to 3.5px apart at every size** (`WAVE` in `wave.ts`): a new place picks a size there.
@@ -729,7 +729,7 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 
 # Part 2 — Reference and decision history
 
-- 2027-01-01 (2:51 PM PT): Bogo's final early-access preparation brief (Part 1). Supersedes "Opus" in title case in the side bar. My choices, unconfirmed: treatment A, the week a group may span, the four banner scenes.
+- 2027-01-01 (2:51 PM PT): Bogo's final early-access preparation brief (Part 1). Supersedes "Opus" in title case in the side bar. He chose treatment A at 3:58 PM. My choices, unconfirmed: the week a group may span, the four banner scenes.
 
 - 2027-01-01 (1:10 PM PT): Bogo approved the candidate's direction, asked for one refinement pass and froze the scope (Part 1, "Final refinement, and the scope freeze"). No migration in this pass. Production still waits for his word.
 

@@ -20,7 +20,7 @@ Desktop (961px and up). PREVIEW ONLY: nothing here is in production until Bogo s
 - Short windows: rows give way first. Nothing scrolls from 600px tall, with or without a Session running, or at 520 without one.
 
 ## The name in the bar: the OC mark and "Opus"
-Bogo 2027-01-01: "Proceed with the official OC monogram alongside “Opus” as the proposed expanded sidebar branding" (private preview; production waits for the release). 22px, 600, through `RAIL_BRAND = 'opus'` in `site.ts`. Closed, the bar shows the monogram alone. Nothing else changed name: the entrance, sign-in, emails and legal pages keep OPUS COLLECTIVE.
+Bogo 2027-01-01: "Proceed with the official OC monogram alongside “Opus” as the proposed expanded sidebar branding" (private preview; production waits for the release). Since 3:58 PM PT the same day it reads OPUS in capitals, his pick "A" (Signature: 19.5px, 600, .1em), through `RAIL_BRAND = 'opus'` in `site.ts`. Closed, the bar shows the monogram alone. Nothing else changed name: the entrance, sign-in, emails and legal pages keep OPUS COLLECTIVE.
 
 ## The Messages list
 Rows 80 (were 76), pictures 54 (were 52), names 16 at 560 and 640 when unread, previews 14.5, the time on the name's line and the dot on the message's line. Selected is the bar's own surface (8% of the text colour), hover is half of it. Pictures stop at 54 because every pixel comes out of the preview text. The Online row and the red live marks are unchanged.
