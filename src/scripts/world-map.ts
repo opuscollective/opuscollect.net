@@ -542,7 +542,7 @@ export async function mountWorldMap(
     setData(ls) { data = ls; byId = new Map(ls.map((l) => [l.id, l])); refreshData(); dock(); },
     look: earthly && { get: earthly.get, set(s) { earthly!.set(s); plain(); const level = !s.tilt && (map.getPitch() || map.getBearing()); if (level) map.easeTo({ pitch: 0, bearing: 0, duration: dur(450), essential: true }); } },
     addControl(el) { map.addControl({ onAdd: () => el, onRemove: () => el.remove() }, 'bottom-right'); },
-    fly(lat, lng, o) { stop(); if (earthly && earthly.get().look !== 'standard') void fetchAhead(lat, lng); map.flyTo({ center: [lng, lat], padding: base(), curve: 1.42, essential: true, ...o, duration: motion() === 'fluid' ? o.duration : motion() === 'off' ? 0 : 400 }); },
+    fly(lat, lng, o) { stop(); if (earthly && earthly.get().look !== 'standard') void fetchAhead(lat, lng); map.flyTo({ center: [lng, lat], padding: base(), curve: 1.42, essential: true, ...o, duration: motion() === 'fluid' ? o.duration : motion() === 'off' ? 0 : 400 }); earthly?.aim(lat, lng); },
     flyToCity(lat, lng) {
       stop();
       // Settled = the move that ends at the city, not an earlier move this fly interrupted.
@@ -560,6 +560,7 @@ export async function mountWorldMap(
       // Down through the pictures the flight is a little longer, because there is more to see on the way; never past 2.6 s.
       if (m === 'fluid') map.flyTo({ center: [lng, lat], padding: base(), ...to, bearing: 0, duration: pictures ? Math.min(2600, 1500 + far / 6) : Math.min(1900, 1100 + far / 8), curve: 1.5, essential: true });
       else map.easeTo({ center: [lng, lat], padding: base(), zoom: to.zoom, pitch: 0, bearing: 0, duration: m === 'off' ? 0 : 400, essential: true });
+      earthly?.aim(lat, lng);
       return settled;
     },
     ensureVisible(l) {

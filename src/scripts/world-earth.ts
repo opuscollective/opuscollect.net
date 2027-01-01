@@ -68,6 +68,8 @@ export interface EarthApi {
   recolor(): void;
   /** What is under the middle of the map changed. */
   look(): void;
+  /** A flight is under way to here: the pictures are the destination's the whole way down, never the street map in between. */
+  aim(lat: number, lng: number): void;
   pose(): { zoom: number; pitch: number };
   /** True while the ground on screen is a picture. */
   pictured(): boolean;
@@ -78,6 +80,7 @@ export async function mountEarth(map: maplibregl.Map, palette: () => MapPalette,
   const ix = await earthIndex(), phone = map.getContainer().clientWidth < 700;
   const light = () => document.documentElement.dataset.theme === 'light' || (document.documentElement.dataset.theme !== 'dark' && matchMedia('(prefers-color-scheme: light)').matches);
   let s = first, H: number | null = 24, air: string | undefined, eased = false;
+  let goal: { lat: number; lng: number } | null = null;
   const down = new Set<string>(), before = 'omt-building';
   const layer = (l: Record<string, unknown>, b = before) => map.addLayer(l as unknown as LayerSpecification, b);
 
@@ -115,13 +118,13 @@ export async function mountEarth(map: maplibregl.Map, palette: () => MapPalette,
   }
   /** The rules of the place in the middle of the map: how far its pictures go, and who continues them. */
   function look(force = false) {
-    const c = map.getCenter(), h = handover(ix, c.lat, c.lng, down), a = aerialAt(ix, c.lat, c.lng, down)?.id;
+    const c = goal ?? map.getCenter(), h = handover(ix, c.lat, c.lng, down), a = aerialAt(ix, c.lat, c.lng, down)?.id;
     if (!force && h === H && a === air) return;
     H = h; air = a; draw();
   }
   let at = 0;
   map.on('move', () => { if (performance.now() - at > 140) { at = performance.now(); look(); } });
-  map.on('moveend', () => look());
+  map.on('moveend', () => { goal = null; look(); });
   // An aerial service that does not answer is left alone for this visit, and the street map takes its place.
   const failed = new Map<string, number>();
   map.on('error', (e) => {
@@ -147,6 +150,7 @@ export async function mountEarth(map: maplibregl.Map, palette: () => MapPalette,
   return {
     set(next) { s = next; draw(); }, get: () => s,
     recolor: draw, look: () => look(),
+    aim(lat, lng) { if (!map.isMoving()) return; goal = { lat, lng }; look(); },
     pose: () => arrival(s, phone),
     pictured: () => map.getZoom() < 3.5 || (isImagery(s.look) && (H === null || map.getZoom() < H + 0.5)),
   };
