@@ -578,6 +578,12 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - The sticky tabs stand at z-index 20 and the header's menus at 30; a new menu in the header goes at 30 too.
 - Checks: `scripts/qa-profiles/blueprint.mjs`, `blueprint-review.mjs`, `menus.mjs`. Chromium only.
 
+## Posts: three directions (PROPOSAL, 2026-12-31; playground only; `docs/post-directions.md`)
+- Bogo's brief: posts read as Twitter on Home and Instagram on profiles; Opus needs its own post, asking "What are you creating?". "Do not deploy the redesign to production until I have reviewed the directions and selected one."
+- `/lab/posts` (preview and local only): A Editorial, B Gallery, C Opus Original (the Line under every post, light from the work). **Awaiting his pick**; my recommendation is C with B's gallery on the profile. Nothing in the product uses it yet; do not restyle posts anywhere before he chooses.
+- Whichever he picks: one set of parts drawn at four sizes (feed, tile, opened, embed), no permanent picture column.
+- `.ln` and `.op` are taken by `motion.css` and the profile: never reuse a short class name without a search.
+
 ## Native integration (Bogo 2026-12-25; long-term roadmap, NOTHING BUILT; `docs/native-integration.md`)
 - Dynamic Island, Live Activities, widgets, push, calendar and deep links will read **one activity lifecycle** (requested, upcoming, active, ending, completed, canceled), derived from start, end, status and now, with one adapter per kind. Never a separate system per feature.
 - **Rule for new work now**: anything with a time has a start, an end where known, a zone, a status and a permanent address, announces itself through `notify()`, and appears in the calendar feed.
