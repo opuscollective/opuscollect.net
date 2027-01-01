@@ -36,7 +36,7 @@
 .wn-c__h .icon-btn:disabled { opacity: .25; }
 .wn-c__h .ph { width: 17px; height: 17px; }
 .wn-c__g { width: 100%; margin-top: 4px; border-collapse: collapse; table-layout: fixed; }
-.wn-c__g th { height: 28px; padding: 0; font-size: var(--fs-meta); font-weight: 400; color: var(--text-3); text-align: center; }
+.wn-c__g th { height: 28px; padding: 0; font-size: var(--fs-meta); font-weight: var(--fw-copy); color: var(--text-3); text-align: center; }
 .wn-c__g td { padding: 1px 0; text-align: center; }
 .wn-c__g button { display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text); font: inherit; font-size: 15px; font-variant-numeric: tabular-nums; cursor: pointer; }
 @media (hover: hover) { .wn-c__g button:not([data-on], :disabled):hover { background: var(--fill-2); } }

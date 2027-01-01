@@ -9,19 +9,24 @@
 interface Props { next?: string }
 const { next = '' } = Astro.props;
 ---
-<form class="cc" data-cc data-next={next} novalidate>
+<form class="cc" data-cc data-next={next} method="post" novalidate>
+  <div class="au__line">
   <div class="otp" data-otp>
     <span class="otp__c" aria-hidden="true"></span><span class="otp__c" aria-hidden="true"></span><span class="otp__c" aria-hidden="true"></span><span class="otp__c" aria-hidden="true"></span><span class="otp__c" aria-hidden="true"></span><span class="otp__c" aria-hidden="true"></span>
-    <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" aria-label="Six-digit code" aria-describedby="cc-msg" required />
+    <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" aria-label="Six-digit code" aria-describedby="cc-msg" required />
+  </div>
+  <button class="btn-app btn-app--lg btn-app--block au__go" type="submit">Confirm</button>
   </div>
   <p class="cc__msg" id="cc-msg" data-cc-msg role="status"></p>
-  <button class="btn-app btn-app--lg btn-app--block" type="submit">Confirm</button>
-  <p class="cc__alt"><button type="button" class="au__link" data-cc-resend>Send a new code</button></p>
+  <p class="cc__alt"><button type="button" class="btn-app btn-app--soft btn-app--lg btn-app--block" data-cc-resend>Send a new code</button></p>
 </form>
 <script>
-  import { bindOtp } from '@/scripts/signin';
+  import { enter } from '@/scripts/auth-enter';
+  import { bindOtp, cooldown } from '@/scripts/signin';
   type Sent = { emailStatus?: string; devCode?: string; next?: string; error?: string };
   document.querySelectorAll<HTMLFormElement>('[data-cc]').forEach((form) => {
+    if (form.dataset.wired !== undefined) return;
+    form.dataset.wired = '';
     const msg = form.querySelector<HTMLElement>('[data-cc-msg]')!;
     const btn = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
     const resend = form.querySelector<HTMLButtonElement>('[data-cc-resend]')!;
@@ -29,32 +34,30 @@ const { next = '' } = Astro.props;
     const code = otp.input;
     const say = (t: string, bad = false) => { msg.textContent = t; msg.classList.toggle('is-bad', bad); };
     // A short pause between new codes, so a double tap does not send two.
-    const cool = () => {
-      let n = 30; resend.disabled = true; resend.textContent = `Send a new code in ${n}s`;
-      const t = setInterval(() => { n -= 1; if (n <= 0) { clearInterval(t); resend.disabled = false; resend.textContent = 'Send a new code'; } else resend.textContent = `Send a new code in ${n}s`; }, 1000);
-    };
+    const cool = cooldown(resend);
     // What happened to the email: sent, or (previews with no email service) the code itself. Production never returns a code.
     const sent = (d: Sent) => {
       if (d.next) form.dataset.next = d.next;
-      if (d.devCode) say(`Preview only: email isn’t set up here yet. Your code is ${d.devCode}.`);
+      if (d.devCode) say(`Preview only, no email is sent. Your code is ${d.devCode}.`);
       else if (d.emailStatus === 'unconfigured') say('Email isn’t sending yet on our side, so no code can arrive right now. You can finish this later.', true);
       else if (d.emailStatus === 'failed') say('We couldn’t send your code just now. Tap Send again in a moment.', true);
       else if (d.emailStatus) say('Sent. It can take a few seconds to arrive.');
     };
-    form.addEventListener('opus:cc', (e) => { sent((e as CustomEvent<Sent>).detail); code.focus(); });
+    form.addEventListener('opus:cc', (e) => { sent((e as CustomEvent<Sent>).detail); code.focus(); if ((e as CustomEvent<Sent>).detail.emailStatus !== 'failed') cool(); });
     let busy = false;
     async function confirm() {
       if (busy) return;
       if (code.value.length < 6) { say('Enter the six digits from the email.', true); otp.bad(); return; }
       busy = true; btn.setAttribute('data-busy', ''); btn.disabled = true; say('');
+      let gone = false;
       try {
         const r = await fetch('/api/auth/confirm-code', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: code.value }) });
         const d = (await r.json().catch(() => ({}))) as Sent;
         if (!r.ok) { say(d.error ?? 'That code didn’t work. Check it or send a new one.', true); otp.bad(); code.select(); return; }
-        say('Confirmed.');
+        say('Confirmed.'); gone = true; enter(form);
         if (form.dataset.next) location.href = form.dataset.next; else location.reload();
-      } catch { say('We couldn’t reach Opus. Check your connection and try again.', true); }
-      finally { busy = false; btn.removeAttribute('data-busy'); btn.disabled = false; code.focus(); }
+      } catch { say('Couldn’t reach Opus. Check your connection.', true); }
+      finally { if (!gone) { busy = false; btn.removeAttribute('data-busy'); btn.disabled = false; code.focus(); } }
     }
     form.addEventListener('submit', (e) => { e.preventDefault(); void confirm(); });
     resend.addEventListener('click', async () => {
@@ -65,12 +68,16 @@ const { next = '' } = Astro.props;
       if (d.emailStatus === 'already') { location.reload(); return; }
       sent(d); otp.clear(); code.focus(); cool();
     });
+    if (form.dataset.early !== undefined) { delete form.dataset.early; form.requestSubmit(); }
   });
 </script>
 <style is:global>
   .cc { display: flex; flex-direction: column; gap: 16px; margin-top: 28px; }
+  .au__line { display: grid; gap: 16px; } /* on the sign-in family it is one pill (styles/auth.css); in setup, a row and its button */
   .cc__msg { margin: 0; font-size: var(--fs-sub); line-height: 1.45; color: var(--text-2); }
   .cc__msg.is-bad { color: var(--danger); }
-  .cc__msg:empty { display: none; }
+  
+  /* Its line is always open, so a wrong code moves nothing. */
+  .cc__msg { min-height: 1.45em; text-align: center; }
   .cc__alt { margin: 0; text-align: center; }
 </style>

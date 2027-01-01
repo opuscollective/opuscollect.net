@@ -58,7 +58,7 @@ const ago = (t: number) => {
 const sub = (c: ConnItem) => [c.other.specialty, c.other.place].filter(Boolean).join(' · ');
 const pic = (key: string | null, face = false) => facePic(key ? mediaUrl(key) : null, '', face);
 // Mutual connections only: people the member merely follows are never listed as online here.
-const live = user && data ? await onlineNow(Astro.locals.runtime.env, user).catch((e) => { console.error('online', e); return null; }) : null;
+const live = user && data ? await onlineNow(Astro.locals.runtime.env, user).then((x) => (x.unknown ? null : x)).catch((e) => { console.error('online', e); return null; }) : null;
 const example = user ? onlineFixture(Astro.locals.runtime.env.SITE_ENV, Astro.url.searchParams.get('online')) : null;
 const here = example ?? live?.people ?? [];
 const COUNT = { all: connected.length, online: example ? example.length : live?.total ?? 0, requests: incoming.length };

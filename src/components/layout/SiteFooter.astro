@@ -43,12 +43,12 @@ const { light = false } = Astro.props as { light?: boolean };
   /* One line: mark, hairline, motto. The links sit on the same centre line across the page. */
   .ftr__brand { display: flex; align-items: center; gap: 16px; }
   .ftr__brand img { height: 26px; width: auto; }
-  .ftr__motto { margin: 0; padding-left: 16px; border-left: 1px solid var(--c-line); font-size: 15px; font-weight: 400; letter-spacing: -0.01em; color: var(--c-fg-subtle); }
+  .ftr__motto { margin: 0; padding-left: 16px; border-left: 1px solid var(--c-line); font-size: 15px; font-weight: var(--fw-copy); letter-spacing: -0.01em; color: var(--c-fg-subtle); }
   .ftr__links { display: flex; flex-wrap: wrap; gap: 4px 28px; margin: 0; }
   .ftr__links a { display: inline-flex; align-items: center; min-height: 40px; font-size: 15px; color: var(--c-fg-subtle); transition: color var(--dur-fast); }
   .ftr__links a:hover { color: var(--c-white); }
   .ftr__wordmark {
-    margin-top: clamp(28px, 3.5vw, 52px); font-size: min(193px, calc((100vw - 2 * var(--gutter)) / 6.75)); line-height: 0.8; font-weight: 600;
+    margin-top: clamp(28px, 3.5vw, 52px); font-size: min(193px, calc((100vw - 2 * var(--gutter)) / 6.75)); line-height: 0.8; font-weight: var(--fw-title);
     letter-spacing: -0.065em; white-space: nowrap; color: var(--wordmark); user-select: none; padding-bottom: 0.16em; /* room for the p descender above the rule */
   }
   .ftr__legal { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; padding-block: 20px 64px; margin-top: 8px; border-top: 1px solid var(--c-line); font-size: var(--fs-meta); color: var(--c-fg-ghost); }

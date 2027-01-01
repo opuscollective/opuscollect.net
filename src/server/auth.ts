@@ -3,7 +3,7 @@
  * account deletion. Every function validates input on the server; nothing trusts the browser.
  */
 import { recordConsent, requireConsent } from './consent';
-import { claim, gate, promoteIfAdmin, spend, unclaim } from './access';
+import { claim, earlyAccess, gate, INVITE_NEEDED, promoteIfAdmin, spend, unclaim } from './access';
 import { isRevoked } from './revoke';
 import { readMedia } from '@/lib/mediums';
 
@@ -25,7 +25,7 @@ const MIN = 60_000;
 const ENDED = 'Your access to Opus has ended.';
 const RESET_TTL = 60 * MIN;
 
-interface Ctx { env: Env; cookies: AstroCookies; request: Request; ip: string; origin: string; secure: boolean }
+interface Ctx { env: Env; cookies: AstroCookies; request: Request; ip: string; origin: string; secure: boolean; /** Work that may finish after the answer (the Worker's waitUntil). */ later?: (p: Promise<unknown>) => void }
 
 const normEmail = (e: unknown) => (typeof e === 'string' ? e.trim().toLowerCase() : '');
 
@@ -99,10 +99,13 @@ export async function register(ctx: Ctx, body: { email?: unknown; password?: unk
   await limit(db, `register:ip:${ctx.ip}`, 60, 60 * MIN);
   await checkTurnstile(ctx.env, body.turnstile, ctx.ip);
 
-  const existing = await db.prepare('SELECT id FROM users WHERE email = ?').bind(email).first();
-  if (existing) throw new HttpError(409, 'An account with this email already exists. Try signing in or resetting your password.', 'email');
-  // Early access: no account without an invitation (src/server/access.ts). Checked after the email, so an existing member is told to sign in.
+  // Early access: no account without an invitation (src/server/access.ts). Asked first, so without one the answer is the
+  // same whether or not the address already has an account; someone invited who is already a member is told to sign in.
   const invite = await gate(ctx.env, ctx.cookies, email, body.access);
+  const existing = await db.prepare('SELECT id FROM users WHERE email = ?').bind(email).first();
+  // A team address passes without an invitation; whether it already has an account is not for a stranger to learn.
+  if (existing && !invite && earlyAccess(ctx.env)) throw new HttpError(403, INVITE_NEEDED, 'invite');
+  if (existing) throw new HttpError(409, 'An account with this email already exists. Try signing in or resetting your password.', 'email');
   await claim(ctx.env, invite);
 
   const id = randomId();
@@ -157,10 +160,17 @@ export async function requestLoginCode(ctx: Ctx, body: { email?: unknown }) {
   const user = await db.prepare('SELECT id, email FROM users WHERE email = ?').bind(email).first<{ id: string; email: string }>();
   if (!user) return { ok: true as const };
   const code = sixDigits();
-  await ctx.env.WAITLIST.put(`login:${email}`, JSON.stringify({ h: await sha256(`${user.id}:${code}`), n: 0, exp: Date.now() + CODE_TTL_S * 1000 }), { expirationTtl: CODE_TTL_S });
-  const sent = await sendMail(ctx.env, loginCodeMail(user.email, code));
-  await audit(db, user.id, 'account.login_code_sent');
-  return { ok: true as const, ...(sent === 'logged' && devCodes(ctx.env) ? { devCode: code } : {}) };
+  const issue = async () => {
+    await ctx.env.WAITLIST.put(`login:${email}`, JSON.stringify({ h: await sha256(`${user.id}:${code}`), n: 0, exp: Date.now() + CODE_TTL_S * 1000 }), { expirationTtl: CODE_TTL_S });
+    const sent = await sendMail(ctx.env, loginCodeMail(user.email, code));
+    if (sent !== 'unconfigured') await audit(db, user.id, 'account.login_code_sent');
+    return sent;
+  };
+  // With codes shown on screen (never production) the answer waits for the code. Everywhere else the email is written
+  // after the answer has left: how long it takes, or a mail service that refuses, would say that the account exists.
+  if (devCodes(ctx.env) || !ctx.later) { const sent = await issue(); return { ok: true as const, ...(sent === 'logged' && devCodes(ctx.env) ? { devCode: code } : {}) }; }
+  ctx.later(issue().catch((e) => console.error('login code mail', e)));
+  return { ok: true as const };
 }
 
 export async function loginWithCode(ctx: Ctx, body: { email?: unknown; code?: unknown }) {
@@ -172,11 +182,14 @@ export async function loginWithCode(ctx: Ctx, body: { email?: unknown; code?: un
   const bad = () => new HttpError(401, 'That code didn’t work. Check it or ask for a new one.');
   const key = `login:${email}`;
   const rec = code.length === 6 ? await ctx.env.WAITLIST.get<{ h: string; n: number; exp: number }>(key, 'json') : null;
-  const user = rec ? await db.prepare('SELECT id, email_verified_at FROM users WHERE email = ?').bind(email).first<{ id: string; email_verified_at: number | null }>() : null;
+  // Asked for every address, and a wrong guess is counted after the answer, so the wait doesn't say which addresses were
+  // sent a code. The hard ceiling is the one above (12 tries an address), which is counted before anything is compared.
+  const user = await db.prepare('SELECT id, email_verified_at FROM users WHERE email = ?').bind(email).first<{ id: string; email_verified_at: number | null }>();
   if (!rec || !user || rec.n >= CODE_TRIES || rec.exp < Date.now()) throw bad();
   if (rec.h !== (await sha256(`${user.id}:${code}`))) {
     const ttl = Math.max(60, Math.ceil((rec.exp - Date.now()) / 1000));
-    await ctx.env.WAITLIST.put(key, JSON.stringify({ ...rec, n: rec.n + 1 }), { expirationTtl: ttl });
+    const count = ctx.env.WAITLIST.put(key, JSON.stringify({ ...rec, n: rec.n + 1 }), { expirationTtl: ttl }).catch((e) => console.error('login code count', e));
+    if (ctx.later) ctx.later(count); else await count;
     throw bad();
   }
   await ctx.env.WAITLIST.delete(key);
@@ -219,9 +232,13 @@ export async function requestReset(ctx: Ctx, body: { email?: unknown }) {
   await limit(db, `reset:email:${email}`, 3, 60 * MIN);
   const user = await db.prepare('SELECT id, email FROM users WHERE email = ?').bind(email).first<{ id: string; email: string }>();
   if (!user) return { ok: true };
-  const token = await issueToken(db, user.id, 'reset_password', RESET_TTL);
-  await sendMail(ctx.env, resetPasswordMail(user.email, `${ctx.origin}/reset-password?token=${token}`));
-  await audit(db, user.id, 'account.reset_requested');
+  const issue = async () => {
+    const token = await issueToken(db, user.id, 'reset_password', RESET_TTL);
+    await sendMail(ctx.env, resetPasswordMail(user.email, `${ctx.origin}/reset-password?token=${token}`));
+    await audit(db, user.id, 'account.reset_requested');
+  };
+  // After the answer, as for a sign-in code: neither the wait nor a mail failure tells who has an account.
+  if (ctx.later) ctx.later(issue().catch((e) => console.error('reset mail', e))); else await issue();
   return { ok: true };
 }
 
@@ -339,12 +356,13 @@ export async function deleteAccount(env: Env, user: SessionUser, body: { passwor
   }
 }
 
-export function ctxFrom(env: Env, cookies: AstroCookies, request: Request): Ctx {
+export function ctxFrom(env: Env, cookies: AstroCookies, request: Request, later?: Ctx['later']): Ctx {
   const url = new URL(request.url);
   return {
     env, cookies, request,
     ip: request.headers.get('cf-connecting-ip') ?? '0.0.0.0',
     origin: url.origin,
     secure: url.protocol === 'https:',
+    later,
   };
 }

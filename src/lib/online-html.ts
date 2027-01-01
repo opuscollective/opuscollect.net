@@ -6,7 +6,7 @@
  */
 import { esc } from './html.ts';
 import { SEAL_SVG as SEAL } from './person.ts';
-import { actionsFor, endsIn, joinable, statusLabel, statusShort, type OnlineAction, type OnlinePerson, type StatusDoc } from './online.ts';
+import { HEADING, actionsFor, endsIn, headingWords, joinable, statusLabel, statusShort, type Heading, type OnlineAction, type OnlinePerson, type StatusDoc } from './online.ts';
 
 const cssUrl = (u: string) => u.replace(/["\\()\s]/g, (c) => '%' + c.charCodeAt(0).toString(16));
 const bg = (u: string | null) => (u ? ` style="background-image:url(&quot;${esc(cssUrl(u))}&quot;)"` : '');
@@ -16,6 +16,7 @@ const WAVE = '<i class="on-wave" aria-hidden="true"><b></b><b></b><b></b></i>';
 
 /** What the picture carries besides the face: a Session's ring and strokes, a listening cover, or the Online dot. */
 function marks(p: OnlinePerson): string {
+  if (p.state === 'away') return '';
   if (p.state === 'session') return WAVE;
   if (p.listening?.cover) return `<i class="on-art"${bg(p.listening.cover)} aria-hidden="true"></i>`;
   return '<i class="on-dot" aria-hidden="true"></i>';
@@ -32,18 +33,18 @@ export function fullLine(p: OnlinePerson): string {
   return p.long || p.line || 'Online';
 }
 
-export interface CardData { pid: string; handle: string; name: string; photo: string | null; verified: boolean; state: string; line: string; sub: string; acts: OnlineAction[]; session: string; listen: { src: string; title: string; by: string; cover: string; href: string; ms: number } | null; cover: string | null; sample: boolean }
+export interface CardData { pid: string; handle: string; name: string; photo: string | null; verified: boolean; role: string; state: string; line: string; sub: string; acts: OnlineAction[]; session: string; listen: { src: string; title: string; by: string; cover: string; href: string; ms: number } | null; cover: string | null; sample: boolean }
 /** Everything the card needs, carried on the element (no second request when a face is pressed). */
 export function cardData(p: OnlinePerson, viewer: { hosting: string | null }): CardData {
   const s = p.session;
   const sub = s && s.id ? [s.people > 1 ? s.people + ' creatives' : '', s.locked ? 'Locked' : ''].filter(Boolean).join(' · ') : p.listening ? p.listening.by : '';
-  return { pid: p.pid, handle: p.handle, name: p.name, photo: p.photo, verified: p.verified, state: p.state, line: fullLine(p), sub, acts: actionsFor(p, viewer), session: joinable(s) ? s!.id : '', listen: p.listening ? { src: p.listening.src, title: p.listening.title, by: p.listening.by, cover: p.listening.cover ?? '', href: p.listening.href, ms: p.listening.ms } : null, cover: p.listening?.cover ?? null, sample: !!p.sample };
+  return { pid: p.pid, handle: p.handle, name: p.name, photo: p.photo, verified: p.verified, role: p.role ?? '', state: p.state, line: fullLine(p), sub, acts: actionsFor(p, viewer), session: joinable(s) ? s!.id : '', listen: p.listening ? { src: p.listening.src, title: p.listening.title, by: p.listening.by, cover: p.listening.cover ?? '', href: p.listening.href, ms: p.listening.ms } : null, cover: p.listening?.cover ?? null, sample: !!p.sample };
 }
 
 /** One person in the row. */
 export function onlineItemHtml(p: OnlinePerson, viewer: { hosting: string | null }): string {
   const d = cardData(p, viewer);
-  return `<li class="on-p" data-state="${esc(p.state)}"${joinable(p.session) ? ' data-join' : ''}>` +
+  return `<li class="on-p" data-pid="${esc(p.pid)}" data-state="${esc(p.state)}"${joinable(p.session) ? ' data-join' : ''}>` +
     `<button class="on-p__b" type="button" data-on-person="${esc(JSON.stringify(d))}" aria-haspopup="dialog" aria-label="${esc(p.name + ', ' + d.line)}">` +
     `<span class="on-p__pic">${pic(p.photo)}${marks(p)}</span>` +
     `<span class="on-p__n">${esc(p.name)}</span>` +
@@ -56,7 +57,7 @@ export interface MeView { name: string; photo: string | null; status: StatusDoc 
 export function onlineMeHtml(me: MeView, now: number): string {
   const line = me.invisible ? 'Invisible' : me.status ? statusShort(me.status) : me.canSet ? 'Set status' : '';
   const label = me.invisible ? 'You are invisible. Change your status' : me.status ? 'Your status: ' + statusLabel(me.status) + ', ends in ' + endsIn(me.status.until, now) + '. Change it' : 'Set your status';
-  return `<li class="on-p on-p--me" data-state="${me.invisible ? 'invisible' : me.status ? (me.status.k === 'available' ? 'available' : 'activity') : 'online'}">` +
+  return `<li class="on-p on-p--me" data-pid="me" data-state="${me.invisible ? 'invisible' : me.status ? (me.status.k === 'available' ? 'available' : 'activity') : 'online'}">` +
     `<button class="on-p__b" type="button" data-sheet-open="on-status" aria-haspopup="dialog" aria-label="${esc(label)}">` +
     `<span class="on-p__pic">${pic(me.photo)}${me.invisible ? '<i class="on-dot on-dot--off" aria-hidden="true"></i>' : me.status ? '<i class="on-dot" aria-hidden="true"></i>' : '<i class="on-plus" aria-hidden="true"></i>'}</span>` +
     `<span class="on-p__n">You</span>` +
@@ -67,6 +68,14 @@ export function onlineMeHtml(me: MeView, now: number): string {
 /** The whole row's items: you, then everyone, in the order of `sortOnline`. */
 export const onlineRowHtml = (me: MeView, people: OnlinePerson[], viewer: { hosting: string | null }, now: number): string =>
   onlineMeHtml(me, now) + people.map((p) => onlineItemHtml(p, viewer)).join('');
+
+/** The words above the row. `See all` opens whoever is there: the Online tab, or every connection. */
+export function onlineHeadHtml(online: number, away: number, kind: Heading = HEADING): string {
+  const h = headingWords(kind, online);
+  return `<h2 class="on__h">${esc(h.title)}${h.count ? ` <span class="on__n" data-online-n>${esc(h.count)}</span>` : ''}</h2>` +
+    '<span class="on__off" role="status">Status unavailable</span>' +
+    (online + away ? `<a class="on__all" data-online-all href="/network${online ? '?tab=online' : ''}">See all</a>` : '');
+}
 
 /** A person as a row in Connections' Online list: the same data, laid out for a list. */
 export function onlineListItemHtml(p: OnlinePerson, viewer: { hosting: string | null }): string {

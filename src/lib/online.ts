@@ -95,9 +95,11 @@ export interface Listening { href: string; title: string; by: string; cover: str
 /** The Session a person is in, as this viewer may see it (private Sessions arrive with no id and no title). */
 export interface OnlineSession { id: string; title: string; hosting: boolean; people: number; private: boolean; locked: boolean }
 
-export type OnlineState = 'session' | 'available' | 'activity' | 'listening' | 'online';
+export type OnlineState = 'session' | 'available' | 'activity' | 'listening' | 'online' | 'away';
 export interface OnlinePerson {
   pid: string; handle: string; name: string; photo: string | null; verified: boolean;
+  /** Their Primary Specialty, for the card. */
+  role?: string;
   state: OnlineState;
   /** The one subdued line under the name; empty for plain Online. */
   line: string;
@@ -120,13 +122,14 @@ export const joinable = (s: OnlineSession | null): boolean => !!s && !!s.id && !
 export function rank(p: OnlinePerson): number {
   if (joinable(p.session)) return p.session!.hosting ? 0 : 1;
   if (p.state === 'available') return 2;
+  if (p.state === 'away') return 5;
   if (p.state !== 'online') return 3;
   return 4;
 }
 export const sortOnline = (list: OnlinePerson[]): OnlinePerson[] => [...list].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
 
 /** Put one person together from the facts. A Session outranks a status; a status outranks listening. */
-export function compose(base: Pick<OnlinePerson, 'pid' | 'handle' | 'name' | 'photo' | 'verified'>, facts: { session: OnlineSession | null; status: StatusDoc | null; listening: Listening | null }): OnlinePerson {
+export function compose(base: Base, facts: { session: OnlineSession | null; status: StatusDoc | null; listening: Listening | null }): OnlinePerson {
   const { session, status, listening } = facts;
   if (session) {
     const line = session.private && !session.title ? 'Private Session' : (session.hosting ? 'Hosting' : 'In Session');
@@ -137,7 +140,48 @@ export function compose(base: Pick<OnlinePerson, 'pid' | 'handle' | 'name' | 'ph
   return { ...base, state: 'online', line: '', session: null, listening: null };
 }
 
-export type OnlineAction = 'profile' | 'message' | 'join' | 'invite' | 'listen';
+/* ---------- people who are not here right now (Bogo 2026-12-31: "Show connected creatives even when they are offline") ---------- */
+const H = 60 * 60_000, D = 24 * H;
+/** A time is told for a week, then not at all: an old one is only a reproach. */
+export const SEEN_MAX_MS = 7 * D;
+export const AWAY_MAX = 40;
+/**
+ * When someone was last here, coarsely, in the short form (under a picture) and the long one (the card). The server
+ * sends only these words, never the time. Null = nothing is said: hidden, invisible, unknown, or over a week ago.
+ */
+export function seenWords(seen: number | null | undefined, now: number): { short: string; long: string } | null {
+  if (!seen || now - seen >= SEEN_MAX_MS) return null;
+  const ms = Math.max(0, now - seen);
+  if (ms < H) { const m = Math.max(5, Math.floor(ms / 300_000) * 5); return { short: m + 'm ago', long: 'Active ' + m + ' minutes ago' }; }
+  if (ms < D) { const h = Math.floor(ms / H); return { short: h + 'h ago', long: 'Active ' + (h === 1 ? 'an hour' : h + ' hours') + ' ago' }; }
+  const d = Math.floor(ms / D);
+  return { short: d + 'd ago', long: 'Last seen ' + (d === 1 ? 'a day' : d + ' days') + ' ago' };
+}
+/** Said in place of anything else while presence can't be read. */
+export const UNKNOWN_LINE = 'Status unavailable';
+type Base = Pick<OnlinePerson, 'pid' | 'handle' | 'name' | 'photo' | 'verified' | 'role'>;
+export function composeAway(base: Base, seen: number | null, now: number): OnlinePerson {
+  const w = seenWords(seen, now);
+  return { ...base, state: 'away', line: w?.short ?? '', long: w?.long ?? 'Offline', session: null, listening: null };
+}
+/** Here in the last day first, latest first; then everyone else by name, so nobody moves unless something happened. */
+export const sortAway = <T extends { name: string; seen: number | null }>(list: T[], now: number): T[] => {
+  const recent = (x: T) => (x.seen && now - x.seen < D ? x.seen : 0);
+  return [...list].sort((a, b) => recent(b) - recent(a) || a.name.localeCompare(b.name));
+};
+
+/** What the section is called: "Connections" with the online count (Bogo, 2026-12-31). The others stay on /lab/people for reference. */
+export const HEADINGS = ['online', 'connections', 'people', 'live'] as const;
+export type Heading = (typeof HEADINGS)[number];
+export const HEADING: Heading = 'connections';
+export function headingWords(kind: Heading, online: number): { title: string; count: string } {
+  if (kind === 'connections') return { title: 'Connections', count: online ? online + ' online' : '' };
+  if (kind === 'people') return { title: 'People', count: online ? online + ' online' : '' };
+  if (kind === 'live') return { title: online ? online + ' online' : 'Connections', count: '' };
+  return { title: 'Online', count: countLine(online) };
+}
+
+export type OnlineAction = 'profile' | 'message' | 'join' | 'invite' | 'listen' | 'start';
 /**
  * The actions that are true for this person, in order. `hosting` is the live Session the VIEWER hosts (so they can
  * invite someone into it); a person already in a Session is not invited into another.
@@ -147,7 +191,8 @@ export function actionsFor(p: OnlinePerson, viewer: { hosting: string | null }):
   if (joinable(p.session)) out.push('join');
   if (p.listening) out.push('listen');
   out.push('message');
-  if (viewer.hosting && !p.session) out.push('invite');
+  // A Session of their own, private to the two of them until they open it. Someone already in one is not asked away.
+  if (!p.session) out.push(viewer.hosting ? 'invite' : 'start');
   out.push('profile');
   return out;
 }

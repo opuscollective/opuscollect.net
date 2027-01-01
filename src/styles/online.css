@@ -9,6 +9,11 @@
 .on__n { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font-size: var(--fs-sub); font-weight: var(--fw-ui); letter-spacing: 0; font-variant-numeric: tabular-nums; }
 .on__n[hidden] { display: none; }
 .on__n::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--c-live); }
+/* Presence could not be read: people stay, every mark and line about them goes. */
+.on__off { display: none; color: var(--text-3); font-size: var(--fs-meta); }
+.on[data-unknown] .on__off { display: inline; }
+.on[data-unknown] :is(.on__n, .on-p:not(.on-p--me) :is(.on-dot, .on-wave, .on-art, .on-p__l)) { display: none; }
+.on[data-unknown] .on-p:not(.on-p--me) .on-p__pic { --on-ring: transparent !important; }
 .on__all { margin-left: auto; display: inline-flex; align-items: center; min-height: 36px; color: var(--text-2); font-size: var(--fs-sub); font-weight: var(--fw-ui); text-decoration: none; }
 .on__all[hidden] { display: none; }
 .on__all:focus-visible { outline: var(--focus-ring); outline-offset: 2px; border-radius: var(--r-sm); }
@@ -70,6 +75,20 @@
 html[data-motion='reduced'] .on-wave b, html[data-motion='off'] .on-wave b { animation: none; }
 html:not([data-motion='fluid']) .on-wave b { animation: none; }
 
+/* Not here right now: the same size and place, a step quieter, no mark. */
+.on-p[data-state='away'] .person__pic { opacity: 0.66; transition: opacity var(--m-hover) var(--m-ease); }
+.on-p[data-state='away'] .on-p__n { color: var(--text-2); }
+.on-p[data-state='away'] .on-p__l { color: var(--text-3); }
+.on[data-unknown] .on-p .person__pic { opacity: 1; }
+@media (hover: hover) { .on-p[data-state='away'] .on-p__b:hover .person__pic { opacity: 1; } }
+
+/* People to meet: the same circles, with the one thing to do under each. */
+.on-meet .on-p { display: flex; flex-direction: column; align-items: center; }
+.on-meet .on-p__b { text-decoration: none; }
+.on-meet .on-p__l { -webkit-line-clamp: 1; }
+.on-meet .btn-app { margin-top: 8px; padding-inline: 12px; }
+@media (min-width: 1180px) { .on-meet[data-few] { display: none; } }
+
 /* Phones and tablets: edge to edge under the top bar, momentum scrolling. */
 @media (max-width: 960px) {
   .on { --on-pic: 72px; --on-w: 94px; --on-gap: 8px; --on-fade: 28px; --on-bleed: var(--page-x, 20px); margin-bottom: 18px; }
@@ -101,12 +120,14 @@ html:not([data-motion='fluid']) .on-wave b { animation: none; }
 .on-card__t b { display: flex; align-items: center; gap: 5px; font-size: var(--fs-body); font-weight: var(--fw-title); letter-spacing: -0.01em; }
 .on-card__t b > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .on-card__t small { color: var(--text-2); font-size: var(--fs-sub); line-height: 1.35; }
-.on-card__t small + small { color: var(--text-3); }
+.on-card__t .on-card__now { color: var(--text); font-weight: var(--fw-label); }
+.on-card__t .on-card__now + small { color: var(--text-3); }
 :is(.on-card__t, .on-li__t) b svg { flex: none; width: 15px; height: 15px; }
 :is(.on-card__t, .on-li__t) .s { fill: var(--c-verified); }
 :is(.on-card__t, .on-li__t) .c { fill: none; stroke: var(--c-verified-ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .on-card__acts { display: grid; gap: 8px; margin-top: 16px; }
-.on-card__row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.on-card__row { display: flex; flex-wrap: wrap; gap: 8px; }
+.on-card__row > * { flex: 1 1 calc(50% - 4px); padding-inline: 10px; white-space: nowrap; }
 .on-card__ex { margin: 12px 0 0; color: var(--text-3); font-size: var(--fs-meta); }
 
 /* ---------- your status ---------- */

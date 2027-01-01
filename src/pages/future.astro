@@ -266,7 +266,7 @@ const FILTERS = [['', 'All'], ['event', 'Events'], ['session', 'Sessions'], ['re
   .fcal__nav:hover { background: var(--surface-hover); color: var(--text); }
   .fcal__today { margin-left: auto; font-size: 14px; color: var(--text-2); text-decoration: none; font-weight: var(--fw-ui); }
   .fcal__dow, .fcal__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
-  .fcal__dow span { padding: 6px 8px; font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
+  .fcal__dow span { padding: 6px 8px; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
   .fcal__grid { border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
   .fcal__cell { min-height: 108px; padding: 6px; display: flex; flex-direction: column; gap: 3px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); min-width: 0; }
   .fcal__cell.is-out { background: var(--surface-sunken); opacity: .55; }
@@ -305,16 +305,16 @@ const FILTERS = [['', 'All'], ['event', 'Events'], ['session', 'Sessions'], ['re
   .fut__filters button:focus-visible, .fut__item:focus-visible, .fut__btn:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 
   .fut__signin { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 28px; }
-  .fut__mine { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--r-pill); color: var(--text-2); font-size: 14px; font-weight: 500; white-space: nowrap;
+  .fut__mine { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--r-pill); color: var(--text-2); font-size: 14px; font-weight: var(--fw-label); white-space: nowrap;
     transition: background-color var(--m-control) var(--m-ease), color var(--m-control) var(--m-ease), border-color var(--m-control) var(--m-ease); }
   .fut__mine:hover { color: var(--text); border-color: var(--line-strong); }
   .fut__mine[aria-pressed='true'] { background: var(--text); color: var(--bg); border-color: var(--text); }
-  .fut__btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: var(--r-pill); background: var(--text); color: var(--bg); font-size: 14px; font-weight: 500; white-space: nowrap; }
+  .fut__btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: var(--r-pill); background: var(--text); color: var(--bg); font-size: 14px; font-weight: var(--fw-label); white-space: nowrap; }
   .fut__note { margin-top: 24px; }
 
   .fut__months { margin-top: 28px; }
   .fut__month + .fut__month { margin-top: 32px; }
-  .fut__mlabel { margin: 0 0 8px; font-size: 13px; font-weight: 500; letter-spacing: 0.02em; color: var(--text-3); text-transform: uppercase; font-family: var(--font-mono); }
+  .fut__mlabel { margin: 0 0 8px; font-size: 13px; font-weight: var(--fw-label); letter-spacing: 0.02em; color: var(--text-3); text-transform: uppercase; font-family: var(--font-mono); }
   /* A thin line runs down the month; each item hangs a dot on it. */
   .fut__list { position: relative; margin: 0; padding: 0; list-style: none; border-left: 1px solid var(--line); margin-left: 5px; }
   .fut__item { position: relative; display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 12px 12px 12px 22px; border-radius: 12px; transition: background var(--dur-fast); }
@@ -325,7 +325,7 @@ const FILTERS = [['', 'All'], ['event', 'Events'], ['session', 'Sessions'], ['re
   .fut__dot--event { background: var(--bg); box-shadow: inset 0 0 0 1.5px var(--text-2); }
   .fut__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .fut__when { font-size: 13px; color: var(--text-3); }
-  .fut__title { font-size: 16px; font-weight: 500; letter-spacing: -0.01em; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fut__title { font-size: 16px; font-weight: var(--fw-label); letter-spacing: -0.01em; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .fut__detail { font-size: 13px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .fut__status { flex-shrink: 0; height: 24px; padding: 0 10px; display: inline-flex; align-items: center; border-radius: var(--r-pill); border: 1px solid var(--line-strong); font-size: 12px; color: var(--text-2); }
   .fut__status.is-pending { border-color: var(--c-accent-line, var(--accent)); color: var(--accent); }

@@ -89,7 +89,7 @@ const OPTIONS = [
   :global([data-theme='light']) .theme__ico--light, :global([data-theme='dark']) .theme__ico--dark { display: block; }
   :global(html:not([data-theme])) .theme__ico--light { display: block; }
   .theme__menu { position: absolute; right: 0; top: calc(100% + 8px); min-width: 168px; padding: 6px; z-index: 10; }
-  .theme__group { margin: 6px 10px 4px; font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); }
+  .theme__group { margin: 6px 10px 4px; font-size: 11px; font-weight: var(--fw-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); }
   .theme__group + div + .theme__group, div + .theme__group { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line-faint); }
   .theme__menu { transform-origin: top right; }
   .theme__menu:not([hidden]) { animation: theme-in var(--m-menu) var(--m-ease) both; }
