@@ -20,7 +20,7 @@
 .oc__top svg { flex: none; }
 .oc__wm { width: min-content; white-space: normal; font-size: 11.5px; letter-spacing: .15em; line-height: 1.3; }
 .oc__wb { font-size: 14px; letter-spacing: .16em; }
-.oc__wd { font-size: 19px; font-weight: 600; letter-spacing: -.03em; }
+.oc__wd { font-size: 22px; font-weight: 600; letter-spacing: -.035em; }
 .oc__row { display: flex; align-items: center; gap: 12px; height: 42px; padding: 0 12px; border-radius: 12px; font-size: 15px; }
 .oc__row svg { flex: none; width: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .oc__row.is-on { background: var(--pane-2); font-weight: 500; }

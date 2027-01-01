@@ -25,7 +25,7 @@ export async function joinCollective(db: D1Database, userId: string): Promise<vo
     if (!(await ready(db))) return;
     const t = now();
     await db.prepare(`INSERT OR IGNORE INTO org_memberships (org_id, user_id, joined_at, source, welcomed_at)
-      SELECT ?1, ?2, ?3, 'profile', CASE WHEN (SELECT COUNT(*) FROM audit_log a WHERE a.user_id = ?2 AND a.action = 'profile.published') > 1 THEN ?3 END`)
+      SELECT ?1, ?2, COALESCE((SELECT MIN(a.created_at) FROM audit_log a WHERE a.user_id = ?2 AND a.action = 'profile.published'), ?3), 'profile', CASE WHEN (SELECT COUNT(*) FROM audit_log a WHERE a.user_id = ?2 AND a.action = 'profile.published') > 1 THEN ?3 END`)
       .bind(COLLECTIVE.id, userId, t).run();
   } catch (e) { console.error('joinCollective', e); }
 }
@@ -53,10 +53,12 @@ export async function membership(db: D1Database, userId: string): Promise<{ sinc
   return { since: row?.joined_at ?? null };
 }
 
-/** Whether the welcome is still to be shown: a member who completed their profile and has not seen it. */
+/** The welcome belongs to the moment of joining: past a day it is too late to be one, so it is never due again. */
+const WELCOME_WINDOW = 24 * 60 * 60 * 1000;
+/** Whether the welcome is still to be shown: a member who has just completed their profile and has not seen it. */
 export async function welcomeDue(db: D1Database, userId: string): Promise<boolean> {
   if (!(await ready(db))) return false;
-  return !!(await db.prepare('SELECT 1 AS ok FROM org_memberships WHERE org_id = ? AND user_id = ? AND welcomed_at IS NULL').bind(COLLECTIVE.id, userId).first().catch(() => null));
+  return !!(await db.prepare('SELECT 1 AS ok FROM org_memberships WHERE org_id = ? AND user_id = ? AND welcomed_at IS NULL AND joined_at > ?').bind(COLLECTIVE.id, userId, now() - WELCOME_WINDOW).first().catch(() => null));
 }
 /** The welcome was shown or skipped. It is never due again. */
 export async function markWelcomed(db: D1Database, userId: string): Promise<void> {

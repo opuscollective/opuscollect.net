@@ -630,7 +630,7 @@ export async function initWorld(root: HTMLElement) {
       return;
     }
     // The Collective in the list: where there is no map to stand on, or when it is what was asked for.
-    collectiveRow.hidden = !(f.text ? asksForCollective(f.text) : view === 'list' && !filterCount() && !f.kinds.length && (!place || place.name === COLLECTIVE.founded.city));
+    collectiveRow.hidden = !(f.text ? asksForCollective(f.text) : view === 'list' && !filterCount() && !f.kinds.length && (!place || (place.name === COLLECTIVE.founded.city && kmBetween(place, COLLECTIVE.founded) < 60)));
     const ls = visible();
     const ids = ls.map((l) => l.id).join(',');
     if (ids !== lastIds || !results.firstElementChild || results.querySelector('.wt--skeleton')) {
@@ -656,7 +656,10 @@ export async function initWorld(root: HTMLElement) {
     const where = inReach() ? `within ${miles()} mi${reachAt!.name !== 'here' ? ` of ${reachAt!.name}` : ''}` : inArea() ? (place ? `near ${place.name}` : 'in this area') : nearPlace() ? `near ${place!.name}` : 'worldwide';
     count.textContent = ALL.length === 0 ? '' : ls.length ? `${tally(ls)} ${where}` : '';
 
-    if (ALL.length === 0) {
+    if (!collectiveRow.hidden && !ls.length && f.text) {
+      // What was asked for is the row above: nothing here says that nothing was found.
+      count.textContent = '';
+    } else if (ALL.length === 0) {
       showEmpty('World is just opening.', 'Members appear here as soon as they publish a profile.', [{ label: 'Create your profile', primary: true, run: () => (location.href = '/sign-up') }]);
     } else if (!ls.length) {
       const anywhere = matching();
@@ -1841,7 +1844,7 @@ export async function initWorld(root: HTMLElement) {
     return booting;
   }
   // Left without a reload (src/scripts/soft-nav.ts): the map and its drawing context are given back.
-  addEventListener('opus:going', () => { try { map?.destroy(); } catch { /* already gone */ } map = null; }, { once: true });
+  addEventListener('opus:going', () => { if (map) camera = map.getCamera(); /* where Back returns to */ try { map?.destroy(); } catch { /* already gone */ } map = null; }, { once: true });
   /** List view: remember the camera, then free the map entirely. */
   function suspendMap() {
     if (!map) return;
