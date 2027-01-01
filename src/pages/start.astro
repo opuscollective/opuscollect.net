@@ -6,24 +6,15 @@
  * Stages (data-s): who, what, where, confirm (only for someone whose email still is not), city, welcome.
  * The profile is saved as a draft after "What do you do?", so leaving loses nothing, and goes live with the last answer.
  * Numbers come only from that answer (src/server/population.ts): nothing here counts anything by itself.
- * The behaviour is src/scripts/onboarding.ts, the look src/styles/onboarding.css, the planet src/scripts/world-stage.ts.
+ * The screens are src/components/onboarding/Setup.astro (also walked at /lab/join on previews). The behaviour is src/scripts/onboarding.ts, the look src/styles/onboarding.css, the planet src/scripts/world-stage.ts.
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { ocSvg, plateHtml } from '@/lib/landmark';
-import PlaceSelect from '@/components/business/PlaceSelect.astro';
-import ConfirmCode from '@/components/auth/ConfirmCode.astro';
-import { SPECIALTIES, SPECIALTY_GROUPS, SPECIALTY_WORDS } from '@/data/specialties';
+import Setup from '@/components/onboarding/Setup.astro';
 import { getMyProfile, mediaUrl, missingForPublish } from '@/server/profiles';
 import { arrivedName } from '@/server/connected';
 import { unfinishedArrival } from '@/server/population';
 import { earlyAccess, invitesLeft } from '@/server/access';
 import { MEMBER_LANDING } from '@/lib/features';
-import '@/styles/app.css';
-import '@/styles/signin.css';
-import '@/styles/auth.css';
-import '@/styles/roll.css';
-import '@/styles/collective.css';
-import '@/styles/onboarding.css';
 export const prerender = false;
 
 const user = Astro.locals.user;
@@ -40,8 +31,6 @@ const missing = p ? missingForPublish(p, true) : [];
 const stage = due ? 'welcome' : !p ? 'who' : missing.length ? 'what' : user.emailVerified ? 'where' : 'confirm';
 const gated = earlyAccess(env);
 const canInvite = !gated || (await invitesLeft(env.DB, user).catch(() => 0)) > 0 || p?.status !== 'published';
-const SUGGESTED = ['recording-artist', 'producer', 'audio-engineer', 'songwriter', 'photographer', 'designer'].filter((k) => k in SPECIALTIES);
-const roles = SPECIALTY_GROUPS.map((g) => ({ label: g.label, items: g.items.map((k) => ({ k, label: SPECIALTIES[k].label, words: [SPECIALTIES[k].label, ...(SPECIALTY_WORDS[k] ?? [])].join('|').toLowerCase() })) }));
 const state = {
   stage, verified: user.emailVerified, name, handle: p?.handle ?? '', photo: p?.photoKey ? mediaUrl(p.photoKey) : '', gated,
   roles: p ? [p.primarySpecialty, ...p.specialties.filter((s) => s !== p.primarySpecialty)] : [], place: p?.placeId ?? '', uid: user.id, vis: p?.locationVisibility ?? 'city', arrival: due, home: MEMBER_LANDING,
@@ -49,111 +38,5 @@ const state = {
 ---
 <BaseLayout title="Welcome to Opus" noindex assistant={false} messages={false}>
   <link rel="preload" href="/fonts/geist-var.woff2" as="font" type="font/woff2" crossorigin />
-  <section class="ob auk" data-setup data-state={JSON.stringify(state)} data-at={stage}>
-    <div class="ob__sky" aria-hidden="true">
-      <div class="ob__still"><i></i></div>
-      <canvas data-ob-planet></canvas>
-      <div class="ob__veil"></div>
-      <div class="ob__pins" data-ob-pins>
-        <span class="ob__pin ob__pin--home" data-pin-home><Fragment set:html={plateHtml(12)} /></span>
-        <span class="ob__pin ob__pin--me" data-pin-me><i class="ob__halo"></i><i class="ob__glow"></i><span class="ob__face" data-face set:html={ocSvg(4)}></span></span>
-      </div>
-    </div>
-    <div class="ob__bar">
-      <button type="button" class="ob__b" data-back aria-label="Back" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <a class="ob__b ob__b--w" href={MEMBER_LANDING} data-leave>Finish later</a>
-    </div>
-
-    <div class="ob__body" data-basics>
-      <form class="ob__s" data-s="who" hidden={stage !== 'who'} method="post" novalidate>
-        <h1 class="au__t" tabindex="-1">Who are you?</h1>
-        <label class="ob__photo" aria-label="Choose a photo, optional">
-          <span class="ob__face" data-face><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><circle cx="24" cy="18.5" r="7.5"/><path d="M9.500 41c0-8 6.500-13.500 14.500-13.500S38.500 33 38.500 41"/></svg></span>
-          <span class="ob__plus" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>
-          <input type="file" accept="image/jpeg,image/png,image/webp,image/heic" data-photo />
-        </label>
-        <div class="ob__fields">
-          <label class="field"><span>Name</span><input class="input" name="displayName" maxlength="80" required autocomplete="nickname" autocapitalize="words" placeholder="Name" value={name} /></label>
-          <label class="field ob__at"><span>Username</span><input class="input" name="handle" maxlength="30" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="username" value={p?.handle ?? ''} aria-describedby="ob-u" /><i class="ob__ok" data-u-ok aria-hidden="true"></i></label>
-        </div>
-        <p class="ob__say" id="ob-u" data-say role="status"></p>
-        <button class="btn-app ob__go" type="submit">Continue</button>
-      </form>
-
-      <form class="ob__s" data-s="what" hidden={stage !== 'what'} method="post" novalidate>
-        <h1 class="au__t" tabindex="-1">What do you do?</h1>
-        <label class="field ob__find"><span>Search professions</span><input class="input" type="search" placeholder="Search, like makeup or mixing" autocomplete="off" enterkeyhint="search" data-q /></label>
-        <ul class="ob__mine" role="list" aria-label="Chosen" data-mine hidden></ul>
-        <div class="ob__roles" data-roles>
-          <div class="ob__chips" data-near>{SUGGESTED.map((k) => <button type="button" class="ob__chip" data-role={k} aria-pressed="false">{SPECIALTIES[k as keyof typeof SPECIALTIES].label}</button>)}</div>
-          <button type="button" class="au__link" data-all aria-expanded="false">Explore all professions</button>
-          <div class="ob__all" data-every hidden tabindex="-1">
-            {roles.map((g) => <section data-group><h2>{g.label}</h2><div class="ob__chips">{g.items.map((r) => <button type="button" class="ob__chip" data-role={r.k} data-words={r.words} aria-pressed="false">{r.label}</button>)}</div></section>)}
-            <p class="ob__none" data-none hidden>Nothing by that name. “Other Creative” is at the end of the list, and you can name it yourself later.</p>
-          </div>
-        </div>
-        <p class="ob__say" data-say role="status"></p>
-        <button class="btn-app ob__go" type="submit">Continue</button>
-      </form>
-
-      <form class="ob__s" data-s="where" hidden={stage !== 'where'} method="post" novalidate>
-        <h1 class="au__t" tabindex="-1">Where are you based?</h1>
-        <p class="au__lead" data-where-lead role="status">Discover creatives, studios and opportunities around you.</p>
-        <div class="ob__ways" data-ways>
-          <button type="button" class="btn-app" data-locate><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M20 4 4 10.700l6.800 2.500L13.300 20z"/></svg>Use my current location</button>
-          <button type="button" class="btn-app btn-app--soft" data-search>Search for a city</button>
-          <p class="ob__say" data-say role="status"></p>
-          <button type="button" class="au__link" data-skip>Skip for now</button>
-        </div>
-        <div class="ob__city" data-city hidden>
-          <PlaceSelect selected={p?.placeId ?? null} placeholder="Search for a city" />
-          <p class="ob__say" data-say2 role="status"></p>
-          <button type="button" class="au__link" data-skip>Skip for now</button>
-        </div>
-        <div class="ob__here" data-here hidden>
-          <p class="ob__cn" data-cn></p>
-          <p class="ob__cr" data-cr></p>
-          <label class="ob__vis"><span><b>Show my city</b><small data-vis>On your profile and in World. Never your address or exact location.</small></span><span class="sw"><input type="checkbox" role="switch" checked data-show /><i></i></span></label>
-          <button class="btn-app ob__go" type="submit">Continue</button>
-          <button type="button" class="au__link" data-change>Change city</button>
-          <p class="ob__say" data-say3 role="status"></p>
-        </div>
-        <p class="ob__fine">Your page goes live with this step. You can unpublish any time.</p>
-      </form>
-
-      {!user.emailVerified && (
-        <div class="ob__s" data-s="confirm" data-confirm hidden={stage !== 'confirm'}>
-          <h1 class="au__t" tabindex="-1">Check your email.</h1>
-          <p class="au__lead">Enter the code we sent to <b>{user.email}</b> to go live.</p>
-          <ConfirmCode next="/start" />
-        </div>
-      )}
-
-      <div class="ob__s ob__s--city" data-s="city" hidden>
-        <h1 class="ob__cn" tabindex="-1" data-c-name></h1>
-        <p class="ob__cr" data-c-region></p>
-        <p class="ob__n" data-c-n></p>
-        <p class="ob__nl">Opus Population</p>
-        <p class="ob__t2" data-c-title></p>
-        <p class="ob__l2" data-c-line></p>
-        <div class="ob__acts">
-          {canInvite && <button type="button" class="btn-app btn-app--soft" data-invite>Invite creatives</button>}
-          <button type="button" class="btn-app" data-to-world>Continue</button>
-        </div>
-        <p class="ob__say" data-say role="status"></p>
-      </div>
-
-      <div class="ob__s ob__s--hi" data-s="welcome" hidden={stage !== 'welcome'}>
-        <h1 class="au__t" tabindex="-1">Welcome to Opus Collective.</h1>
-        <p class="au__lead">You are the magnum opus.</p>
-        <p class="ob__n" data-w-n></p>
-        <p class="ob__nl">Opus Population, worldwide</p>
-        <button type="button" class="btn-app ob__go" data-enter>Enter Opus<span aria-hidden="true"> →</span></button>
-      </div>
-    </div>
-  </section>
+  <Setup state={state} email={user.email} canInvite={canInvite} />
 </BaseLayout>
-
-<script>
-  import '@/scripts/onboarding';
-</script>

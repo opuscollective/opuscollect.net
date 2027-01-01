@@ -626,7 +626,8 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - Inviting uses the ordinary invitations (three each, `createInvite`) and the phone's own share sheet. Never contacts, never automatic.
 - No rankings of cities, levels, badges or targets.
 - My choices, unconfirmed: nobody in a city is said in words, not "0"; "first" means nobody else is publicly counted there; the World card's invite opens `/account/invite`.
-- Checks: `scripts/qa-onboarding/population.mjs`, `unfinished.mjs`, `scripts/qa-sessions/verify-noplace.mjs`. Chromium only. The older walks (`journey`, `shots`, `auth-edges`, `qa-journeys`, `qa-mobile/d15`) still fill in the old setup form.
+- `/lab/join` (preview and local only) walks the real screens (`components/onboarding/Setup.astro`) with no account, example numbers and nothing saved.
+- Checks: `scripts/qa-onboarding/population.mjs`, `unfinished.mjs`, `lab-join.mjs`, `scripts/qa-sessions/verify-noplace.mjs`. Chromium only. The older walks (`journey`, `shots`, `auth-edges`, `qa-journeys`, `qa-mobile/d15`) still fill in the old setup form.
 
 ## Native integration (Bogo 2026-12-25; long-term roadmap, NOTHING BUILT; `docs/native-integration.md`)
 - Dynamic Island, Live Activities, widgets, push, calendar and deep links will read **one activity lifecycle** (requested, upcoming, active, ending, completed, canceled), derived from start, end, status and now, with one adapter per kind. Never a separate system per feature.
