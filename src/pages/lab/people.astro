@@ -10,14 +10,14 @@ import '@/styles/lab/refine.css';
 import OnlineRow from '@/components/home/OnlineRow.astro';
 import OnlineKit from '@/components/home/OnlineKit.astro';
 import { PEOPLE_STATES, peopleFixture } from '@/data/lab/online';
-import { HEADINGS, headingWords } from '@/lib/online';
+import { HEADING, HEADINGS, headingWords } from '@/lib/online';
 import { PICK, decode, look, lookAttrs } from '@/lib/look';
 import type { PersonItem } from '@/server/discover';
 export const prerender = false;
 const env = (Astro.locals as { runtime?: { env?: { SITE_ENV?: string } } }).runtime?.env;
 if (env?.SITE_ENV !== 'preview' && env?.SITE_ENV !== 'development') return new Response(null, { status: 404, statusText: 'Not found' });
 const l = decode(PICK) ?? look('c'), q = Astro.url.searchParams, theme = q.get('t') === 'light' ? 'light' : 'dark', other = theme === 'dark' ? 'light' : 'dark';
-const s = PEOPLE_STATES.find((x) => x[0] === q.get('s')) ?? PEOPLE_STATES[3], h = HEADINGS.find((x) => x === q.get('h')) ?? 'online';
+const s = PEOPLE_STATES.find((x) => x[0] === q.get('s')) ?? PEOPLE_STATES[3], h = HEADINGS.find((x) => x === q.get('h')) ?? HEADING;
 const f = peopleFixture(env!.SITE_ENV, s[0])!;
 const me = { pid: 'me', handle: null, name: 'You', photo: '/images/placeholders/recording-artist.jpg', status: null, invisible: false, showSeen: true, shareListening: false, hosting: null, canSet: true, studio: s[0] === 'discord' ? 'app' as const : null, discord: s[0] === 'discord' };
 const meet = (f.total + f.away.length < 5 ? [['Nia Fox', 'Vocalist', 'vocalist.jpg'], ['Cal Rivers', 'Producer', 'producer.jpg'], ['Hana Ito', 'Mixing Engineer', 'mixing-engineer.jpg'], ['Leo Park', 'DJ', 'dj.jpg']] : [])

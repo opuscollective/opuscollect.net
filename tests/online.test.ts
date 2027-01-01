@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ACTIVITIES, CUSTOM_MAX, IDLE_MS, actionsFor, cleanStatus, compose, composeAway, countsAsHere, headingWords, freshStatus, joinable, rank, seenWords, shouldBeat, sortAway, sortOnline, statusLabel, type OnlinePerson } from '../src/lib/online.ts';
+import { ACTIVITIES, CUSTOM_MAX, HEADING, IDLE_MS, actionsFor, cleanStatus, compose, composeAway, countsAsHere, headingWords, freshStatus, joinable, rank, seenWords, shouldBeat, sortAway, sortOnline, statusLabel, type OnlinePerson } from '../src/lib/online.ts';
 import { onlineItemHtml, onlineListItemHtml } from '../src/lib/online-html.ts';
 
 const T = 1_800_000_000_000, MIN = 60_000;
@@ -84,6 +84,7 @@ test('away: today first and latest first, everyone else by name; never before so
 });
 
 test('no heading counts someone who is not here', () => {
+  assert.deepEqual(headingWords(HEADING, 0), { title: 'Connections', count: '' });
   assert.deepEqual(headingWords('online', 0), { title: 'Online', count: '' });
   assert.equal(headingWords('live', 0).title, 'Connections');
   assert.equal(headingWords('connections', 3).count, '3 online');

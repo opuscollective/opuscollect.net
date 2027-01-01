@@ -438,8 +438,9 @@ Bogo: polish is not small adjustments. Opus must read as a finished, established
 - His words: "our typography is slightly too thin"; "Do not indiscriminately bold everything"; "Do not shrink, remove or deprioritize the Online section on Home"; "Do not represent someone as actively using Opus solely because they are online on Discord."
 - **Geist stays.** Weights are roles in `src/lib/look.ts` (`TYPE_LOOKS`; the product wears `opus`, between Refined and Confident). A feature file never types a weight or a half-pixel size. Where this differs from "titles at 500" in the calmer shell, this wins. The wordmark is untouched.
 - **Connections stay on Home when they are offline**, after the people who are here, with "15m ago" from their own last visit (seven days at most, members can switch it off). Unknown is said as "Status unavailable". The row never rearranges under a finger or a mouse.
+- **The section is called "Connections"**, with "3 online" beside it when someone is (Bogo, by card, 2026-12-31 7:10 PM CT). Wherever older text calls Home's row "Online", read this. One word in `HEADING` (`src/lib/online.ts`).
 - **Migration 0057** (additive; without it no last visit is shown). `/lab/type` and `/lab/people` are the comparisons.
-- My choices, unconfirmed: the exact weights; last active on by default for connections only; seven days; 40 offline people; the heading stays "Online" until he picks (I recommend "Connections" with the online count); an invisible member is a bare name.
+- My choices, unconfirmed: the exact weights; last active on by default for connections only; seven days; 40 offline people; an invisible member is a bare name.
 - Checks: `scripts/qa-type/`, `scripts/qa-online/people.mjs`, `scripts/qa-journeys/early-access.mjs` (invitation to first message). Chromium only.
 
 ## Online and live presence (Bogo 2026-12-23; released on his word the same day, "push all the updates and fixes to production"; PR 112; migration 0051 is on production and goes on any database BEFORE this code)

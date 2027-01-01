@@ -72,7 +72,7 @@ export const onlineRowHtml = (me: MeView, people: OnlinePerson[], viewer: { host
 /** The words above the row. `See all` opens whoever is there: the Online tab, or every connection. */
 export function onlineHeadHtml(online: number, away: number, kind: Heading = HEADING): string {
   const h = headingWords(kind, online);
-  return `<h2 class="on__h">${esc(h.title)}${h.count ? `<span class="on__n" data-online-n>${esc(h.count)}</span>` : ''}</h2>` +
+  return `<h2 class="on__h">${esc(h.title)}${h.count ? ` <span class="on__n" data-online-n>${esc(h.count)}</span>` : ''}</h2>` +
     '<span class="on__off" role="status">Status unavailable</span>' +
     (online + away ? `<a class="on__all" data-online-all href="/network${online ? '?tab=online' : ''}">See all</a>` : '');
 }

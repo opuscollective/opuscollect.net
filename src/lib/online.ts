@@ -170,10 +170,10 @@ export const sortAway = <T extends { name: string; seen: number | null }>(list: 
   return [...list].sort((a, b) => recent(b) - recent(a) || a.name.localeCompare(b.name));
 };
 
-/** What the section is called. Alternatives are shown on previews (/lab/people); the choice is this one word. */
+/** What the section is called: "Connections" with the online count (Bogo, 2026-12-31). The others stay on /lab/people for reference. */
 export const HEADINGS = ['online', 'connections', 'people', 'live'] as const;
 export type Heading = (typeof HEADINGS)[number];
-export const HEADING: Heading = 'online';
+export const HEADING: Heading = 'connections';
 export function headingWords(kind: Heading, online: number): { title: string; count: string } {
   if (kind === 'connections') return { title: 'Connections', count: online ? online + ' online' : '' };
   if (kind === 'people') return { title: 'People', count: online ? online + ' online' : '' };

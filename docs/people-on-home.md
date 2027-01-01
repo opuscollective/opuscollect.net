@@ -3,6 +3,7 @@
 Bogo, 2026-12-31: "Do not shrink, remove or deprioritize the Online section on Home"; "Never fabricate activity." Preview only. Nine states with example people: `/lab/people`, and on Home itself `/account/world?online=<new|one|offline|ten|fifty|live|discord|nodiscord|unavailable>` (previews only).
 
 ## What it does
+- The section is called "Connections", with the number online beside it when there is one (chosen by Bogo, 2026-12-31).
 - Accepted connections stay in the row when they are offline, after the people who are here. Order: live Sessions, an activity, online, then most recently active. At most 40 offline.
 - The row does not rearrange while someone is using it. It updates in place and sorts again when it has been left alone.
 - Resting a mouse on a face shows a card, a press keeps it. On a phone a press opens a sheet. The card holds only actions that would be accepted: Join, Message, View profile, Invite, Start a session together (`/sessions/new?with=<handle>`, connections only).
