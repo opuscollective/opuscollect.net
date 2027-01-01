@@ -1,5 +1,7 @@
 # Interaction standards
 
+The screen itself (what fits, what scrolls, what holds still) is `native-experience.md`, with eleven questions of its own. Both are answered before a screen is done.
+
 Permanent rules for every Opus screen, whoever builds it. They add to the design standard in `CLAUDE.md`.
 
 **Words.** Say what a button does ("Publish sound"). One name per thing. Errors say what happened and what to do next. Empty states offer one real step.
