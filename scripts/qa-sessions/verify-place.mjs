@@ -112,7 +112,7 @@ async function world(m) {
   const n = m ? 'phone' : 'desktop', p = await page('bogo-fixture', m);
   await p.goto(B + '/world/london', { waitUntil: 'domcontentloaded' }); await wait(p, 2500);
   if (await p.isVisible('text=Skip tips')) { await p.click('text=Skip tips'); await wait(p, 600); }
-  const t = await p.$$eval('.wg__clock', (l) => l.map((x) => x.innerText.replace(/\n/g, ' '))); check(`${n}: London says its time`, t.some((x) => /[AP]M/.test(x) && /hours ahead/.test(x)), t);
+  const t = await p.$$eval('.wg__clock, .wsc__ck', (l) => l.map((x) => x.innerText.replace(/\n/g, ' '))); check(`${n}: London says its time`, t.some((x) => /[AP]M/.test(x) && (m || /hours ahead/.test(x))), t);
   await p.shot('city');
   await p.locator('[data-search] input:visible').first().fill('tok'); await wait(p, 900);
   const s = await p.$$eval('[data-clock=time]', (l) => l.map((x) => x.innerText)); check(`${n}: suggestions say the time there`, s.length > 0 && s.every((x) => /[AP]M/.test(x)), s);

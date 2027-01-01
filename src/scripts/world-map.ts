@@ -100,10 +100,15 @@ const sky = (C: Palette) => ({
   'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 3, 0.6, 5, 0] as maplibregl.ExpressionSpecification,
 });
 
+/** The sheet of imagery ends at 85 degrees, so the ground shows at the poles. From space that ground is the Earth's own
+ *  (polar night, or ice under the sun), never the page; it hands over to the street map's water with the imagery. */
+const ground = (water: string): maplibregl.ExpressionSpecification =>
+  ['interpolate', ['linear'], ['zoom'], 3.1, sunlight(88, 0, sunAt(new Date())) > 0 ? '#c8d2d9' : '#06080d', 3.9, water] as maplibregl.ExpressionSpecification;
+
 /** Repaints an existing map in the current theme, keeping its data, markers and camera. */
 function applyPalette(map: maplibregl.Map, C: Palette) {
-  const paint: [string, string, string][] = [
-    ['bg', 'background-color', C.water], ['land', 'fill-color', C.land], ['omt-water', 'fill-color', C.water],
+  const paint: [string, string, string | maplibregl.ExpressionSpecification][] = [
+    ['bg', 'background-color', ground(C.water)], ['land', 'fill-color', C.land], ['omt-water', 'fill-color', C.water],
     ['omt-park', 'fill-color', C.park], ['omt-green', 'fill-color', C.park], ['omt-building', 'fill-color', C.building], ['omt-road-minor', 'line-color', C.road],
     ['omt-road-major', 'line-color', C.roadMajor], ['borders', 'line-color', C.border], ['omt-place', 'text-color', C.labelStrong],
     ['omt-place', 'text-halo-color', C.bg],
@@ -128,7 +133,7 @@ function buildStyle(countries: GeoJSON.FeatureCollection): StyleSpecification {
       omt: { type: 'vector', url: `${OFM}/planet`, attribution: '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' },
     },
     layers: [
-      { id: 'bg', type: 'background', paint: { 'background-color': C.water } },
+      { id: 'bg', type: 'background', paint: { 'background-color': ground(C.water) } },
       { id: 'land', type: 'fill', source: 'countries', paint: { 'fill-color': C.land } },
       // City detail (OpenFreeMap). Fades in as you zoom toward a city.
       { id: 'omt-water', type: 'fill', source: 'omt', 'source-layer': 'water', minzoom: 4, paint: { 'fill-color': C.water } },

@@ -173,8 +173,9 @@ const T = {
     ok('a deleted post leaves the list', (await p.locator('[data-post]', { hasText: 'QA picture' }).count()) === 0);
     await c.close();
   },
+  // On a wide screen a picture opens the post (qa-posts/opened.mjs); the picture alone is for narrow ones.
   async pictures() {
-    const { c, p } = await at(HOME);
+    const { c, p } = await at(HOME, { vp: { width: 820, height: 900 } });
     const t = p.locator('[data-pic]').first(); await t.scrollIntoViewIfNeeded(); const box = await t.boundingBox();
     await t.click(); await p.waitForTimeout(30);
     ok('a picture opens at once', await p.locator('dialog.fpv[open]').count() === 1);
@@ -299,7 +300,7 @@ const T = {
     }
     await p.locator('[data-motion-set="off"], input[name="motion"][value="off"]').first().click({ force: true });
     await p.goto(HOME); await p.waitForTimeout(500);
-    await p.locator('[data-pic]').first().click(); await p.waitForTimeout(30); ok('No motion: a picture still opens', await p.locator('dialog.fpv[open]').count() === 1);
+    await p.locator('[data-pic]').first().click(); await p.waitForTimeout(30); ok('No motion: a picture still opens', await p.locator('dialog.pov[open], dialog.fpv[open]').count() === 1);
     await p.keyboard.press('Escape'); await p.waitForTimeout(30); ok('No motion: and closes at once', await p.locator('dialog.fpv').count() === 0);
     await p.locator('[data-fa-play]').first().click(); await p.waitForTimeout(300); await p.click('[data-pdock-open]'); await p.waitForTimeout(50); ok('No motion: the player opens', await p.locator('[data-pnow][open]').count() === 1);
     ok('No motion: nothing is animating', await p.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length) === 0);

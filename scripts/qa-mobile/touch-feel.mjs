@@ -84,9 +84,11 @@ async function rows() {
 async function world() {
   const s = await open('/world'); const { p, pull, drop } = s; const V = "[data-pv='sheet']";
   await p.waitForSelector('.wt--person .wc__hit, .ptr, .wt--person', { timeout: 8000 }).catch(() => {});
-  await p.evaluate(() => (document.querySelector('.world .prow [data-id] a, .world .prow a, .world .wc__hit') )?.click()); await p.waitForTimeout(1400);
+  await p.evaluate(() => (document.querySelector('.world .ptr__hit[data-open], .world .prow [data-id] a, .world .prow a, .world .wc__hit') )?.click()); await p.waitForTimeout(1400);
   if (!(await p.$(V + '.is-open'))) { ok('World card opens', false, p.url()); await s.ctx.close(); return; }
-  const r = await box(p, V); await pull(120, r.y + 14, 0, -160); const v = await ty(p, V); ok('World card stretches up', v < -20 && v > -96, v.toFixed(1));
+  let r = await box(p, V); for (let i = 0, was = -1; i < 20 && r.y !== was; i++) { was = r.y; await p.waitForTimeout(250); r = await box(p, V); } // its height is known once the profile is in
+  await p.evaluate(() => { document.documentElement.dataset.motion = 'fluid'; }); // a slow renderer steps Motion down by itself, and then nothing stretches
+  await pull(120, r.y + 14, 0, -160); const v = await ty(p, V); ok('World card stretches up', v < -20 && v > -96, v.toFixed(1));
   if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/world-pulled-phone.png' });
   await drop(); await p.waitForTimeout(700); ok('it settles, still open', Math.abs(await ty(p, V)) < 0.5 && !!(await p.$(V + '.is-open')) && !(await p.$(V + '.is-lifted')));
   await pull(120, r.y + 14, 0, 420); await drop(); await p.waitForTimeout(900); ok('and still pulls down to close', !(await p.$(V + '.is-open')));
@@ -99,5 +101,7 @@ async function reduced() {
   await pull(195, r.y + 20, 0, 160); await drop(); await p.waitForTimeout(400); ok('reduced motion: a pull still closes it', !(await p.evaluate(() => document.querySelector('dialog[data-qa]').open)));
   await s.ctx.close();
 }
-await Promise.all([sheets(), nested(), rows(), world(), reduced()].map((x) => x.catch((e) => ok('ran', false, e.message.slice(0, 200)))));
+// World draws a globe, which takes a software renderer's whole time: on its own, or the flicks are measured late.
+const ran = (x) => x.catch((e) => ok('ran', false, e.message.slice(0, 200)));
+await Promise.all([sheets(), nested(), rows(), reduced()].map(ran)); await ran(world());
 await b.close(); console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);
