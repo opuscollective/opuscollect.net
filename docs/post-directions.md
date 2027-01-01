@@ -1,6 +1,6 @@
 # Posts: the audit and three directions (2026-12-31)
 
-Playground: `/lab/posts` (preview and local only). `?x=a|b|c`, `v=home|profile`, `n=1|2|3|words`, `t=light`, `pr=1` (proposed features), `p=<id>&i=<picture>` (an opened post), `mix=1` (C with B's profile). Nothing in the product uses it. Awaiting Bogo's pick.
+Playground: `/lab/posts` (preview and local only). `?x=a|b|c`, `v=home|profile`, `n=1|2|3|words`, `t=light`, `pr=1` (proposed features), `p=<id>&i=<picture>` (an opened post), `mix=1` (C with B's profile). **Decided 2026-12-31: none of the three is approved as a whole.** The production feed is kept and refined, with B's opened post, conversation sidebar and waveform: see `post-viewer.md`. This page is reference.
 
 ## What is wrong today
 One post is drawn at least five separate ways, so it reads as five products.

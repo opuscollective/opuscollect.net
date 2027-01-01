@@ -578,10 +578,12 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - The sticky tabs stand at z-index 20 and the header's menus at 30; a new menu in the header goes at 30 too.
 - Checks: `scripts/qa-profiles/blueprint.mjs`, `blueprint-review.mjs`, `menus.mjs`. Chromium only.
 
-## Posts: three directions (PROPOSAL, 2026-12-31; playground only; `docs/post-directions.md`)
-- Bogo's brief: posts read as Twitter on Home and Instagram on profiles; Opus needs its own post, asking "What are you creating?". "Do not deploy the redesign to production until I have reviewed the directions and selected one."
-- `/lab/posts` (preview and local only): A Editorial, B Gallery, C Opus Original (the Line under every post, light from the work). **Awaiting his pick**; my recommendation is C with B's gallery on the profile. Nothing in the product uses it yet; do not restyle posts anywhere before he chooses.
-- Whichever he picks: one set of parts drawn at four sizes (feed, tile, opened, embed), no permanent picture column.
+## Posts: the foundation kept, the opened post from B (Bogo 2026-12-31; PREVIEW ONLY until he approves; full detail `docs/post-viewer.md`)
+- His decision on the three directions: none is approved as a whole. "Preserve the existing production foundation and refine it"; no "automatically generated oversized headlines", "masonry Home feed" or "oversized motivational text tiles". From B he kept the opened-post viewer, the conversation beside it, the symmetrical waveform, and media apart from conversation. `/lab/posts` and `docs/post-directions.md` are reference only: do not bring A, B or C back whole.
+- **One identity row** (`identityHtml`, `feed-html.ts`): add to a name there and nowhere else. Content uses the full width; no picture column. Order: like, comment, repost, share, save.
+- **Opening is on purpose** (`post-viewer.ts`, 961px and up): the real article moves into the dialog and back, never a copy. Playing, scrubbing, turning pictures and answering never open it. Phones use the post's page, the comments sheet and the picture alone.
+- **Comments at a moment** in a post's sound: `post_comments.at_ms`, migration **0059**, hidden without it. A moment is attached only when pressed.
+- My choices, unconfirmed: what phones open; moments only on top-level comments; the dark stage in the light theme.
 - `.ln` and `.op` are taken by `motion.css` and the profile: never reuse a short class name without a search.
 
 ## Native integration (Bogo 2026-12-25; long-term roadmap, NOTHING BUILT; `docs/native-integration.md`)
@@ -590,6 +592,8 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - Do not start a native app or imitate system surfaces inside the website.
 
 # Part 2 — Reference and decision history
+
+- 2026-12-31 (8:12 PM CT): Bogo's refinement brief: none of the three post directions approved whole; the production feed and grid are refined and B's opened post, sidebar and waveform kept, with timed comments to explore. Built on a preview (Part 1, "Posts"). Migration 0059.
 
 - 2026-12-26 (5:03 PM CT): Bogo: "The new profile direction is significantly better. Preserve this foundation and refine it further." Three numbers, no About, text posts designed, two ways to read Posts. Supersedes the four numbers and the About sheet. My choices, unconfirmed: one view button instead of a pair, carousels in Home too, old About facts kept in Edit profile, the linked Spotify artist as a plain icon without "Self-reported".
 

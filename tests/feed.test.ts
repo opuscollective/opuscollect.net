@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FEED, cleanText, countLabel, decodeCursor, encodeCursor, isEmerging, rankFeed, scorePost, shortAgo, type Candidate } from '../src/lib/feed.ts';
+import { FEED, cleanText, countLabel, decodeCursor, encodeCursor, isEmerging, momentIn, rankFeed, scorePost, shortAgo, type Candidate } from '../src/lib/feed.ts';
 
 const T = Date.UTC(2026, 11, 21, 12);
 const DAY = 86_400_000;
@@ -87,4 +87,11 @@ test('comment text is plain', () => {
   assert.equal(cleanText('  hi\u0000 there\n\n\n\nok ', 500), 'hi there\n\nok');
   assert.equal(cleanText('x'.repeat(900), 500).length, 500);
   assert.equal(cleanText(5, 500), '');
+});
+
+test('a comment points only at a moment that is in the sound', () => {
+  assert.equal(momentIn(9200.4, 48_000), 9200);
+  assert.equal(momentIn(0, 48_000), 0);
+  for (const bad of [-1, 48_001, NaN, Infinity, '9200', null, undefined]) assert.equal(momentIn(bad, 48_000), null);
+  assert.equal(momentIn(0, 0), null);
 });

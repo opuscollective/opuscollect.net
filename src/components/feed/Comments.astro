@@ -9,6 +9,7 @@ const { post = '', auto = false } = Astro.props;
   <button class="fcs__more" type="button" data-c-more hidden>More comments</button>
   <div class="fcs__to" data-c-to hidden><span data-c-to-name></span><button type="button">Cancel</button></div>
   <form class="fcs__form" data-c-form>
+    <button class="fcs__at" type="button" data-c-pin aria-pressed="false" hidden></button>
     <textarea rows="1" maxlength="500" placeholder="Add a comment" aria-label="Add a comment"></textarea>
     <button class="btn-app btn-app--sm" type="submit" disabled>Post</button>
   </form>
