@@ -118,3 +118,10 @@ export const SELF_ACHIEVEMENTS_SHOWN = false;
 
 /** The look Bogo chose (Atmospheric Black, `PICK` in look.ts) on every page. false = the look before it; nothing else changes. */
 export const LOOK_ENABLED = true;
+
+/**
+ * World's satellite looks and Map appearance (Bogo 2027-01-01, docs/world-cinematic.md). While false they are on previews
+ * and local builds only: the real site keeps the street map. Flip it only when he approves.
+ */
+export const WORLD_LOOKS_ENABLED = false;
+export const worldLooksHere = (host: string): boolean => WORLD_LOOKS_ENABLED || !/(^|\.)opuscollect\.net$/.test(host);

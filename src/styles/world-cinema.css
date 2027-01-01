@@ -1,0 +1,50 @@
+/* World's satellite looks: markers that hold on any picture, the city line at street level, and Map appearance.
+   Only where the map carries .is-cine (src/scripts/world-map.ts). */
+/* A group stands with its pictures on the city's own point; the number hangs beside them, so nothing is off centre. */
+.is-cine .wm--g { gap: 0; }
+.is-cine .wm--g .wm__f i { width: 36px; height: 36px; background-color: #15161a; box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.5px rgb(5 9 17 / .28), 0 8px 20px -6px rgb(0 0 0 / .7); }
+.is-cine .wm--g b { position: absolute; left: calc(100% + 6px); top: 50%; translate: 0 -50%; min-width: 24px; text-align: center; background: rgb(9 12 19 / .72); box-shadow: inset 0 0 0 .5px rgb(255 255 255 / .22); }
+.is-cine .wm--g em, .is-cine .wm-place span { font-size: 13px; letter-spacing: -.005em; color: #fff; background: none; padding: 0; text-shadow: 0 0 2px rgb(5 9 17 / .9), 0 1px 8px rgb(5 9 17 / .75), 0 0 16px rgb(5 9 17 / .45); }
+/* The chosen city: its name under its people, no ring to sit beside them. */
+.is-cine .wm-place { position: absolute; width: 0; height: 0; } .is-cine .wm-place i { display: none; }
+.is-cine .wm-place span { top: 24px; left: 0; translate: -50% 0; font-weight: var(--fw-title); font-size: 15px; backdrop-filter: none; }
+.is-cine .wm-town { color: #fff; text-shadow: 0 0 2px rgb(5 9 17 / .9), 0 1px 7px rgb(5 9 17 / .7); }
+.is-cine.is-plain .wm-town { color: var(--map-label); text-shadow: none; }
+.is-cine.is-plain .wm--g em, .is-cine.is-plain .wm-place span { color: var(--map-label-strong); text-shadow: 0 0 2px var(--map-halo), 0 0 3px var(--map-halo), 0 0 6px var(--map-halo); }
+/* The landmark's own name holds on a picture too, in either theme. */
+.is-cine:not(.is-plain) .lm__name { color: #fff; text-shadow: 0 0 2px rgb(5 9 17 / .9), 0 1px 8px rgb(5 9 17 / .75); }
+/* North and overhead, one press away, only once the map has left them. */
+.is-cine .maplibregl-ctrl-compass { display: none !important; }
+.is-cine.is-turned .maplibregl-ctrl-compass { display: block !important; }
+
+.wm-dock { position: absolute; z-index: 5; left: calc(50% + var(--dx, 0px)); translate: -50% 0; display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 18px 0 8px; border: 0; border-radius: var(--r-pill); background: rgb(12 14 20 / .82); color: #fff; font: inherit; font-size: 14px; font-weight: var(--fw-title); white-space: nowrap; box-shadow: inset 0 0 0 .5px rgb(255 255 255 / .2), 0 14px 34px -14px rgb(0 0 0 / .7); cursor: pointer; transition: scale var(--m-hover) var(--m-ease); }
+.wm-dock[hidden] { display: none; }
+.wm-dock:active { scale: var(--m-press); }
+.wm-dock:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.wm-dock .wm__f { display: flex; } .wm-dock .wm__f i { width: 28px; height: 28px; border-radius: 50%; background: #1b1b1e center 25% / cover no-repeat; box-shadow: 0 0 0 1.5px rgb(255 255 255 / .9); } .wm-dock .wm__f i + i { margin-left: -9px; }
+.wm-dock .wm__f i.is-blank { background: #1b1b1e url('/icons/icon-192.png') center / 56% no-repeat; }
+.wm-dock em { font-style: normal; font-weight: var(--fw-copy); color: rgb(255 255 255 / .76); }
+
+/* ---------- Map appearance ---------- */
+.wlk__btn svg { display: block; width: 18px; height: 18px; margin: auto; fill: none; stroke: var(--text); stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+.wlk__btn[aria-expanded='true'] { background: var(--nav-hover, rgb(127 127 127 / .16)) !important; }
+.wlk { color: var(--text); text-align: left; }
+.wlk--pane { position: absolute; z-index: 8; inset: auto 56px 56px auto; width: 332px; margin: 0; padding: 0; overflow: hidden; }
+.wlk--pane .sheet__head { padding: 12px 8px 4px 18px; } .wlk--pane .sheet__head h2 { font-size: 16px; letter-spacing: -.01em; }
+.wlk--pane .sheet__body { padding: 4px 18px 16px; }
+html[data-motion='fluid'] .wlk--pane[open] { transform-origin: calc(100% + 30px) 100%; animation: wlk-in var(--m-menu) var(--m-ease) both; }
+@keyframes wlk-in { from { opacity: 0; transform: scale(.94); } }
+.wlk__looks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.wlk__looks button { display: grid; gap: 7px; justify-items: center; padding: 0; border: 0; background: none; color: var(--text-2); font: inherit; font-size: 13px; font-weight: var(--fw-ui); cursor: pointer; }
+.wlk__pic { display: block; width: 100%; aspect-ratio: 3 / 2.1; border-radius: 12px; background: var(--map-land) center / cover; box-shadow: inset 0 0 0 .5px rgb(255 255 255 / .22); transition: box-shadow var(--m-control) var(--m-ease); }
+.wlk__looks [aria-checked='true'] { color: var(--text); font-weight: var(--fw-title); }
+.wlk__looks [aria-checked='true'] .wlk__pic { box-shadow: 0 0 0 2px var(--glass-tint, var(--surface-raised)), 0 0 0 4px var(--text); }
+.wlk__looks button:focus-visible { outline: var(--focus-ring); outline-offset: 5px; border-radius: 12px; }
+.wlk__row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; margin-top: 12px; cursor: pointer; transition: opacity var(--m-control) var(--m-ease); }
+.wlk__row b { display: block; font-size: 14px; font-weight: var(--fw-ui); color: var(--text); line-height: 1.35; } .wlk__row small { display: block; font-size: 13px; line-height: 1.35; color: var(--text-2); }
+.wlk__row.is-off { opacity: .45; cursor: default; }
+.wlk__note { margin: 12px 0 0; font-size: 13px; line-height: 1.4; color: var(--text-2); }
+@media (max-width: 860px) { .wlk__btn svg { width: 22px; height: 22px; } .wlk__looks { gap: 12px; } .wlk .sheet__body { padding-bottom: 22px; } }
+
+/* Phones, with the directory half up: the credits and how the map looks stay in reach; zoom belongs to the fingers. */
+@media (max-width: 860px) { .world[data-sheet='half'] .is-cine .maplibregl-ctrl-group.wlk__ctl { display: block; } }

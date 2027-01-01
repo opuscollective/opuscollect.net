@@ -12,13 +12,16 @@
  */
 import { motion, dur } from '@/lib/motion';
 import { liveCount } from '@/lib/discord-events';
-import maplibregl, { type GeoJSONSource, type StyleSpecification } from 'maplibre-gl';
+import maplibregl, { type GeoJSONSource, type LayerSpecification, type StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import '@/styles/world-cinema.css';
 import { feature } from 'topojson-client';
 import type { Topology, GeometryCollection } from 'topojson-specification';
 import { hasPoint, type Listing } from '@/types/directory';
 import { sunAt, sunlight, dayAmount } from '@/lib/sun';
 import { GLOBE_LABELS, globeLabelEl } from '@/data/globe-labels';
+import { mountEarth, fetchAhead, type EarthApi } from '@/scripts/world-earth';
+import { DOCK_ZOOM, type LookState } from '@/lib/world-looks';
 import { NAME, vectorLayers, type MapPalette } from '@/lib/map-vector';
 import { mountGround } from './world-ground';
 import { mountLandmark, type LandmarkOpts } from './world-landmark';
@@ -94,13 +97,13 @@ const ground = (water: string): maplibregl.ExpressionSpecification =>
   ['interpolate', ['linear'], ['zoom'], 3.1, sunlight(88, 0, sunAt(new Date())) > 0 ? '#c8d2d9' : '#06080d', 3.9, water] as maplibregl.ExpressionSpecification;
 
 /** Repaints an existing map in the current theme, keeping its data, markers and camera. */
-function applyPalette(map: maplibregl.Map, C: Palette) {
+function applyPalette(map: maplibregl.Map, C: Palette, before?: (C: Palette) => LayerSpecification[]) {
   map.setPaintProperty('bg', 'background-color', ground(C.water)); map.setPaintProperty('land', 'fill-color', C.land);
-  for (const l of vectorLayers(C)) if (map.getLayer(l.id)) for (const [k, v] of Object.entries(l.paint ?? {})) if (k.endsWith('color')) map.setPaintProperty(l.id, k as 'fill-color', v);
+  for (const l of (before ?? vectorLayers)(C)) if (map.getLayer(l.id)) for (const [k, v] of Object.entries(l.paint ?? {})) if (k.endsWith('color')) map.setPaintProperty(l.id, k as 'fill-color', v);
   map.setSky(sky(C));
 }
 
-function buildStyle(countries: GeoJSON.FeatureCollection): StyleSpecification {
+function buildStyle(countries: GeoJSON.FeatureCollection, before?: (C: Palette) => LayerSpecification[]): StyleSpecification {
   const C = readPalette();
   return {
     version: 8,
@@ -117,7 +120,7 @@ function buildStyle(countries: GeoJSON.FeatureCollection): StyleSpecification {
       { id: 'bg', type: 'background', paint: { 'background-color': ground(C.water) } },
       { id: 'land', type: 'fill', source: 'countries', paint: { 'fill-color': C.land } },
       // Streets, water, green and names, from zoom 4 down (src/lib/map-vector.ts).
-      ...vectorLayers(C),
+      ...(before ?? vectorLayers)(C),
     ],
   };
 }
@@ -146,6 +149,12 @@ export interface WorldMapApi {
   /** The Opus Collective landmark's card (src/scripts/world-landmark.ts). The landmark itself is always on the map. */
   landmark: { open(focus?: boolean): void; close(focus?: boolean): void; isOpen(): boolean };
   zoomOut(): void;
+  /** How the ground is drawn, where this build offers it (world-looks.ts). */
+  look: { get(): LookState; set(s: LookState): void } | null;
+  /** One more control among the map's own. */
+  addControl(el: HTMLElement): void;
+  /** A flight with its own distance, lean and length (the comparison). */
+  fly(lat: number, lng: number, o: { zoom: number; pitch?: number; bearing?: number; duration: number; curve?: number }): void;
   /** Straight to a point at a given distance (the playground). */
   zoomTo(lat: number, lng: number, zoom: number): void;
   /** Frames everything within `km` of a point (the driving-distance pills). */
@@ -186,7 +195,7 @@ export async function mountWorldMap(
   el: HTMLElement,
   initial: Listing[],
   cb: MapCallbacks,
-  opts: { padBottom?: number; inset?: () => { left: number; bottom: number }; camera?: Camera | null; pad?: { top: number; bottom: number; left?: number; right?: number }; landmark?: LandmarkOpts } = {},
+  opts: { cinema?: LookState | null; /** The comparison only: the street map as it was. */ before?: (C: Palette) => LayerSpecification[]; padBottom?: number; inset?: () => { left: number; bottom: number }; camera?: Camera | null; pad?: { top: number; bottom: number; left?: number; right?: number }; landmark?: LandmarkOpts } = {},
 ): Promise<WorldMapApi> {
   // Phones get the 2048 px Earth: a 4096 px canvas is near the limit some phone browsers allow.
   const earthP = earthCanvas(el.clientWidth < 700 ? 2048 : 4096).catch((err) => { console.warn('Earth imagery unavailable; showing the plain map.', err); return null; });
@@ -208,7 +217,7 @@ export async function mountWorldMap(
 
   const map = new maplibregl.Map({
     container: el,
-    style: buildStyle(countries),
+    style: buildStyle(countries, opts.before),
     center: opts.camera?.center ?? [-40, 28],
     zoom: opts.camera?.zoom ?? home,
     // The opening view is as far out as World goes (Bogo 2026-11-24): the Earth never shrinks to a dot.
@@ -225,9 +234,10 @@ export async function mountWorldMap(
   // Coming from the homepage: the globe sits exactly where the homepage camera left it (see world-entry.ts).
   if (opts.pad) map.setPadding({ top: opts.pad.top, left: opts.pad.left ?? 0, right: opts.pad.right ?? 0, bottom: (opts.padBottom ?? 0) + opts.pad.bottom });
   const firstIdle = new Promise<void>((res) => map.once('idle', () => res()));
-  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
+  map.addControl(new maplibregl.NavigationControl({ showCompass: !!opts.cinema, visualizePitch: true }), 'bottom-right');
   let ground: ReturnType<typeof mountGround> | null = null;
-  const repaint = () => { const C = readPalette(); applyPalette(map, C); ground?.recolor(C); };
+  let earthly: EarthApi | null = null;
+  const repaint = () => { const C = readPalette(); applyPalette(map, C, opts.before); ground?.recolor(C); earthly?.recolor(); };
   const onTheme = () => { if (map.isStyleLoaded()) repaint(); else map.once('load', repaint); };
   window.addEventListener('opus:theme', onTheme);
 
@@ -241,9 +251,12 @@ export async function mountWorldMap(
   let data = initial;
   let level: GeoLevel = levelForZoom(map.getZoom());
   const groups = new Map<string, Aggregate>();
+  /** At street level a city's people leave the map: their point is the city's, and a picture standing on a street would read as an address. */
+  let docked = !!opts.cinema && map.getZoom() >= DOCK_ZOOM, away: Aggregate[] = [];
   function toGeo(): GeoJSON.FeatureCollection {
     groups.clear();
-    const aggs = aggregate(data, level);
+    const all = aggregate(data, level), aggs = docked ? all.filter((a) => !a.people) : all;
+    away = docked ? all.filter((a) => a.people) : [];
     for (const a of aggs) groups.set(a.key, a);
     return {
       type: 'FeatureCollection',
@@ -292,6 +305,15 @@ export async function mountWorldMap(
     map.addLayer({ id: 'earth', type: 'raster', source: 'earth',
       paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 0, 1, 3.1, 1, 3.9, 0], 'raster-fade-duration': 0, 'raster-resampling': 'linear' } }, 'omt-water');
   }
+  // Satellite ground, relief and standing buildings (world-earth.ts). If they cannot load, World is the street map.
+  if (opts.cinema) earthly = await mountEarth(map, readPalette, opts.cinema).catch((err) => { console.warn('Satellite pictures unavailable; showing the street map.', err); return null; });
+  // Turned or leaning: the compass appears, and puts north back up and the camera back overhead.
+  const plain = () => map.getContainer().classList.toggle('is-plain', !earthly?.pictured());
+  if (earthly) { map.on('moveend', plain); plain(); }
+  // The credits open by themselves, then fold to their button on a small screen, where they would stand over the city.
+  if (earthly && el.clientWidth < 861) setTimeout(() => { const c = el.querySelector('.maplibregl-ctrl-attrib.maplibregl-compact-show'); c?.classList.remove('maplibregl-compact-show'); }, 5000);
+  const turned = () => map.getContainer().classList.toggle('is-turned', Math.abs(map.getBearing()) > 0.5 || map.getPitch() > 1);
+  if (earthly) { map.getContainer().classList.add('is-cine'); map.on('rotate', turned); map.on('pitch', turned); }
   // Keep the night side where it really is: repaint the Earth every five minutes.
   const sunTimer = earth ? setInterval(() => {
     earth.paint();
@@ -307,6 +329,8 @@ export async function mountWorldMap(
   });
   // Invisible layer so querySourceFeatures has something to read; markers are HTML for full styling control.
   map.addLayer({ id: 'listings-hit', type: 'circle', source: 'listings', paint: { 'circle-radius': 0, 'circle-opacity': 0 } });
+  // Keeps the map's own names out from under people: an unseen word the size of a group, placed before every other name.
+  if (!opts.before) map.addLayer({ id: 'listings-room', type: 'symbol', source: 'listings', layout: { 'text-field': 'MMMMMM\nMMMMMM\nMMMMMM', 'text-font': ['Noto Sans Regular'], 'text-size': 15, 'text-allow-overlap': true, 'text-line-height': 1.5, 'text-offset': [0, 0.35] }, paint: { 'text-opacity': 0 } });
 
   // ---- MapMarker: HTML markers for listings, groups and clusters ----
   const markers = new Map<string, maplibregl.Marker>();
@@ -421,7 +445,8 @@ export async function mountWorldMap(
   /** A city with a mark of Opus's own is named by it; the map does not say the name a second time underneath. */
   let unsaid = '';
   function nameOnce() {
-    const list = [...new Set([...groups.values()].flatMap((a) => (a.people || a.count ? a.cities.map((c) => c.name) : [])).concat(placeName || []))].sort(), key = list.join('|');
+    if (opts.before) return;
+    const list = docked ? [] : [...new Set([...groups.values()].flatMap((a) => (a.people || a.count ? a.cities.map((c) => c.name) : [])).concat(placeName || []))].sort(), key = list.join('|');
     if (key === unsaid) return; unsaid = key;
     for (const l of vectorLayers(readPalette())) if ((l.id === 'omt-place' || l.id === 'omt-city-major') && map.getLayer(l.id) && 'filter' in l)
       map.setFilter(l.id, (list.length ? ['all', l.filter, ['!', ['in', NAME, ['literal', list]]]] : l.filter) as maplibregl.FilterSpecification);
@@ -430,7 +455,21 @@ export async function mountWorldMap(
   // Throttle (not debounce): during continuous animation a debounce would never fire.
   const schedule = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; renderMarkers(); }); };
   map.on('render', () => { if (map.isSourceLoaded('listings')) schedule(); });
-  map.on('zoom', () => { const l = levelForZoom(map.getZoom()); if (l !== level) { level = l; refreshData(); } });
+  map.on('zoom', () => { const l = levelForZoom(map.getZoom()); const d = !!opts.cinema && map.getZoom() >= DOCK_ZOOM; if (l !== level || d !== docked) { level = l; docked = d; refreshData(); dock(); } });
+  // Who is in this city, said once at the foot of the map while the map itself is showing streets.
+  const chip = document.createElement('button'); chip.type = 'button'; chip.className = 'wm-dock'; chip.hidden = true;
+  let chipFor: { name: string; lat: number; lng: number } | null = null;
+  chip.addEventListener('click', () => { if (chipFor) { stop(); cb.onCity(chipFor); } });
+  if (opts.cinema) el.append(chip);
+  function dock() {
+    const c = map.getCenter(), a = away.map((g) => ({ g, d: c.distanceTo(new maplibregl.LngLat(g.lng, g.lat)) })).filter((x) => x.d < 40_000).sort((x, y) => x.d - y.d)[0]?.g;
+    chip.hidden = !a; chipFor = a ? { name: a.cities[0]?.name ?? a.name, lat: a.lat, lng: a.lng } : null;
+    if (!a) return;
+    const i = base(); chip.style.setProperty('--dx', i.left / 2 + 'px'); chip.style.bottom = i.bottom + 48 + 'px';
+    chip.innerHTML = faces(a.ids, 0) + `<span>${attr(chipFor!.name)}</span><em>${a.people.toLocaleString('en-US')} ${a.people === 1 ? 'creative' : 'creatives'}</em>`;
+    chip.setAttribute('aria-label', `${a.people} ${a.people === 1 ? 'creative' : 'creatives'} in ${chipFor!.name}. Open ${chipFor!.name}`);
+  }
+  map.on('moveend', () => { if (docked) dock(); });
   let byHand = false;
   // A wheel does not carry its event the way a drag does, so the wheel itself is the sign.
   map.on('wheel', () => { byHand = true; });
@@ -500,7 +539,10 @@ export async function mountWorldMap(
   const landmark = mountLandmark(map, { inset: opts.inset, ...opts.landmark });
   return {
     landmark,
-    setData(ls) { data = ls; byId = new Map(ls.map((l) => [l.id, l])); refreshData(); },
+    setData(ls) { data = ls; byId = new Map(ls.map((l) => [l.id, l])); refreshData(); dock(); },
+    look: earthly && { get: earthly.get, set(s) { earthly!.set(s); plain(); const level = !s.tilt && (map.getPitch() || map.getBearing()); if (level) map.easeTo({ pitch: 0, bearing: 0, duration: dur(450), essential: true }); } },
+    addControl(el) { map.addControl({ onAdd: () => el, onRemove: () => el.remove() }, 'bottom-right'); },
+    fly(lat, lng, o) { stop(); void fetchAhead(lat, lng); map.flyTo({ center: [lng, lat], padding: base(), curve: 1.42, essential: true, ...o, duration: motion() === 'fluid' ? o.duration : motion() === 'off' ? 0 : 400 }); },
     flyToCity(lat, lng) {
       stop();
       // Settled = the move that ends at the city, not an earlier move this fly interrupted.
@@ -513,8 +555,11 @@ export async function mountWorldMap(
       // Fluid: one continuous flight, a little longer the further it goes and never long enough to wait for. A touch or a
       // new choice takes over from wherever it is. Reduced: a short direct move. Off: a cut.
       const m = motion(), far = map.getCenter().distanceTo(new maplibregl.LngLat(lng, lat)) / 1000;
-      if (m === 'fluid') map.flyTo({ center: [lng, lat], padding: base(), zoom: 10.2, duration: Math.min(1900, 1100 + far / 8), curve: 1.5, essential: true });
-      else map.easeTo({ center: [lng, lat], padding: base(), zoom: 10.2, duration: m === 'off' ? 0 : 400, essential: true });
+      const to = earthly?.pose() ?? { zoom: 10.2, pitch: 0 }, pictures = !!earthly && earthly.get().look !== 'standard';
+      if (earthly) void fetchAhead(lat, lng);
+      // Down through the pictures the flight is a little longer, because there is more to see on the way; never past 2.6 s.
+      if (m === 'fluid') map.flyTo({ center: [lng, lat], padding: base(), ...to, bearing: 0, duration: pictures ? Math.min(2600, 1500 + far / 6) : Math.min(1900, 1100 + far / 8), curve: 1.5, essential: true });
+      else map.easeTo({ center: [lng, lat], padding: base(), zoom: to.zoom, pitch: 0, bearing: 0, duration: m === 'off' ? 0 : 400, essential: true });
       return settled;
     },
     ensureVisible(l) {
@@ -574,7 +619,7 @@ export async function mountWorldMap(
       for (const ev of ['mousedown', 'touchstart', 'dblclick', 'wheel'] as const) box.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
       cityCard = new maplibregl.Marker({ element: box, anchor: 'bottom', offset: [0, -58] }).setLngLat([p.lng, p.lat]).addTo(map);
     },
-    resetView() { stop(); rehome(); map.flyTo({ padding: base(), zoom: home, duration: dur(1100), essential: true }); },
+    resetView() { stop(); rehome(); map.flyTo({ padding: base(), zoom: home, pitch: 0, bearing: 0, duration: dur(1100), essential: true }); },
     frameRadius(lat, lng, km) {
       stop();
       const dLat = km / 111, dLng = km / (111 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)));

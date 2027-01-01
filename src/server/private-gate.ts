@@ -118,6 +118,8 @@ export function finish(request: Request, res: Response): Response {
   if (open && !PRIVATE_EARLY_ACCESS) return res;
   const out = new Response(res.body, res);
   if (!open && !isAsset) out.headers.set('x-robots-tag', NOINDEX);
+  // World's satellite pictures (public ESA data, nothing of a member's) change only when they are made again.
+  if (res.status === 200 && /^\/data\/earth\/[\d/]+\.avif$/.test(url.pathname)) out.headers.set('cache-control', 'public, max-age=2592000');
   if (PRIVATE_EARLY_ACCESS && kind !== 'open') {
     out.headers.set('cache-control', 'private, no-store');
     out.headers.append('vary', 'cookie');

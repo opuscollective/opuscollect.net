@@ -9,6 +9,8 @@
  *   and remounted at the same camera position when you come back.
  * Profiles open in a preview (panel, drawer or bottom sheet) without leaving the page.
  */
+import { readLook, type LookState } from '@/lib/world-looks';
+import { worldLooksHere } from '@/lib/features';
 import { SHEET_LIMIT, stretch } from './rubber';
 import { decorate, onlineAmong, watchLive } from './live-status';
 import { GROUPS_ENABLED, HIRE_ENABLED } from '@/lib/features';
@@ -1687,6 +1689,13 @@ export async function initWorld(root: HTMLElement) {
     booting = (async () => {
       try {
         const { mountWorldMap } = await import('@/scripts/world-map');
+        // Satellite looks, where this build offers them. Anything that cannot show them gets the street map.
+        let cinema: LookState | null = null;
+        if (worldLooksHere(location.hostname)) {
+          const { lightDevice, readsEarth } = await import('@/scripts/world-earth');
+          let raw: string | null = null; try { raw = localStorage.getItem('opus.world.look'); } catch { /* private window */ }
+          if (await readsEarth()) cinema = readLook(raw, lightDevice());
+        }
         if (view === 'list') return; // switched away while loading
         // A city in the URL (from the homepage globe, a link or a search): World opens over it at the same
         // framing the homepage globe stops at, then flies down into the city. Every way in looks the same.
@@ -1707,9 +1716,10 @@ export async function initWorld(root: HTMLElement) {
             if (view === 'map' && !mobile.matches) { root.setAttribute('data-results-open', ''); }
             if (sheetActive()) setSheet('half');
           },
-        }, { padBottom: sheetActive() ? mapInset().bottom : 0, inset: mapInset, camera, pad: hand?.pad, landmark: { onToggle: (on) => { landmarkOpen = on; if (on && sheetActive()) setSheet('peek'); root.toggleAttribute('data-landmark', on); if (on && previewId) closePreview(); } } });
+        }, { padBottom: sheetActive() ? mapInset().bottom : 0, cinema, inset: mapInset, camera, pad: hand?.pad, landmark: { onToggle: (on) => { landmarkOpen = on; if (on && sheetActive()) setSheet('peek'); root.toggleAttribute('data-landmark', on); if (on && previewId) closePreview(); } } });
         if ((view as View) === 'list') { m.destroy(); return; } // switched to List while the map loaded
         map = m;
+        if (cinema) (await import('@/scripts/world-appearance')).mountAppearance(host, m);
         root.classList.add('is-ready');
         $('[data-map-loading]').hidden = true;
         if (place) map.setPlace(place);
