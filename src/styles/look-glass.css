@@ -77,7 +77,7 @@
     /* The page begins under the controls, not a step further down. */
     &.is-signed-in .app { padding-top: 10px; }
     & .pg-head { margin-bottom: 18px; }
-    & .pg-head:not(:has(.pg-acts > :nth-child(2))) { flex-wrap: nowrap; }
+    & .pg-head:not(:has(.pg-acts > :nth-child(2), .pg-sub)) { flex-wrap: nowrap; }
     & .wk-view { display: none; }
     &.is-signed-in:has(.pe-actions, .mb-actions, .hw__actions, .st-actions) body::after { content: none; }
     & .on { margin-bottom: 10px; }
