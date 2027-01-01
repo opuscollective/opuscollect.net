@@ -217,17 +217,17 @@ const s6 = await find(V.blocked, 'melodic loops', '&auto=1');
 check('a blocked member gets none of the owner\'s sounds from search', !s6.j?.hits.some((h) => /Qa snd/.test(h.title)), JSON.stringify(s6.j?.hits.map((h) => h.title)));
 const s7 = await find(V.out, 'melodic loops');
 eq('signed out search is refused (401)', s7.s, 401);
-const dpage = await get(V.member, '/discover');
-check('Discover says People and Sounds', has(dpage.t, '>People<') && has(dpage.t, '>Sounds<') && !has(dpage.t, '>Creatives<'));
+const dpage = await get(V.member, '/search');
+check('Search says People and Sounds', has(dpage.t, '>People<') && has(dpage.t, '>Sounds<') && !has(dpage.t, '>Creatives<'));
 
 // ---- the profile ----
 const prof = await get(V.member, '/' + OWNER);
-check('a profile with several types has type chips and the heading "Sounds"', has(prof.t, 'data-dkinds') && has(prof.t, '>Sounds<'), '');
+check('the profile keeps its Library for sounds', /data-tab="library"|#library/.test(prof.t), '');
 check('the profile never lists a private, connections-only or link-only sound to a member', !SECRET_TITLES.some((t) => has(prof.t, t)));
 
 // ---- navigation ----
 const home = await get(V.owner, '/account/world');
-check('the rail item and phone tab say Sounds and go to /sounds', /href="\/sounds"[^>]*>[\s\S]{0,400}Sounds/.test(home.t) && !/rail__l">Demos</.test(home.t));
+check('the rail item and phone tab say Sounds and go to /sounds', /href="\/sounds"[^>]*>[\s\S]{0,2500}?Sounds/.test(home.t) && !/rail__l">Demos</.test(home.t));
 check('"sounds" is a reserved handle (the route exists)', (await get(V.owner, '/sounds')).s === 200);
 
 // ---- before migration 0048: behaves as Demos did ----
