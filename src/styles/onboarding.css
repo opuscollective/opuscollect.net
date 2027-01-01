@@ -12,6 +12,7 @@ html:has([data-setup]) :is(body, #main) { padding: 0 !important; margin: 0; back
 :is(.auk, #_ #_) .ob__s .au__t { text-align: center; margin-inline: -56px; }
 .ob__s :focus-visible { outline-offset: 3px; }
 .ob__s h1:focus { outline: none; }
+.ob__s .au__lead { overflow-wrap: anywhere; }
 
 /* ── The planet ── */
 .ob__sky { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
@@ -72,7 +73,7 @@ html:has([data-setup]) :is(body, #main) { padding: 0 !important; margin: 0; back
 .ob__say.is-bad { color: var(--danger); }
 .ob__say button { position: relative; padding: 0; border: 0; background: none; font: inherit; font-weight: 500; color: var(--text); cursor: pointer; }
 .ob__say button::after { content: ''; position: absolute; inset: -13px -10px; }
-:is(.auk, #_ #_) .ob__s .btn-app { width: 100%; }
+:is(.auk, #_ #_) .ob__s .btn-app:not(.au__go) { width: 100%; }
 
 /* ── What ── */
 .ob__find { margin-top: 26px; }

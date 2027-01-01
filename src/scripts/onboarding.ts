@@ -288,7 +288,7 @@ function welcome() {
     pins();
   });
 }
-$('[data-next]').addEventListener('click', welcome);
+$('[data-to-world]').addEventListener('click', welcome);
 const inv = ob.querySelector<HTMLButtonElement>('[data-invite]'), iSay = $('[data-say]', stageEl('city'));
 let link = S.gated ? '' : location.origin;
 inv?.addEventListener('click', async () => {

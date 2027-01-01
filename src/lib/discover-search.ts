@@ -106,7 +106,7 @@ export function searchDiscover(all: DiscoverPage['all'], city: string, qRaw: str
     tags: [o.kind === 'service' ? 'Offered' : 'Wanted', ...(o.remote ? ['Remote'] : [])], hay: fold([o.title, o.line, o.personName, o.category ?? '', o.city ?? ''].join(' ')), rank: o.at });
   if (want('works') && !hasSound && !facts.specialty && facts.priceMax == null && !facts.city) for (const w of all.works) rows.push({ key: w.key, type: 'works', title: w.title, sub: [w.artist, w.year].filter(Boolean).join(' · '), href: w.href, img: w.cover, round: false,
     tags: [], hay: fold([w.title, w.artist, w.ownerName, w.year].join(' ')), rank: w.at });
-  // Cities Opus knows. Among everything they need a typed name; on their own scope the ones with somebody in them are listed, the member's own first. No counts: World's card has the whole number.
+  // Cities Opus knows. Among everything they need a typed name; on their own scope the ones with somebody in them are listed, the member's own first. Their Opus Population is added in the browser (search-client.ts), so it is always the one number.
   if (scope === 'places' || (scope === 'all' && words.length)) {
     const here = new Map<string, number>();
     for (const x of [...all.people, ...all.studios]) if (x.city) here.set(x.city, (here.get(x.city) ?? 0) + 1);

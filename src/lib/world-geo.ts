@@ -27,6 +27,7 @@ export interface Aggregate {
   name: string;
   lat: number;
   lng: number;
+  /** Creatives there, so the map agrees with the city's Opus Population; places only where there are no creatives yet. */
   count: number;
   ids: string[];
   /** [west, south, east, north] of the member points, to zoom into. */
@@ -39,7 +40,7 @@ const metroPoint = (l: Listing) => l.metro ?? { name: l.location.city.replace(/ 
 export const mappable = (ls: Listing[]) => ls.filter((l) => l.onMap !== false && hasPoint(l));
 
 export function aggregate(ls: Listing[], level: Exclude<GeoLevel, 'place'>): Aggregate[] {
-  const groups = new Map<string, { name: string; pts: { lat: number; lng: number }[]; ids: string[] }>();
+  const groups = new Map<string, { name: string; pts: { lat: number; lng: number }[]; ids: string[]; people: number }>();
   for (const l of mappable(ls)) {
     const m = metroPoint(l);
     const country = l.location.countryName ?? l.location.country;
@@ -49,10 +50,10 @@ export function aggregate(ls: Listing[], level: Exclude<GeoLevel, 'place'>): Agg
       key = l.location.country + '|' + (l.location.region ?? '');
       name = l.location.region ? l.location.region + ', ' + country : country;
     } else { key = l.location.country + '|' + m.name; name = m.name; }
-    const g = groups.get(key) ?? groups.set(key, { name, pts: [], ids: [] }).get(key)!;
+    const g = groups.get(key) ?? groups.set(key, { name, pts: [], ids: [], people: 0 }).get(key)!;
     // Aggregates are placed from metro points (Hoover counts toward Birmingham).
     g.pts.push({ lat: m.lat, lng: m.lng });
-    g.ids.push(l.id);
+    g.ids.push(l.id); if (l.kind === 'musician') g.people++;
   }
   const out: Aggregate[] = [];
   for (const [key, g] of groups) {
@@ -60,7 +61,7 @@ export function aggregate(ls: Listing[], level: Exclude<GeoLevel, 'place'>): Agg
     // Weighted centre for regions and countries; the metro point itself for metros.
     const lat = lats.reduce((a, b) => a + b, 0) / lats.length;
     const lng = lngs.reduce((a, b) => a + b, 0) / lngs.length;
-    out.push({ key: level + ':' + key, level, name: g.name, lat, lng, count: g.ids.length, ids: g.ids, bounds: [Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)] });
+    out.push({ key: level + ':' + key, level, name: g.name, lat, lng, count: g.people || g.ids.length, ids: g.ids, bounds: [Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)] });
   }
   return out;
 }

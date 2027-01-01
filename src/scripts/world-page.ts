@@ -10,16 +10,14 @@
  * Profiles open in a preview (panel, drawer or bottom sheet) without leaving the page.
  */
 import { SHEET_LIMIT, stretch } from './rubber';
-import { decorate, watchLive } from './live-status';
+import { decorate, onlineAmong, watchLive } from './live-status';
 import { GROUPS_ENABLED, HIRE_ENABLED } from '@/lib/features';
 import { tileHtml, portraitTile, matches, isVerified, esc, type WorldFilters } from '@/lib/world';
 import { portraitRowHtml } from '@/lib/person';
 import { cityGuide, inPlace, type Shelf } from '@/lib/world-guide';
-import { score, AREA_KM } from '@/lib/territory';
-import { SCORE_ENABLED } from '@/lib/features';
-import { cityPopulation, populationAround } from '@/scripts/territory';
-import type { TerritoryPin } from './world-map';
-import { cityGuideHeader, compact } from '@/lib/city-guide-html';
+import { cityGuideHeader, nowLine, popWords } from '@/lib/city-guide-html';
+import { POP_SHORT, num, type Population } from '@/lib/population';
+import { cityIn, opusPopulation } from '@/scripts/population';
 import { guideFor } from '@/data/city-guides';
 import { initFollowButtons, followState } from '@/scripts/city-follow';
 import { motion, glide } from '@/lib/motion';
@@ -153,7 +151,7 @@ export async function initWorld(root: HTMLElement) {
   /** Phones and tablets (the phone shell, 960px and under) draw people as portraits; desktop keeps its tiles. */
   const phone = matchMedia('(max-width: 960px)');
   installImageFallbacks(root);
-  watchLive(() => decorate(root));
+  watchLive(() => { decorate(root); drawNow(); });
 
   let ALL: Listing[] = [];
   let PLACES: Place[] = [];
@@ -754,7 +752,7 @@ export async function initWorld(root: HTMLElement) {
       guideSig = sig;
       guideShelves = g.shelves;
       const region = ed?.region ?? (known ? [known.city.region, known.city.countryName].filter(Boolean).join(', ') : '');
-      guide.innerHTML = cityGuideHeader(g, { at: place!, region, entry: ed, followId: known?.id })
+      guide.innerHTML = cityGuideHeader(g, { at: place!, region, entry: ed, followId: known?.id, invite: document.documentElement.classList.contains('is-signed-in') })
         + (known ? `<section class="wg__shelf wg__events" data-guide-events="${esc(known.id)}" aria-labelledby="wg-ev" hidden><div class="wg__shead"><h3 id="wg-ev">What’s Happening</h3><a class="wg__all" href="/future?tab=our">All events</a></div><div class="wg-ev" role="list"></div></section>` : '')
         + g.shelves.map((sh, i) => {
           // Phones and tablets: a person shelf is a row of portraits (Bogo 2026-12-14); "See all" only when more than fit.
@@ -778,7 +776,8 @@ export async function initWorld(root: HTMLElement) {
         x.addEventListener('click', () => { cityShut = true; placeCityCard(); });
         cityHead.append(x);
       }
-      void fillScore(sig, place!);
+      cityPids = inPlace(ALL, place!).filter((l) => l.kind === 'musician').map((l) => l.id); cityStudios = g.studios; drawNow();
+      void fillPopulation(sig, place!, known?.id);
       guide.querySelectorAll<HTMLElement>('[data-guide-row]').forEach(swipeRow);
       if (known) loadHappening(known.id);
       void loadCityPins(known?.slug ?? null, place!, sig);
@@ -787,41 +786,21 @@ export async function initWorld(root: HTMLElement) {
     placeCityCard();
     return true;
   }
-  // ---------- Opus score ----------
-  /** The people a city's score counts: published professionals within AREA_KM. Preview samples count only when nobody real is there, and say so. */
-  function scoreMembers(p: { lat: number; lng: number }) {
-    const here = inPlace(ALL, { name: '', ...p }, AREA_KM).filter((l) => l.kind === 'musician');
-    const real = here.filter((l) => !l.isSample).length;
-    return real ? { n: real, sample: false } : { n: here.length, sample: here.length > 0 };
+  // ---------- Opus Population ----------
+  /** Who the card's quiet line counts as online: the people listed here whose dot this viewer already sees. */
+  let cityPids: string[] = [], cityStudios = 0;
+  function drawNow() {
+    const el = cityHead?.querySelector<HTMLElement>('[data-now]');
+    if (el) el.textContent = nowLine({ online: onlineAmong(cityPids), studios: cityStudios });
   }
-  /** The city card's Population: the city itself, inside its own boundary (`cityPeople`), never a sum of the towns around it. */
-  async function fillScore(sig: string, p: { id?: string; kind?: string; name: string; lat: number; lng: number }) {
-    // A suburb or borough from Opus's own list has no reliable match among the towns (no names there): say nothing.
-    const pop = p.kind === 'locality' ? null : await cityPopulation(p.lat, p.lng, !!p.id?.startsWith('g.'));
-    const box = cityHead?.querySelector<HTMLElement>('[data-score-popbox]');
-    if (!pop || !box || sig !== guideSig) return;
-    const el = box.querySelector<HTMLElement>('[data-score-pop]')!;
-    el.textContent = compact(pop);
-    box.title = `${pop.toLocaleString('en-US')} people live in ${p.name} itself, not counting the towns around it. Source: GeoNames and national statistics.`;
-    box.hidden = false;
-  }
-  /** The map's territory: one glow per city with people, by score level. Cities are the points members are listed under. */
-  let territory: TerritoryPin[] = [];
-  async function loadTerritory() {
-    const pts = new Map<string, { lat: number; lng: number; n: number }>();
-    for (const l of ALL) {
-      if (l.kind !== 'musician' || l.onMap === false || !hasPoint(l)) continue;
-      const c = l.metro ?? l.location, k = `${c.lat.toFixed(2)},${c.lng.toFixed(2)}`;
-      const o = pts.get(k); if (o) o.n++; else pts.set(k, { lat: c.lat, lng: c.lng, n: 1 });
-    }
-    const top = [...pts.values()].sort((a, b) => b.n - a.n).slice(0, 300);
-    const out: TerritoryPin[] = [];
-    await Promise.all(top.map(async (c) => {
-      const pop = await populationAround(c.lat, c.lng);
-      const sc = pop ? score(scoreMembers(c).n, pop) : null;
-      if (sc && sc.members) out.push({ lat: c.lat, lng: c.lng, level: sc.level });
-    }));
-    territory = out; map?.setTerritory(territory);
+  async function fillPopulation(sig: string, p: { id?: string; lat: number; lng: number }, id?: string) {
+    const all = await opusPopulation();
+    const box = cityHead?.querySelector<HTMLElement>('[data-pop]');
+    if (!box || sig !== guideSig) return;
+    if (!all) { box.hidden = true; return; }
+    const w = popWords(cityIn(all, { id: id ?? p.id, lat: p.lat, lng: p.lng })?.n ?? 0);
+    box.querySelector('[data-pop-n]')!.textContent = w.n; box.querySelector('[data-pop-l]')!.textContent = w.label; box.querySelector('[data-pop-s]')!.textContent = w.short;
+    box.classList.toggle('is-none', !w.n);
   }
 
   /** Every shelf is one row that runs past the edge (Bogo 2026-11-30). Touch and trackpads swipe it; a mouse gets two quiet arrows. */
@@ -982,6 +961,10 @@ export async function initWorld(root: HTMLElement) {
   const KIND_LABEL: Record<Suggestion['type'], string> = { place: 'Place', specialty: 'Specialty', genre: 'Genre', listing: 'Profile' };
   function closeSuggest() { sug.hidden = true; q.setAttribute('aria-expanded', 'false'); q.removeAttribute('aria-activedescendant'); sugIndex = -1; }
   const townDetail = (t: { region: string; country: string }) => [t.region, countryName(t.country)].filter(Boolean).join(', ');
+  // The same number the city's card says, and none at all until it is known.
+  let pops: Population | null = null;
+  const popLine = (c: { lat: number; lng: number }) => { const x = cityIn(pops, c); return x ? `${POP_SHORT} ${num(x.n)}` : ''; };
+  q.addEventListener('focus', () => { void opusPopulation().then((v) => { pops = v; }); });
   function openSuggest() {
     const typed = q.value;
     drawSuggest(loaded ? suggest(typed, ALL, PLACES) : []);
@@ -998,7 +981,7 @@ export async function initWorld(root: HTMLElement) {
     sugItems = items;
     if (!sugItems.length) { closeSuggest(); return; }
     sug.innerHTML = sugItems.map((s, i) => {
-      const detail = s.type === 'place' ? `${s.detail}${s.count ? ` · ${s.count} on Opus` : ''}` : s.type === 'listing' ? s.detail : `${s.count} on Opus`;
+      const detail = s.type === 'place' ? [s.detail, popLine(s)].filter(Boolean).join(' · ') : s.type === 'listing' ? s.detail : `${s.count} on Opus`;
       return `<li id="w-sg-${i}" role="option" aria-selected="false" data-i="${i}"><span class="wp__sg-ic">${ICON[s.type]}</span><span class="wp__sg-tx"><b>${esc(s.label)}</b><small>${esc(detail)}</small></span><em${s.type === 'place' ? ` data-clock="time" data-at="${s.lat},${s.lng}"` : ''}>${KIND_LABEL[s.type]}</em></li>`;
     }).join('');
     void fillClocks(sug);
@@ -1815,7 +1798,6 @@ export async function initWorld(root: HTMLElement) {
         if (restore?.landmark) { const m0 = map; requestAnimationFrame(() => m0.landmark.open()); }
         map.setParties(partyPins);
         cityLive();
-        map.setTerritory(territory);
         render(false);
         // If the visitor already answered while the map loaded, don't make them wait for the handoff frame to fade.
         if (hand) { if (flyOnBoot) void settleHandoff(m); else await settleHandoff(m); }
@@ -1872,7 +1854,6 @@ export async function initWorld(root: HTMLElement) {
       $('[data-stats]').hidden = ALL.length === 0;
       $('[data-sample-note]').hidden = !d.includesSample;
       loadError = false;
-      if (SCORE_ENABLED) void loadTerritory();
     } catch (err) {
       console.error('Could not load World', err);
       loadError = true;

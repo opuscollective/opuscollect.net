@@ -187,8 +187,6 @@ export interface WorldMapApi {
   setParties(list: PartyPin[]): void;
   /** Live sessions, one pin per city with its count (never one per session). A pin asks the page to open that city's list. */
   setLive(list: LivePin[], onOpen: (cityId: string) => void): void;
-  /** Territory: a soft glow under each city with members, fuller the higher its Opus score level (src/lib/territory.ts). */
-  setTerritory(list: TerritoryPin[]): void;
   /** The Opus Collective landmark's card (src/scripts/world-landmark.ts). The landmark itself is always on the map. */
   landmark: { open(focus?: boolean): void; close(focus?: boolean): void; isOpen(): boolean };
   zoomOut(): void;
@@ -216,7 +214,6 @@ export interface WorldMapApi {
 /** `n` live sessions in one city. */
 export interface LivePin { id: string; name: string; lat: number; lng: number; n: number }
 /** A city's standing on the map: `level` is the count of score milestones it has passed. */
-export interface TerritoryPin { lat: number; lng: number; level: number }
 export interface PartyPin { id: string; href: string; title: string; host: string; live: boolean; label: string; lat: number; lng: number }
 
 export interface MapCallbacks {
@@ -280,7 +277,7 @@ export async function mountWorldMap(
       return {
         type: 'FeatureCollection',
         features: placePoints(data).map((p) => ({
-          type: 'Feature', properties: { id: p.id, kind: p.kind, approx: p.approx, n: 1 }, geometry: { type: 'Point', coordinates: [p.lng, p.lat] },
+          type: 'Feature', properties: { id: p.id, kind: p.kind, approx: p.approx, n: p.kind === 'musician' ? 1 : 0 }, geometry: { type: 'Point', coordinates: [p.lng, p.lat] },
         })),
       };
     }
@@ -347,19 +344,6 @@ export async function mountWorldMap(
   // Invisible layer so querySourceFeatures has something to read; markers are HTML for full styling control.
   map.addLayer({ id: 'listings-hit', type: 'circle', source: 'listings', paint: { 'circle-radius': 0, 'circle-opacity': 0 } });
 
-  // Territory: drawn by the map itself (not HTML), so a thousand cities cost one layer. It starts faint and fills
-  // as a city passes score milestones; the glow is the same accent as the ring around the city in view.
-  const accent = () => getComputedStyle(document.documentElement).getPropertyValue('--c-accent').trim() || '#a9c7ec';
-  map.addSource('territory', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-  map.addLayer({ id: 'territory', type: 'circle', source: 'territory', paint: {
-    'circle-color': accent(), 'circle-blur': 0.55, 'circle-pitch-alignment': 'map',
-    // Fullest seen from far away, where the map is the story; close in it steps back behind the streets.
-    'circle-opacity': ['interpolate', ['linear'], ['zoom'], 5, ['min', 0.6, ['+', 0.18, ['*', 0.045, ['get', 'level']]]], 10, ['min', 0.3, ['+', 0.09, ['*', 0.022, ['get', 'level']]]]],
-    'circle-radius': ['interpolate', ['exponential', 1.5], ['zoom'], 1, ['+', 6, ['get', 'level']], 5, ['+', 20, ['*', 3, ['get', 'level']]], 8, 56, 11, 96, 14, 180],
-  } });
-  const onTerritoryTheme = () => { if (map.getLayer('territory')) map.setPaintProperty('territory', 'circle-color', accent()); };
-  window.addEventListener('opus:theme', onTerritoryTheme);
-
   // ---- MapMarker: HTML markers for listings, groups and clusters ----
   const markers = new Map<string, maplibregl.Marker>();
   let onScreen = new Map<string, maplibregl.Marker>();
@@ -374,11 +358,11 @@ export async function mountWorldMap(
     btn.type = 'button';
     const at = (f.geometry as GeoJSON.Point).coordinates as [number, number];
     if (p.cluster) {
-      const n = Number(p.n ?? p.point_count);
+      const n = Number(p.n || p.point_count);
       btn.className = 'wm wm--cluster';
       btn.style.setProperty('--s', size(n));
       btn.innerHTML = '<span>' + n + '</span>';
-      btn.setAttribute('aria-label', n + ' members here. Zoom in');
+      btn.setAttribute('aria-label', n + ' here. Zoom in');
       btn.addEventListener('click', async (e) => {
         e.stopPropagation(); stop();
         const src = map.getSource('listings') as GeoJSONSource;
@@ -554,10 +538,6 @@ export async function mountWorldMap(
         return new maplibregl.Marker({ element: a, anchor: 'bottom', offset: [same * 14, -same * 30] }).setLngLat([p.lng, p.lat]).addTo(map);
       });
     },
-    setTerritory(list) {
-      (map.getSource('territory') as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: list.map((c) => (
-        { type: 'Feature', geometry: { type: 'Point', coordinates: [c.lng, c.lat] }, properties: { level: c.level } })) });
-    },
     setLive(list, onOpen) {
       liveList = [...list].sort((x, y) => y.n - x.n).slice(0, 400);
       liveOpen = onOpen;
@@ -619,6 +599,6 @@ export async function mountWorldMap(
       if (worldwide && !reduce) spinning = true; // the moveend handler starts the spin
     },
     ready: () => firstIdle,
-    destroy() { landmark.destroy(); clearInterval(sunTimer); window.removeEventListener('opus:theme', onTheme); window.removeEventListener('opus:theme', onTerritoryTheme); window.removeEventListener('opus:motion', onMotionChange); stop(); cancelAnimationFrame(raf); place?.remove(); for (const m of partyMarkers) m.remove(); for (const m of liveMarkers) m.remove(); for (const m of onScreen.values()) m.remove(); map.remove(); },
+    destroy() { landmark.destroy(); clearInterval(sunTimer); window.removeEventListener('opus:theme', onTheme); window.removeEventListener('opus:motion', onMotionChange); stop(); cancelAnimationFrame(raf); place?.remove(); for (const m of partyMarkers) m.remove(); for (const m of liveMarkers) m.remove(); for (const m of onScreen.values()) m.remove(); map.remove(); },
   };
 }
