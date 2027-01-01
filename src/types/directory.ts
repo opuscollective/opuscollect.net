@@ -45,6 +45,8 @@ interface ListingBase {
   location: GeoPoint;
   /** Development sample data. Always rendered with a visible "Sample" label. */
   isSample?: boolean;
+  /** An example person of a private preview (src/data/lab/world.ts): the page says so once, so each tile need not. */
+  quiet?: boolean;
   /** Public profile URL and photo for real members. */
   href?: string;
   photo?: string;
@@ -68,12 +70,8 @@ export interface MusicianListing extends ListingBase {
   highlight?: string; // short achievement line, shown on the card
   /** Cover of their latest published release: the picture when they have no photo. */
   art?: string;
-  /** Published works they are credited on (their own included). A real count. */
-  credits?: number;
-  /** Other people credited on those works (members or named). A real count. */
-  collaborators?: number;
-  /** One short line of proof for the circle: "8 yrs · 12 credits". Absent when there is nothing true to say. */
-  proof?: string;
+  /** The day they joined (ms), plus their order within it: never the minute. Absent when they keep it to themselves, or a list does not say. */
+  joined?: number;
 }
 
 /** Reviews are not built yet. Present only when real reviews exist; never invented. */

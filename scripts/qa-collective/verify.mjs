@@ -26,7 +26,13 @@ ok(/private/.test(r0.headers.get('cache-control')) && /no-store/.test(r0.headers
 ok(Object.keys(f0).sort().join() === 'birmingham,countries,live,members,online' && Object.values(f0).every(Number.isInteger), 'only counts: ' + JSON.stringify(f0));
 
 const shown = (await (await go('/api/world')).json()).stats;
-if (!fs.readFileSync(root + '.dev.vars', 'utf8').includes('SHOW_SAMPLE_DATA="1"')) ok(f0.members === shown.musicians, 'the same people World counts: ' + f0.members + ' / ' + shown.musicians);
+if (!fs.readFileSync(root + '.dev.vars', 'utf8').includes('SHOW_SAMPLE_DATA="1"')) {
+  // World leaves out whoever is blocked either way, in its list and its number alike; /collective says one number to everybody.
+  const pop = await (await go('/api/population')).json();
+  ok(pop.world === shown.musicians, 'World says as many as it lists: ' + pop.world + ' / ' + shown.musicians);
+  const blocked = sql(`SELECT COUNT(DISTINCT CASE WHEN blocker_id='${uid}' THEN blocked_id ELSE blocker_id END) n FROM blocks WHERE blocker_id='${uid}' OR blocked_id='${uid}'`)[0].n;
+  ok(f0.members >= pop.world && f0.members - pop.world <= blocked, 'the Collective differs only by blocks: ' + f0.members + ' / ' + pop.world);
+}
 
 // Membership: once, by completing the profile
 const role = () => JSON.stringify(sql(`SELECT * FROM users WHERE id='${uid}'`)[0], (k, v) => (/seen|updated/.test(k) ? undefined : v));

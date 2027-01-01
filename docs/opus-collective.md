@@ -23,7 +23,7 @@ Never replace one name with the other across the code. Ask which of the two the 
 **To release**: apply 0058, deploy, run the backfill. Rolling the code back needs nothing; the table can stay.
 
 ## The numbers (`/collective`, `/api/collective`)
-Members only, never cached by a browser, the same for everyone (a number that moved with who you have blocked would give that away).
+Members only, never cached by a browser, the same for everyone (a number that moved with who you have blocked would give that away). World's own number stands beside a list, so there it leaves out whoever the reader never sees.
 - *Creatives worldwide*: the people World lists. Not accounts.
 - *Countries*: only places members show. Not said at one.
 - *Online now*: leaves out invisible members. Not said at one, which is the reader.

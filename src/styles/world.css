@@ -379,8 +379,6 @@ html:not([data-motion='fluid']) .pv--in .pv__body > *, html:not([data-motion='fl
 .wp__empty-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 
 /* Directory size: present but quiet, below discovery */
-.wp__foot { padding: 12px 18px 16px; border-top: 1px solid var(--c-hairline); font-size: 12px; color: var(--c-fg-ghost); }
-.wp__foot[hidden] { display: none; }
 .wp__sample { margin-top: 4px; color: var(--text-3); }
 
 /* Verification badges */
@@ -403,8 +401,7 @@ html:not([data-motion='fluid']) .pv--in .pv__body > *, html:not([data-motion='fl
     border: 0; border-radius: 12px; background: var(--glass); backdrop-filter: blur(14px); box-shadow: var(--shadow-pop);
     animation: wpop var(--m-card) var(--ease) both;
   }
-  .world[data-view='map']:not([data-results-open]) .wp__results,
-  .world[data-view='map'] .wp__foot { display: none; }
+  .world[data-view='map']:not([data-results-open]) .wp__results{ display: none; }
   .world[data-view='map'] .wp__results { max-height: 52vh; }
   /* The floating card never grows past the screen: the guide scrolls inside it. */
   .world[data-view='map'] .world__panel { overflow: hidden; }
@@ -418,8 +415,7 @@ html:not([data-motion='fluid']) .pv--in .pv__body > *, html:not([data-motion='fl
   .world[data-view='list'] .wp__head,
   .world[data-view='list'] .wp__bar,
   .world[data-view='list'] .wp__results,
-  .world[data-view='list'] .wp__empty,
-  .world[data-view='list'] .wp__foot { width: min(1240px, 100% - 64px); margin-inline: auto; padding-inline: 0; }
+  .world[data-view='list'] .wp__empty{ width: min(1240px, 100% - 64px); margin-inline: auto; padding-inline: 0; }
   .world[data-view='list'] .wp__head { position: sticky; top: 0; z-index: 4; padding-top: 22px; background: linear-gradient(var(--c-bg) 85%, transparent); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 16px; align-items: center; }
   .world[data-view='list'] .wp__search { grid-column: 1; }
   .world[data-view='list'] .wp__row { grid-column: 2; }
@@ -432,7 +428,6 @@ html:not([data-motion='fluid']) .pv--in .pv__body > *, html:not([data-motion='fl
     overflow: visible; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; padding-bottom: 40px;
   }
   .world[data-view='list'] .wp__results[hidden] { display: none; }
-  .world[data-view='list'] .wp__foot { border-top: 1px solid var(--c-hairline); padding-bottom: 32px; }
   .world[data-view='list'] .world__preview, .world[data-view='list'] .world__scrim { position: fixed; top: calc(var(--hdr-h, 52px) + var(--pnav-h, 0px)); }
 }
 
@@ -479,11 +474,9 @@ html:not([data-motion='fluid']) .im.is-skel, html:not([data-motion='fluid']) .pv
   .wp__field select { height: 44px; font-size: 16px; }
   .wp__switch { min-height: 44px; }
   .wmy__city, .wmy__all { height: 36px; }
-  .wp__where { height: 36px; }
   .wp__fgrid { grid-template-columns: 1fr; }
   .wc { grid-template-columns: 96px minmax(0, 1fr); padding: 12px 10px; }
   .wc + .wc::before { left: 120px; }
-  .wp__foot { padding-bottom: 100px; }
   .world .maplibregl-ctrl-bottom-right { bottom: calc(var(--peek) + 4px); }
   .world .maplibregl-ctrl-bottom-left { bottom: calc(var(--peek) + 4px); }
 
@@ -602,18 +595,22 @@ html:not([data-motion='fluid']) .im.is-skel, html:not([data-motion='fluid']) .pv
 .wg__credit { position: absolute; z-index: 1; top: 6px; right: 8px; padding: 1px 5px; border-radius: 3px; background: rgba(0, 0, 0, 0.4); color: rgba(255, 255, 255, 0.8); font-size: 10px; line-height: 1.4; opacity: 0; transition: opacity var(--m-control) var(--m-ease); }
 .wg__banner:hover .wg__credit, .wg__banner:focus-within .wg__credit { opacity: 1; }
 .wg__credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; text-decoration-color: rgba(255, 255, 255, 0.4); }
-.wg__follow { display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; height: 30px; font-size: 13px; padding: 0 12px; border: 1px solid rgba(255, 255, 255, 0.28); border-radius: var(--r-pill);
-  background: rgba(16, 16, 18, 0.55); color: #f4f4f4; font-size: 12.5px; font-weight: 500; cursor: pointer; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-  transition: background-color var(--m-hover) var(--m-ease), transform var(--m-control) var(--m-ease); }
-.wg__follow:hover { background: rgba(16, 16, 18, 0.75); }
-.wg__follow:active { transform: scale(var(--m-tap)); }
-.wg__follow:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-.wg__follow:disabled { cursor: progress; }
-.wg__follow .wg__fcheck { display: none; }
-.wg__follow.is-on { background: rgba(244, 244, 244, 0.92); color: #000000; border-color: transparent; }
-.wg__follow.is-on .wg__fplus { display: none; }
+.wg__follow .wg__fcheck, .wg__follow.is-on .wg__fplus { display: none; }
 .wg__follow.is-on .wg__fcheck { display: inline; }
-.wg__follow.is-error { border-color: var(--c-danger, #d4544a); }
+.wg__follow.is-error { border-color: var(--danger); }
+/* Under the photograph: Opus Population large, what is going on there now, and the two things a creative can do. */
+.wg__facts { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 16px; padding: 14px 2px 2px; }
+.wg__pop { grid-column: 1; display: flex; align-items: baseline; gap: 8px; margin: 0; min-height: 32px; font-size: var(--fs-sub); color: var(--text-2); }
+.wg__pop strong { font-size: 26px; line-height: 32px; font-weight: var(--fw-title); letter-spacing: -0.02em; color: var(--text); font-variant-numeric: proportional-nums; }
+.wg__pop[hidden], .wg__pop.is-none strong { display: none; }
+.wg__pop.is-none { align-items: center; color: var(--text); }
+.wg__pop [data-pop-s] { display: none; }
+.wg__now { grid-column: 1; margin: 2px 0 0; font-size: var(--fs-meta); line-height: 1.4; color: var(--text-2); }
+.wg__now:empty { display: none; }
+.wg__acts { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 8px; }
+.wm-city .wg__facts { grid-template-columns: minmax(0, 1fr); padding: 12px 14px 14px; }
+.wm-city .wg__acts { grid-column: 1; grid-row: auto; margin-top: 12px; }
+.wm-city .wg__acts > * { flex: 1 1 0; min-width: 0; padding-inline: 8px; white-space: nowrap; }
 /* About: lede and history, one quiet row that opens in place. */
 .wg__about { margin: 0 12px; border-bottom: 1px solid var(--c-hairline); }
 @media (min-width: 861px) {
@@ -621,7 +618,7 @@ html:not([data-motion='fluid']) .im.is-skel, html:not([data-motion='fluid']) .pv
   .world[data-view='list'] .wg__ov { padding-inline: 0; margin-inline: 0; }
   .world[data-view='list'] .wg__ov { padding-inline: 16px; }
 }
-@media (max-width: 860px) { .wg__banner { height: 128px; } .wg__ov { padding: 0 14px 12px; } .wg__follow { height: 36px; padding: 0 14px; } }
+@media (max-width: 860px) { .wg__banner { height: 128px; } .wg__ov { padding: 0 14px 12px; } }
 @keyframes wg-hist { from { opacity: 0; transform: translateY(-3px); } }
 .wg__shelf { margin-top: 14px; }
 .wg-ev { display: flex; flex-direction: column; gap: 2px; padding: 6px 0 0; }
@@ -675,51 +672,7 @@ html:not([data-motion='fluid']) .wcar.is-entering .wt, html:not([data-motion='fl
   .world.is-entered[data-entry] .wcar { transform: translateY(24px); }
 }
 
-/* The question: centered over the globe, dark glass, three answers. */
-.wx { position: fixed; z-index: 30; left: calc(var(--rail-w, 0px) + (100vw - var(--rail-w, 0px)) / 2); top: 50%; width: min(440px, calc(100vw - 32px)); padding: 30px 28px 22px;
-  transform: translate(-50%, calc(-50% + 14px)); opacity: 0; text-align: center; color: #f4f4f4;
-  background: rgba(14, 14, 17, 0.72); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 22px;
-  backdrop-filter: blur(22px) saturate(1.2); -webkit-backdrop-filter: blur(22px) saturate(1.2); box-shadow: 0 40px 90px -40px rgba(0, 0, 0, 0.8);
-  transition: opacity var(--m-modal) var(--ease), transform var(--m-modal) var(--ease-glide); }
-.wx[hidden] { display: none; }
-.wx.is-in { opacity: 1; transform: translate(-50%, -50%); transition-delay: var(--m-control); }
-.wx__title { margin: 0 0 20px; font-size: clamp(1.45rem, 1.2rem + 0.8vw, 1.85rem); font-weight: 500; letter-spacing: -0.035em; line-height: 1.12; outline: none; }
-.wx__opts { display: flex; flex-direction: column; gap: 8px; }
-.wx__opt { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 50px; padding: 0 20px; border-radius: var(--r-pill);
-  border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.04); color: #f4f4f4; font-size: 15px; font-weight: 500; cursor: pointer;
-  transition: background var(--dur-fast), border-color var(--dur-fast), opacity var(--dur-fast); }
-.wx__opt:hover { background: rgba(255, 255, 255, 0.09); border-color: rgba(255, 255, 255, 0.24); }
-.wx__opt:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-.wx__opt--main { background: #f4f4f4; color: #0d0d0f; border-color: transparent; }
-.wx__opt--main:hover { background: #fff; }
-.wx__opt:disabled { opacity: 0.5; cursor: progress; }
-.wx__opt[aria-expanded='true'] { border-color: rgba(255, 255, 255, 0.3); }
-.wx__form { position: relative; margin-top: 10px; }
-.wx__form[hidden] { display: none; }
-.wx__form input { width: 100%; height: 50px; padding: 0 18px; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(0, 0, 0, 0.35);
-  color: #f4f4f4; font-size: 16px; outline: none; }
-.wx__form input:focus { border-color: var(--c-accent); }
-.wx__list { margin: 6px 0 0; padding: 4px; list-style: none; text-align: left; border-radius: 14px; background: rgba(20, 20, 24, 0.96); border: 1px solid rgba(255, 255, 255, 0.08); }
-.wx__list[hidden] { display: none; }
-.wx__list li { display: flex; align-items: baseline; gap: 8px; padding: 10px 12px; border-radius: 10px; cursor: pointer; font-size: 15px; }
-.wx__list li span { font-size: 13px; color: rgba(244, 244, 244, 0.55); }
-.wx__list li[aria-selected='true'], .wx__list li:hover { background: rgba(255, 255, 255, 0.08); }
-.wx__list .wx__none { cursor: default; font-size: 13.5px; color: rgba(244, 244, 244, 0.6); }
-.wx__list .wx__none:hover { background: none; }
-.wx__note { min-height: 1.3em; margin: 12px 0 0; font-size: 13.5px; color: rgba(244, 244, 244, 0.78); }
-.wx__fine { margin: 2px 0 0; font-size: 12px; color: rgba(244, 244, 244, 0.45); }
-
-/* Where you're connecting from, in the directory: one tap to change it. */
-.wp__where { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; height: 28px; padding: 0 10px; border: 1px solid var(--c-hairline-strong); border-radius: var(--r-pill);
-  background: none; color: var(--c-fg-muted); font-size: 12.5px; font-weight: 500; cursor: pointer; transition: color var(--dur-fast), border-color var(--dur-fast); }
-.wp__where:hover { color: var(--c-text); border-color: var(--line-strong); }
-.wp__where:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-
-@media (max-width: 860px) {
-  .wx { top: auto; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translate(-50%, 18px); padding: 26px 20px 18px; border-radius: 24px; }
-  .wx.is-in { transform: translate(-50%, 0); }
-}
-html:not([data-motion='fluid']) .wx, html:not([data-motion='fluid']) .wx.is-in, html:not([data-motion='fluid']) .world__handoff, html:not([data-motion='fluid']) .world .world__panel { transition: none; }
+html:not([data-motion='fluid']) .world__handoff, html:not([data-motion='fluid']) .world .world__panel { transition: none; }
 
 /* The live count gets its own line so it never truncates; the Opus button keeps the corner, zoom sits above it. */
 @media (min-width: 861px) { .world .maplibregl-ctrl-bottom-right { bottom: 56px; } }
@@ -731,18 +684,6 @@ html:not([data-motion='fluid']) .wx, html:not([data-motion='fluid']) .wx.is-in, 
   .world[data-entry] { background: var(--map-bg); }
   .world[data-entry] .world__panel { border-color: transparent; }
   .world[data-entry][data-view='split']:not(.is-entered) .world__panel { transform: translateX(-24px); }
-  .world[data-view='split'] .wx { left: calc(var(--rail-w, 0px) + max(24px, (var(--panel-w) - min(420px, var(--panel-w) - 48px)) / 2)); width: min(420px, calc(var(--panel-w) - 48px)); transform: translate(0, calc(-50% + 14px)); text-align: left; }
-  .world[data-view='split'] .wx.is-in { transform: translate(0, -50%); }
-  .world[data-view='split'] .wx__opt { justify-content: flex-start; }
-}
-
-/* Phones: the question is a compact sheet at the bottom, so most of the globe stays in view. */
-@media (max-width: 860px) {
-  .wx { width: calc(100vw - 20px); bottom: calc(10px + env(safe-area-inset-bottom)); padding: 18px 16px 12px; border-radius: 22px; text-align: left; }
-  .wx__title { margin-bottom: 12px; font-size: 1.3rem; }
-  .wx__opts { gap: 6px; }
-  .wx__opt { min-height: 46px; font-size: 15px; justify-content: flex-start; padding: 0 16px; }
-  .wx__note { margin-top: 8px; }
 }
 
 /* ---------- Directory as a listing feed (every screen) ----------
@@ -980,10 +921,10 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
    Weight 500 for anything that names something, 400 for what describes it. Never 300 here. */
 .world { --wt-hello: clamp(26px, 2.1vw, 30px); --wt-head: 22px; --wt-body: 15px; --wt-sub: 13px; --wt-meta: 12px; }
 .world .wg__title { font-size: var(--wt-head); font-weight: 500; letter-spacing: -0.025em; }
-.world .wh__label, .world .wg__shead { align-items: baseline; margin: 0 12px 10px; padding: 0; }
-.world .wh__label > span, .world .wg__shead h3 { font-size: var(--wt-body); font-weight: 500; letter-spacing: -0.01em; color: var(--c-text); }
-.world .wh__label button, .world .wh__label a, .world .wg__all { min-height: 0; font-size: var(--wt-sub); font-weight: 400; color: var(--c-fg-muted); }
-@media (max-width: 760px) { .world .wh__label a, .world .wh__label button, .world .wg__all { display: inline-flex; align-items: center; min-height: 44px; margin-block: -11px; padding-inline: 8px; margin-inline: -8px; } }
+.world .wg__shead { align-items: baseline; margin: 0 12px 10px; padding: 0; }
+.world .wg__shead h3 { font-size: var(--wt-body); font-weight: 500; letter-spacing: -0.01em; color: var(--c-text); }
+.world .wg__all { min-height: 0; font-size: var(--wt-sub); font-weight: 400; color: var(--c-fg-muted); }
+@media (max-width: 760px) { .world .wg__all { display: inline-flex; align-items: center; min-height: 44px; margin-block: -11px; padding-inline: 8px; margin-inline: -8px; } }
 .world .wp__kinds button, .world .wp__quick > *, .world .wg__everyone { font-size: var(--wt-sub); }
 .world .hapc__body b, .world .wt--grid .wt__name, .world .pc b, .world .wg-ev__item b { font-size: var(--wt-body); font-weight: 500; letter-spacing: -0.01em; }
 .world .hapc__body small, .world .hapc__need, .world .wt--grid .wt__meta, .world .pc small, .world .wg-ev__item small { font-size: var(--wt-sub); font-weight: 400; color: var(--c-fg-muted); }
@@ -992,7 +933,6 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
 .world .hapc__pill, .world .hapc__time, .world .wg-ev__when, .world .st-note { font-size: var(--wt-meta); }
 .world .wt__sample { font-size: 10.5px; }
 /* One rhythm between the panel's sections. */
-.is-signed-in .world[data-home] .wh__on:not([hidden]):not(.is-searching) { padding: 14px 6px 10px; }
 .world .wg__shelf { margin-top: 26px; }
 
 /* ---------- Softer cards (Bogo 2026-11-29) ----------
@@ -1011,8 +951,6 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
 .world .wt--person.wt--grid .wt__media { width: min(64%, 136px); }
 .world .wt--person.wt--grid .wt__body { padding-top: 14px; }
 .world .wp__results { row-gap: 12px; }
-.is-signed-in .world[data-home] .wh__on:not([hidden]):not(.is-searching) { padding-top: 14px; padding-bottom: 26px; }
-.is-signed-in .world[data-home] .wh__label { margin-bottom: 10px; }
 
 /* Radius: the slider under the quick pills (Bogo 2026-11-29, like Zillow). */
 .wp__radius { display: flex; align-items: center; gap: 12px; padding: 4px 4px 2px; }
@@ -1104,8 +1042,8 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
 .world .vs__b { height: 40px; width: 40px; border-radius: 999px; }
 @media (max-width: 860px) { .world .wp__kinds button { min-height: 44px; padding: 0 6px; } }
 /* The search bar keeps pace with the pill under it: the same height family and soft shape on every World page. */
-.world:not([data-home]) .wp__search { height: 48px; border-radius: 14px; }
-.world:not([data-home]) .wp__search input { font-size: 16px; }
+.world .wp__search { height: 48px; border-radius: 14px; }
+.world .wp__search input { font-size: 16px; }
 
 /* The city's Happening strip is off World's panel (Bogo 2026-12-03: "it's just filler"); Happening opens from the side bar. */
 
@@ -1114,7 +1052,7 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
 .wp__bar { flex-wrap: wrap; gap: 8px; padding-top: 6px; padding-bottom: 10px; }
 .wp__bar .wp__chips { display: contents; }
 .wp__bar .wp__chips[hidden] { display: none; }
-.wp__bar .wp__chip, .wp__bar .wp__where { height: 30px; font-size: 13px; }
+.wp__bar .wp__chip{ height: 30px; font-size: 13px; }
 .wp__bar .wp__count { flex: 1 1 160px; font-size: 13px; }
 @media (max-width: 960px) { .wp__bar { padding-inline: 14px; } }
 
@@ -1129,23 +1067,21 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
   .world[data-view='list'] { --wl: min(980px, 100% - 64px); }
   .world[data-view='list'] .wp__head { display: flex; flex-direction: column; gap: 12px; width: var(--wl); padding-top: 28px; align-items: stretch; }
   .world[data-view='list'] .wp__head > * { width: 100%; max-width: none; margin-inline: 0; }
-  .world[data-view='list'] :is(.wp__bar, .wp__results, .wp__empty, .wp__foot, .wg, .wmy, .wses) { width: var(--wl); margin-inline: auto; padding-inline: 0; }
+  .world[data-view='list'] :is(.wp__bar, .wp__results, .wp__empty, .wg, .wmy, .wses) { width: var(--wl); margin-inline: auto; padding-inline: 0; }
   .is-signed-in .world[data-home][data-view='list'] .wp__head > *,
-  .is-signed-in .world[data-home][data-view='list'] :is(.wg, .wp__results, .wp__bar, .wp__empty, .wp__foot, .wmy) { width: var(--wl); }
+  .is-signed-in .world[data-home][data-view='list'] :is(.wg, .wp__results, .wp__bar, .wp__empty, .wmy) { width: var(--wl); }
   .world[data-view='list'] .wmy { margin-top: 14px; }
   .world[data-view='list'] .wp__bar { padding-top: 12px; padding-bottom: 16px; }
   .world[data-view='list'] .wp__results { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; }
   .world[data-view='list'] .wp__results > .wt--person { grid-column: span 3; }
   .world[data-view='list'] .wp__results > .wt--grid:not(.wt--person) { grid-column: span 4; }
   .world[data-view='list'] .wp__sec { margin-top: 28px; }
-  .world[data-view='list'] .wp__foot { margin-top: 24px; }
 }
 
 /* List is a grid of cards (Bogo 2026-12-03, with a listings homepage as the reference: graphics, an organised grid,
    more to read on each card). Every listing sits on its own card: a person keeps the round picture, with the name,
    specialty, sound and city under it; a studio or group keeps its photo with the details beneath. Four people or
    three cards to a row. */
-.wt__more { display: none; }
 @media (min-width: 961px) {
   .world[data-view='list'] :is(.wp__results, .wg__row) > .wt { border-radius: var(--r-card); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); transition: transform var(--m-fast, .2s) ease, box-shadow var(--m-fast, .2s) ease; height: auto; width: auto; }
   .world[data-view='list'] :is(.wp__results, .wg__row) > .wt:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px var(--line-strong), 0 14px 30px -18px rgb(0 0 0 / .35); background: var(--surface); }
@@ -1155,7 +1091,6 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
   .world[data-view='list'] .wg__row > .wt--person.wt--grid { flex-basis: 232px; }
   .world[data-view='list'] .wg__shead { margin-inline: 0; }
   .world[data-view='list'] .wg__shead, .world[data-view='list'] .wg__head { padding-inline: 0; }
-  .world[data-view='list'] .wt--person .wt__more { display: block; margin: 2px 0 0; font-size: var(--wt-meta, 12px); color: var(--c-fg-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 /* Filters in List (Bogo 2026-12-03: the switch rows had blown up into page-high blocks): the same compact rows as Split. */
 .world[data-view='list'] .wp__switch { flex: none; }
@@ -1168,7 +1103,6 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
   linear-gradient(160deg, #2b2b2b, #0e0e0e); }
 /* No bar pinned under the directory (Bogo 2026-12-03): the numbers live on the city card. Sample listings and sample
    numbers keep their own "Sample" tags. */
-.world .wp__foot { display: none !important; }
 
 /* The city card at the top of the panel, in place of the hello (Bogo 2026-12-03). */
 .wct[hidden] { display: none; }
@@ -1198,12 +1132,9 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
 
 /* The city card's numbers are part of the card (Bogo 2026-12-04: no Opus score, no bar; People, Studios, Population,
    "integrated with the card"): one quiet line inside the photo, under the city's name. */
-.wg__nums { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0 0; font-size: 13px; line-height: 1.3; color: rgba(255, 255, 255, 0.82); font-variant-numeric: tabular-nums; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.4); }
-.wg__nums strong { font-weight: 500; color: #fff; }
-.wg__nums [hidden] { display: none; }
 .wm-city .wg__banner, .wct .wg__banner { border-radius: var(--r-card); }
 .wm-city .wg__banner { height: 168px; }
-@media (max-width: 960px) { .wm-city .wg__banner { height: 108px; } .wm-city .wg__nums { font-size: 12px; gap: 2px 12px; } }
+@media (max-width: 960px) { .wm-city .wg__banner { height: 108px; } }
 .wm-city .wg__head { padding-bottom: 0; }
 
 /* First glance (Bogo 2026-12-07): proof under the city, socials as icons, and what they did with a 30-second listen. */
@@ -1224,24 +1155,8 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
 .pv__top small { font-size: var(--wt-sub, 14px); color: var(--c-fg-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pv__top a:hover b { opacity: 0.76; }
 
-
 /* ---------- Refinement milestone 2 (2026-12-08) ---------- */
 /* A quiet city: real things to do from here, as one list of rows. Never a dead end, never invented activity. */
-.wq { margin: 28px 12px 8px; padding-top: 24px; border-top: 1px solid var(--line-faint); }
-.wg__shelf + .wq { margin-top: 32px; }
-.wq h3 { margin: 0; font-size: var(--fs-head); font-weight: var(--fw-title); letter-spacing: -0.02em; }
-.wq p { margin: 6px 0 14px; font-size: var(--fs-ui); color: var(--text-2); }
-.wq ul { margin: 0; padding: 0; list-style: none; }
-.wq li + li { border-top: 1px solid var(--line-faint); }
-.wq__row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 8px; border: 0; border-radius: var(--r-sm); background: none; color: var(--text); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
-.wq__row:hover { background: var(--surface-hover); }
-.wq__row:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
-.wq__t { flex: 1; display: grid; gap: 2px; min-width: 0; }
-.wq__t b { font-size: var(--fs-body); font-weight: var(--fw-ui); }
-.wq__t small { font-size: var(--fs-sub); color: var(--text-2); }
-.wq__row svg { flex: none; color: var(--text-3); }
-@media (min-width: 861px) { .world[data-view='list'] .wq { max-width: var(--w-read); margin-inline: auto; } }
-@media (max-width: 860px) { .wq { margin-inline: 14px; } }
 /* Live sessions on the open city card (the city's own Live pin is not drawn while its card stands there). */
 .wg__live { position: absolute; z-index: 2; top: 10px; left: 12px; display: inline-flex; align-items: center; gap: 7px; min-height: 28px; padding: 0 11px 0 9px; border: 0; border-radius: var(--r-pill); background: rgb(0 0 0 / .55); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: #fff; font: inherit; font-size: var(--fs-meta); cursor: pointer; }
 .wg__live b { font-weight: var(--fw-title); }
@@ -1263,7 +1178,6 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
   .world[data-view='list'] .wct .wg__ov { padding: 0 var(--page-x) 16px; }
   .world[data-view='list'] .wct .wg__title { font-size: 2rem; font-weight: var(--fw-display); letter-spacing: -0.035em; line-height: 1.05; }
   .world[data-view='list'] .wct .wg__meta { font-size: 14px; }
-  .world[data-view='list'] .wct .wg__nums { margin-top: 6px; gap: 2px 14px; font-size: 14px; }
   .world[data-view='list'] .wct .wg__head { padding-bottom: 0; }
   .world[data-view='list'] .wp__head { padding-top: 14px; }
 
@@ -1308,7 +1222,6 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
 .pv__slot.is-growing { overflow: hidden; animation: pv-grow var(--m-card) var(--ease) both; }
 @keyframes pv-grow { from { max-height: 0; opacity: 0; } to { max-height: 420px; opacity: 1; } }
 
-
 /* Working on: public Demos, playable (current version only). */
 .pv__demos { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
 .pv__demos li { display: grid; gap: 8px; min-width: 0; }
@@ -1342,7 +1255,7 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
 
 /* Phones: 44px targets for the City card and shelf controls. */
 @media (max-width: 430px) {
-  .wg__follow, .wg__all, .wg__everyone, .pc__wave, .wp__where { min-height: 44px; }
+  .wg__acts > *, .wg__all, .wg__everyone, .pc__wave{ min-height: 44px; }
   .wt__hit { min-height: 44px; display: flex; align-items: center; }
 }
 
@@ -1383,13 +1296,15 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
   /* --- The city's photograph: names the place, two facts, one action; people start straight under the search ------- */
   .world[data-view='list'] .wct .wg__banner { height: 148px; }
   /* The city card's place is held while World loads (the member's own city arrives with the directory), so the search and shelves do not move down when it lands. */
-  .world[data-view='list'][data-home]:not([data-loaded]) .world__panel::before, .world[data-view='list'][data-city]:not([data-loaded]) .world__panel::before { content: ''; display: block; height: 148px; background: var(--fill); }
-  .world .wg__kicker, .world .wg__meta, .world .wg__nums .is-zero, .world .wg__nums [data-score-popbox] { display: none; }
-  .world[data-view='list'] .wct .wg__nums { margin-top: 4px; }
-  .world .wg__follow { min-height: 44px; font-size: var(--fs-meta); }
-  .world .wg__follow span { font-size: var(--fs-meta); }
+  .world[data-view='list'][data-incity]:not([data-loaded]) .world__panel::before { content: ''; display: block; height: 220px; background: linear-gradient(var(--fill) 148px, transparent 0); }
+  .world .wg__kicker { display: none; }
+  /* One row under the photograph, so people still start in the first screen: the short name of the number, Follow as its sign alone. */
+  .world .wg__facts { padding: 12px var(--page-x) 4px; }
+  .world .wg__pop:not(.is-none) [data-pop-l] { display: none; }
+  .world .wg__pop:not(.is-none) [data-pop-s] { display: inline; }
+  .wct .wg__follow { width: 44px; padding: 0; border-radius: 50%; }
+  .wct .wg__follow [data-follow-label] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .world .wg__credit, .world .wg__credit a { font-size: 13px; }
-  .world .wp__where { font-size: var(--fs-meta); }
 
   /* --- Map markers and the city card on the map ---------------------------- */
   .world .wm { min-width: 44px; min-height: 44px; }
@@ -1400,17 +1315,16 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
   .world .maplibregl-ctrl-attrib, .world .maplibregl-ctrl-attrib a { font-size: 13px; }
   .world .maplibregl-ctrl-attrib-button { width: 44px; height: 44px; }
   .wm-city { width: min(300px, 80vw); }
-  .wm-city .wg__banner, .wm-city .wg__banner:has(.wg__live) { height: 112px; }
+  .wm-city .wg__banner, .wm-city .wg__banner:has(.wg__live) { height: 92px; }
   .wm-city .wg__title { font-size: 24px; }
-  .wm-city .wg__nums { font-size: 13px; }
-  .wm-city .wg__follow { display: none; }
+  /* On the map a phone has room for the number, not the buttons: both are on the same card in the list. */
+  .wm-city .wg__acts { display: none; }
+  .wm-city .wg__facts { grid-template-columns: auto minmax(0, 1fr); align-items: baseline; padding: 10px 14px; }
+  .wm-city .wg__now { grid-column: 2; margin: 0; text-align: right; }
   .wm-city .wg__x { top: 2px; right: 2px; width: 44px; height: 44px; background: none; }
   .wm-city .wg__x::before { content: ''; position: absolute; inset: 8px; border-radius: 50%; background: rgb(0 0 0 / .45); z-index: -1; }
 
   /* --- Quiet cities: one list, no helper sentence --------------------------- */
-  .wq { margin-top: 16px; padding-top: 16px; }
-  .wq__row { min-height: 56px; }
-  .wq__t b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   /* --- The profile card as a phone sheet ------------------------------------
      Photo beside the name and one identity line (Primary Specialty, then city: the same line as the full profile),
@@ -1456,10 +1370,6 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
   .world .wg__shelf--ptr .prow { --prow-x: var(--page-x); padding-bottom: 4px; }
   .world .wp__results.is-portraits { display: block; padding: 8px var(--page-x) 24px; }
   /* New in <city> and People to meet use the same rows (WorldHome.astro). */
-  .world .wh__on .prow { --prow-x: var(--page-x); margin-inline: -6px; }
-  .world .wh__on:has(.prow) .wh__label { margin-inline: calc(var(--page-x) - 6px); margin-bottom: 12px; font-size: 1.375rem; font-weight: var(--fw-title); letter-spacing: -0.025em; color: var(--text); }
-  .world .wh__on:has(.prow) .wh__label :is(a, button) { font-size: var(--fs-sub); font-weight: var(--fw-copy); color: var(--text-2); display: inline-flex; align-items: center; min-height: 44px; margin-block: -12px; }
-  .world .wh__on .ptr .pc__wave { margin-top: 8px; }
   .world .ptr.is-active .ptr__pic { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
 }
 
@@ -1474,7 +1384,6 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
   .wsk__c { display: block; width: 100%; aspect-ratio: 1; }
   .wsk__n { display: block; width: 70%; height: 16px; margin: 14px auto 0; }
 }
-
 
 /* Nothing under 13px except the tab-bar labels and photo credits (audit 2026-12-14). */
 .wm-place span, .wg__follow span, .wp__filterbtn span, .pc__wave span { font-size: var(--fs-meta); }
@@ -1588,7 +1497,6 @@ html[data-motion='fluid'] .wm-party--live i { animation: wparty 1.8s ease-out in
 .ck[hidden] { display: none; }
 .ck .ph { width: 16px; height: 16px; fill: currentColor; margin-right: -2px; } .ck b { font-weight: var(--fw-title); color: var(--text); }
 .wg__clock.ck { color: rgba(255, 255, 255, 0.86); text-shadow: 0 1px 10px rgba(0, 0, 0, 0.45); } .wg__clock.ck b { color: #fff; }
-.wq .ck { margin: -4px 0 10px; }
 [data-clock='time'] { font-variant-numeric: tabular-nums; }
 .wc__where [data-clock] { font-variant-numeric: tabular-nums; }
 .wm-city .ck__part { display: none; }

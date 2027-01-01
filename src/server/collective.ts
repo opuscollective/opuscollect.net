@@ -7,7 +7,10 @@
  */
 import { COLLECTIVE, type CollectiveFacts } from '../lib/collective.ts';
 import { confirmedOwner, hiddenOwners, revokedOwners } from './directory.ts';
+import { narrowed } from './identity.ts';
+import { maySee } from '../lib/profile-identity.ts';
 import { hasInWorld, hasTable } from './schema.ts';
+import { population } from './population.ts';
 import { liveStatus } from './status.ts';
 import { liveSummary } from './live.ts';
 import { mediaUrl } from './profiles.ts';
@@ -68,7 +71,7 @@ export async function markWelcomed(db: D1Database, userId: string): Promise<void
 
 /** The people World lists: published, confirmed or invited, "Show me in World" on. The same rule as publicMusicians. */
 async function listed(db: D1Database) {
-  return `p.kind = 'musician' AND p.status = 'published' AND p.place_id IS NOT NULL ${(await hasInWorld(db)) ? 'AND p.in_world = 1' : ''} ${await confirmedOwner(db, 'p.owner_user_id')}
+  return `p.kind = 'musician' AND p.status = 'published' ${(await hasInWorld(db)) ? 'AND p.in_world = 1' : ''} ${await confirmedOwner(db, 'p.owner_user_id')}
     AND p.owner_user_id NOT IN (SELECT value FROM json_each(?1))`;
 }
 
@@ -81,18 +84,18 @@ let memo: { at: number; v: CollectiveFacts } | null = null;
 export async function collectiveFacts(env: Env, t = Date.now()): Promise<CollectiveFacts> {
   if (memo && t - memo.at < 30_000 && t >= memo.at) return memo.v;
   const db = env.DB;
-  const [gone, online, live] = await Promise.all([
+  // How many people, in the world and in Birmingham, is Opus Population: counted in one place (population.ts).
+  const [pop, gone, online, live] = await Promise.all([
+    population(env),
     revokedOwners(env),
     liveStatus(env, t).then((s) => s.online).catch(() => [] as string[]),
     liveSummary(env).then((l) => l.total).catch(() => 0),
   ]);
-  const r = await db.prepare(`SELECT COUNT(*) AS members,
-      COUNT(DISTINCT CASE WHEN COALESCE(p.location_visibility, 'city') <> 'hidden' THEN pl.country END) AS countries,
-      SUM(CASE WHEN COALESCE(p.location_visibility, 'city') IN ('city', 'metro') AND COALESCE(pl.metro_id, pl.id) = ?3 THEN 1 ELSE 0 END) AS birmingham,
+  const r = await db.prepare(`SELECT COUNT(DISTINCT CASE WHEN COALESCE(p.location_visibility, 'city') <> 'hidden' THEN pl.country END) AS countries,
       SUM(CASE WHEN p.id IN (SELECT value FROM json_each(?2)) THEN 1 ELSE 0 END) AS online
-    FROM profiles p JOIN places pl ON pl.id = p.place_id WHERE ${await listed(db)}`)
-    .bind(JSON.stringify([...gone]), JSON.stringify(online), COLLECTIVE.founded.metroId).first<{ members: number; countries: number; birmingham: number | null; online: number | null }>();
-  const v = { members: r?.members ?? 0, countries: r?.countries ?? 0, birmingham: r?.birmingham ?? 0, online: r?.online ?? 0, live };
+    FROM profiles p LEFT JOIN places pl ON pl.id = p.place_id WHERE ${await listed(db)}`)
+    .bind(JSON.stringify([...gone]), JSON.stringify(online)).first<{ countries: number; online: number | null }>();
+  const v = { members: pop.world, countries: r?.countries ?? 0, birmingham: pop.cities.find((c) => c.id === COLLECTIVE.founded.metroId)?.n ?? 0, online: r?.online ?? 0, live };
   memo = { at: t, v };
   return v;
 }
@@ -100,9 +103,10 @@ export async function collectiveFacts(env: Env, t = Date.now()): Promise<Collect
 export interface NewMember { id: string; name: string; href: string; photo: string | null; verified: boolean }
 /** The newest people listed, for the page's one row of faces. Nobody blocked either way, and not the reader. */
 export async function newestMembers(env: Env, viewerId: string, max = 12): Promise<NewMember[]> {
-  const hide = new Set(await hiddenOwners(env, viewerId)); hide.add(viewerId);
-  const { results } = await env.DB.prepare(`SELECT p.id, p.handle, p.display_name, p.photo_key, p.verification FROM profiles p JOIN places pl ON pl.id = p.place_id
-    WHERE ${await listed(env.DB)} ORDER BY p.created_at DESC LIMIT ?2`).bind(JSON.stringify([...hide]), max)
+  const [out, vis] = await Promise.all([hiddenOwners(env, viewerId), narrowed(env.DB)]), hide = new Set(out); hide.add(viewerId);
+  const { results } = await env.DB.prepare(`SELECT p.id, p.handle, p.display_name, p.photo_key, p.verification FROM profiles p
+    WHERE ${await listed(env.DB)} ORDER BY p.created_at DESC LIMIT ?2`).bind(JSON.stringify([...hide]), max * 3)
     .all<{ id: string; handle: string; display_name: string; photo_key: string | null; verification: string | null }>();
-  return results.map((r) => ({ id: r.id, name: r.display_name, href: '/' + r.handle, photo: mediaUrl(r.photo_key) ?? null, verified: r.verification === 'verified' }));
+  // Someone who keeps the day they joined to themselves is not shown as new.
+  return results.filter((r) => { const v = vis.get(r.id); return !v || maySee(v, 'joined', 'all'); }).slice(0, max).map((r) => ({ id: r.id, name: r.display_name, href: '/' + r.handle, photo: mediaUrl(r.photo_key) ?? null, verified: r.verification === 'verified' }));
 }

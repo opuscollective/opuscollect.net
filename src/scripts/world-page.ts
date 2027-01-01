@@ -10,20 +10,19 @@
  * Profiles open in a preview (panel, drawer or bottom sheet) without leaving the page.
  */
 import { SHEET_LIMIT, stretch } from './rubber';
-import { decorate, watchLive } from './live-status';
+import { decorate, onlineAmong, watchLive } from './live-status';
 import { GROUPS_ENABLED, HIRE_ENABLED } from '@/lib/features';
 import { tileHtml, portraitTile, matches, isVerified, esc, type WorldFilters } from '@/lib/world';
 import { portraitRowHtml } from '@/lib/person';
 import { cityGuide, inPlace, type Shelf } from '@/lib/world-guide';
-import { score, AREA_KM } from '@/lib/territory';
-import { SCORE_ENABLED } from '@/lib/features';
-import { cityPopulation, populationAround } from '@/scripts/territory';
-import type { TerritoryPin } from './world-map';
-import { cityGuideHeader, compact } from '@/lib/city-guide-html';
+import { cleanDefault, cleanSpot, opensOn, restOfWorld, sharedNames, worldLine, worldwide, WORLDWIDE, type Spot, type WorldDefault } from '@/lib/world-scope';
+import { cityGuideHeader, nowLine, popWords } from '@/lib/city-guide-html';
+import { POP_SHORT, num, type Population } from '@/lib/population';
+import { regionName } from '@/lib/place-short';
+import { cityIn, opusPopulation } from '@/scripts/population';
 import { guideFor } from '@/data/city-guides';
 import { initFollowButtons, followState } from '@/scripts/city-follow';
 import { motion, glide } from '@/lib/motion';
-import type { WorldStats } from '@/lib/world';
 import { placeIndex, suggest, withTowns, norm, type Place, type Suggestion } from '@/lib/world-search';
 import { geoTowns, geoPoint } from '@/scripts/geo-lookup';
 import { fillClocks } from '@/scripts/clock';
@@ -36,12 +35,12 @@ import type { WorldNow } from '@/server/world-now';
 import { initPlayers, pauseAll } from './demo-player';
 import { installImageFallbacks } from '@/lib/media';
 import { CITIES, citySlug, findCity } from '@/data/cities';
-import { PLACES as AREAS, PLACE_BY_ID as AREA_BY_ID, metroId } from '@/data/places';
+import { PLACE_BY_ID as AREA_BY_ID, metroId } from '@/data/places';
 import { SPECIALTIES, toSpecialty } from '@/data/specialties';
 import { hasPoint, type Listing } from '@/types/directory';
 import type { ProfileDetail } from '@/server/world-detail';
 import type { Camera, LivePin, PartyPin, WorldMapApi } from '@/scripts/world-map';
-import { takeHandoff, cameraFor, readFrom, saveFrom, type From } from '@/scripts/world-entry';
+import { takeHandoff, cameraFor, readFrom } from '@/scripts/world-entry';
 import { nearestCity } from '@/scripts/hero-dive';
 import { zipPoint } from '@/scripts/zip-lookup';
 
@@ -73,8 +72,14 @@ function cityAsked(params: URLSearchParams, places: Place[]): Town | undefined {
   if (m && Math.abs(Number(m[1])) <= 90 && Math.abs(Number(m[2])) <= 180) { const t = { name: name.slice(0, 80), lat: Number(m[1]), lng: Number(m[2]) }; rememberTown(t); return t; }
   return places.find((x) => norm(x.name) === norm(name)) ?? townByName(name) ?? findCity(name);
 }
-/** How many of the nearest listings a place with nobody in it shows. */
-const NEAREST_MAX = 6;
+/** How many people or places a list draws before "Show more". */
+const PAGE = 60;
+/** A place (or all of Opus) with fewer people than this also says how to bring somebody. */
+const SMALL = 6, SMALL_WORLD = 12;
+/** This device's copy of where World opens, so it opens there at once. Both start with the prefix src/scripts/recent.ts clears at sign-out. */
+const OPEN_KEY = 'opus.world.open.v1', LAST_KEY = 'opus.world.open.last';
+const readJson = (k: string): unknown => { try { return JSON.parse(localStorage.getItem(k) ?? 'null'); } catch { return null; } };
+const keepJson = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
 
 export async function initWorld(root: HTMLElement) {
   const $ = <T extends Element = HTMLElement>(s: string) => root.querySelector<T>(s)!;
@@ -153,7 +158,7 @@ export async function initWorld(root: HTMLElement) {
   /** Phones and tablets (the phone shell, 960px and under) draw people as portraits; desktop keeps its tiles. */
   const phone = matchMedia('(max-width: 960px)');
   installImageFallbacks(root);
-  watchLive(() => decorate(root));
+  watchLive(() => { decorate(root); drawNow(); });
 
   let ALL: Listing[] = [];
   let PLACES: Place[] = [];
@@ -163,21 +168,22 @@ export async function initWorld(root: HTMLElement) {
 
   const f: WorldFilters = { kinds: [], specialty: '', genre: '', forHire: false, studioType: '', verifiedOnly: false, text: '' };
   let sort = 'recommended';
-  let inView = true;
   let active: string | null = null;
   let map: WorldMapApi | null = null;
   let mapFailed = false;
   /** The Opus Collective card is open on the map (the city's own card steps aside by CSS). */
   let landmarkOpen = false;
   let camera: Camera | null = null;
+  /** The scope: a city, a piece of the map the member asked to search, or (neither) the whole world. The camera never changes it. */
   let place: { name: string; lat: number; lng: number } | null = null;
+  let area: [number, number, number, number] | null = null;
+  /** The city just left, one tap away from the worldwide view. */
+  let before: Spot | null = null;
   let reach = 0; // 0 = off, else km around reachAt
   let reachAt: { name: string; lat: number; lng: number } | null = null;
   let previewId: string | null = null;
   /** A city was chosen before the map finished loading (a cold first visit): fly there as soon as it's up. */
   let flyOnBoot = false;
-  /** The visitor asked to see everyone in the place as a plain list instead of the guide. */
-  let guideOff = false;
 
   // ---------- URL state ----------
   const params = new URLSearchParams(location.search);
@@ -246,52 +252,45 @@ export async function initWorld(root: HTMLElement) {
     const set = (k: string, v?: string | null) => (v ? u.searchParams.set(k, v) : u.searchParams.delete(k));
     // Keep the address short: the kind is the path, and a known city on its own is /world/<city>.
     const city = place && !f.kinds.length ? ownCity(place) : undefined;
-    // A member on their opening screen stays at /world: it is their home, and a reload brings the hello back.
-    const atHome = root.hasAttribute('data-home') && document.documentElement.classList.contains('is-signed-in');
-    u.pathname = city && !atHome ? `/world/${citySlug(city.name)}` : KIND_PATH[f.kinds[0] ?? ''];
+    u.pathname = city ? `/world/${citySlug(city.name)}` : KIND_PATH[f.kinds[0] ?? ''];
     u.searchParams.delete('type'); u.searchParams.delete('view'); u.searchParams.delete('enter');
     set('q', f.text); set('specialty', f.specialty || ''); set('genre', f.genre); set('studio', f.studioType || '');
     set('hire', f.forHire ? '1' : ''); set('verified', f.verifiedOnly ? '1' : ''); set('city', city ? '' : place?.name); set('at', place && !ownCity(place) ? place.lat + ',' + place.lng : ''); set('p', previewId);
     history.replaceState(history.state, '', u);
   }
 
-  // ---------- Entering World: where are you connecting from? ----------
-  // Explore World on the homepage lands here with ?enter=1 and the homepage camera (see world-entry.ts).
+  // ---------- Arriving ----------
   // The rail's Search lands here with the cursor in World's search box.
   if (params.get('focus') === 'search') setTimeout(() => document.querySelector<HTMLInputElement>('.world [data-q]')?.focus(), 400);
+  // Explore World on the public homepage lands here with ?enter=1 and the homepage camera (see world-entry.ts).
   const entering = params.get('enter') === '1';
   params.delete('enter');
   const handoff = entering ? takeHandoff() : null;
-  let from: From | null = readFrom();
-  // A plain /world visit (nothing asked for in the address) also gets the question the first time.
-  const plain = location.pathname.replace(/\/$/, '') === '/world' && !params.get('city') && !f.text && !f.kinds.length && !params.get('p');
-  // A category page opened with nothing else asked for (/musicians, /studios, /organizations): it keeps the visitor's city too.
-  const bare = !params.get('city') && !f.text && !params.get('p');
-  // Members are never asked: Opus already knows their city (where they say they are now, else home). It is
-  // remembered on this device like any answer, so the next visit is instant.
+  const from = readFrom();
+  if (entering && from?.mode === 'city') params.set('city', from.name);
   const member = document.cookie.split('; ').includes('opus_in=1');
-  if (!from && (entering || bare) && member) {
-    try {
-      const ctl = new AbortController(); const stop = setTimeout(() => ctl.abort(), 4000);
-      const t = (await (await fetch('/api/travel', { credentials: 'same-origin', signal: ctl.signal })).json()) as { signedIn?: boolean; home?: { name: string | null; lat?: number; lng?: number } | null; away?: { name: string | null; lat?: number; lng?: number } | null };
-      clearTimeout(stop);
-      const at = t.signedIn ? (t.away?.name ? t.away : t.home) : null;
-      const name = at?.name ?? null;
-      if (name && at && typeof at.lat === 'number' && typeof at.lng === 'number') rememberTown({ name, lat: at.lat, lng: at.lng });
-      if (name && (findCity(name) || townByName(name))) { from = { mode: 'city', name }; saveFrom(from); }
-    } catch { /* ask, as for a visitor */ }
-  }
-  // A member is never asked, even when their city could not be read in time: World opens worldwide instead
-  // (Bogo's desktop review 2026-12-13 caught the question appearing for a signed-in member on a slow start).
-  const asking = !from && (entering || plain) && !member;
-  // Answered before: go straight there, without asking again.
-  if (!asking && from?.mode === 'city' && (entering || bare)) params.set('city', from.name);
-  // A city is coming: while World loads, the panel shows only the loading shapes, not the worldwide count line that the
-  // city's own card replaces a moment later.
-  if (params.get('city')) root.dataset.incity = '';
-  if (asking) root.dataset.entry = 'ask';
-  else if (handoff) root.dataset.entry = 'arrive';
-  else delete root.dataset.entry;
+  /** Example people, on previews only (the address asks for them; production answers with the real ones whatever it says). */
+  const people = params.get('people');
+
+  // ---------- Where World opens ----------
+  // Worldwide, unless the member chose otherwise (Bogo 2027-01-01: "global by default and local by choice"). Their choice
+  // is used on a plain arrival at /world and nowhere else: an address that names a city, a search or a person means that,
+  // and Back means the place they left. Never read from the device's location, and never written to the profile.
+  const plain = !entering && !restore && location.pathname.replace(/\/$/, '') === '/world' && !params.get('city') && !f.text && !f.kinds.length && !params.get('p');
+  const popped = (() => { const w = (window as unknown as { __soft?: { count: number; arrived?: string } }).__soft; return w?.count ? w.arrived === 'pop' : (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'back_forward'; })();
+  let pref: WorldDefault = WORLDWIDE, home: Spot | null = null;
+  const takeOpen = (v: unknown) => { const r = v as { pref?: unknown; home?: unknown } | null; pref = cleanDefault(r?.pref); home = cleanSpot(r?.home); };
+  const lastSpot = () => cleanSpot(readJson(LAST_KEY));
+  const known = member ? readJson(OPEN_KEY) : null;
+  takeOpen(known);
+  /** The member's choice as Opus holds it. It corrects this device's copy, and only a device without one waits for it. */
+  const asked = member ? fetch('/api/world-default', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).then((v) => { if (v) { takeOpen(v); keepJson(OPEN_KEY, v); } drawMenu(); }).catch(() => undefined) : Promise.resolve();
+  const settled = known || !plain || popped ? Promise.resolve() : Promise.race([asked, new Promise<void>((r) => setTimeout(r, 2500))]);
+  /** The city World opens on: what the address says, else the member's choice. */
+  const firstPlace = (): Spot | undefined => cityAsked(params, PLACES) ?? (plain && !popped && member ? opensOn(pref, home, lastSpot()) ?? undefined : undefined);
+  // A city is coming: while World loads, the panel shows only the loading shapes, not a count the city would replace.
+  if (params.get('city') || (plain && !popped && opensOn(pref, home, lastSpot()))) root.dataset.incity = '';
+  if (handoff) root.dataset.entry = 'arrive'; else delete root.dataset.entry;
 
   // ---------- View mode: Map, Split, List ----------
   const readPref = (): Partial<Record<'desktop' | 'mobile', View>> => { try { return JSON.parse(localStorage.getItem(VIEW_KEY) ?? '{}'); } catch { return {}; } };
@@ -304,7 +303,7 @@ export async function initWorld(root: HTMLElement) {
   // A member's home (/world) opens centred, as one column: the hello, the search, then the directory (Bogo 2026-11-29).
   // The map is one tap away in the view switch, and a view they pick here is remembered for home on its own.
   // Phones open on the content (people, studios, sessions); the map is one tap away, full screen, and is never the
-  // opening view unless a link asked for it, or Back returns to it (Bogo 2026-12-12: "mobile World should make that world feel within reach").
+  // opening view unless a link asked for it (Bogo 2026-12-12: "mobile World should make that world feel within reach").
   let view: View = fit((['map', 'split', 'list'] as const).find((v) => v === askedView) ?? (mobile.matches ? restore?.view ?? 'list' : readPref()[device()]));
 
   function setView(v: View, save = true) {
@@ -403,7 +402,6 @@ export async function initWorld(root: HTMLElement) {
     $<HTMLSelectElement>('[data-studio-type]').value = f.studioType ?? '';
     const hireSw = document.querySelector<HTMLInputElement>('[data-hire]'); if (hireSw) hireSw.checked = !!f.forHire;
     $<HTMLInputElement>('[data-verified]').checked = f.verifiedOnly;
-    $<HTMLInputElement>('[data-inview]').checked = inView;
     $<HTMLSelectElement>('[data-sort]').value = sort;
     // Radio group: only the selected category is in the tab order; arrow keys move between them.
     root.querySelectorAll<HTMLElement>('[data-kind]').forEach((x) => { const on = x.dataset.kind === kind(); x.setAttribute('aria-checked', String(on)); x.tabIndex = on ? 0 : -1; });
@@ -484,9 +482,7 @@ export async function initWorld(root: HTMLElement) {
   }
   function renderChips() {
     const c: string[] = [];
-    // The city guide already names the place (and its photo is the way back out), so the chip only shows without it.
-    // The location pill beside the count already names the place (Bogo 2026-12-03: two pills saying Birmingham looked messy).
-    if (place && !guideMode() && $('[data-where-label]').textContent !== place.name) c.push(chipHtml('place', `Near ${place.name}`));
+    // The header above already names the place, so it is never a chip too.
     if (f.specialty) c.push(chipHtml('specialty', SPECIALTIES[f.specialty].plural));
     if (f.genre) c.push(chipHtml('genre', f.genre));
     if (f.studioType) c.push(chipHtml('studioType', { commercial: 'Recording studios', home: 'Home studios', remote: 'Remote services' }[f.studioType]));
@@ -499,7 +495,6 @@ export async function initWorld(root: HTMLElement) {
   chips.addEventListener('click', (e) => {
     const k = (e.target as Element).closest<HTMLElement>('[data-chip]')?.dataset.chip;
     if (!k) return;
-    if (k === 'place') clearPlace();
     if (k === 'specialty') f.specialty = '';
     if (k === 'genre') f.genre = '';
     if (k === 'studioType') f.studioType = '';
@@ -510,28 +505,34 @@ export async function initWorld(root: HTMLElement) {
     q.focus();
   });
 
-  function resetFilters() { f.specialty = ''; f.genre = ''; f.studioType = ''; f.verifiedOnly = false; f.forHire = false; sort = 'recommended'; inView = true; }
-  function resetAll() { resetFilters(); f.kinds = []; f.text = ''; q.value = ''; clearPlace(); changed(); }
-  /** Forget the searched city. When it was set, the globe also returns to the whole world so results widen again. */
-  function clearPlace() {
-    const had = !!place;
-    place = null; guideOff = false; reach = 0; reachAt = null; radiusOpen = false; map?.setPlace(null);
-    if (had && map && map.getZoom() >= 4) map.resetView();
-    if (had && !map) camera = null;
+  function resetFilters() { f.specialty = ''; f.genre = ''; f.studioType = ''; f.verifiedOnly = false; f.forHire = false; sort = 'recommended'; }
+  /** Everything typed or chosen goes; the city being looked at stays. */
+  function resetAll() { resetFilters(); f.kinds = []; f.text = ''; q.value = ''; area = null; clearReach(); changed(); }
+  /** Back to everybody. What was typed or filtered stays, and the city just left stays one tap away. */
+  function returnWorld() {
+    if (place) before = { name: place.name, lat: place.lat, lng: place.lng };
+    place = null; area = null; reach = 0; reachAt = null; radiusOpen = false; flying = 0;
+    map?.setPlace(null); map?.landmark.close();
+    if (map) map.resetView(); else camera = null;
+    flyOnBoot = false;
+    changed();
+    toTop();
   }
+  /** A new scope starts at its top. In List (and on phones) the page or the panel is what scrolls. */
+  function toTop() { for (const e of [panel, root, guide, results]) e.scrollTop = 0; }
   /** Something the visitor chose changed: sync controls and redraw with a gentle fade. */
-  function changed() { syncControls(); renderChips(); render(true, true); renderMyCities(); }
+  function changed() { page = PAGE; syncControls(); renderChips(); render(true, true); renderMyCities(); }
 
   // ---------- Results ----------
-  // While the camera is flying to a chosen city, the map's bounds are wherever the flight is (often the last city),
-  // so results follow the destination instead: everyone near it, as without a map. The map takes over when it lands.
-  let flying = 0;
+  // Lists follow the scope, never the camera (Bogo 2027-01-01: "panning the map should not unexpectedly replace the panel").
+  let flying = 0, page = PAGE;
   const flyTo = (p: { lat: number; lng: number }) => {
     if (!map) return;
     const mine = ++flying;
-    void map.flyToCity(p.lat, p.lng).then(() => { if (flying === mine) { flying = 0; render(false); } });
+    void map.flyToCity(p.lat, p.lng).then(() => { if (flying === mine) { flying = 0; frame(false); } });
   };
-  const inArea = () => !!map && inView && !flying && map.getZoom() >= 4;
+  const inBox = (b: [number, number, number, number], l: Listing) => hasPoint(l) && l.location.lat >= b[1] && l.location.lat <= b[3] && (b[0] <= b[2] ? l.location.lng >= b[0] && l.location.lng <= b[2] : l.location.lng >= b[0] || l.location.lng <= b[2]);
+  const mapBox = (): [number, number, number, number] => { const b = map!.getBounds(); return [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]; };
   const inReach = () => reach > 0 && !!reachAt;
   const dist = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => {
     const r = Math.PI / 180;
@@ -539,45 +540,28 @@ export async function initWorld(root: HTMLElement) {
   };
   const km = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => dist(a, b) * 6371;
   const metroOf = (l: Listing) => l.metro ?? { name: l.location.city.replace(/ area$/, ''), lat: l.location.lat, lng: l.location.lng };
-  /** Without a map (List view), a searched city still narrows results: members within NEAR_KM of it. */
-  const nearPlace = () => !!place && (!map || !!flying);
-
   function matching(): Listing[] { return ALL.filter((l) => matches(l, f)); }
   function visible(): Listing[] {
     let ls = matching();
     if (inReach()) {
       ls = ls.filter((l) => hasPoint(l) && km(reachAt!, l.location) <= reach).sort((a, b) => km(reachAt!, a.location) - km(reachAt!, b.location));
       return ls;
-    } else if (inArea()) {
-      const b = map!.getBounds();
-      ls = ls.filter((l) => hasPoint(l) && b.contains([l.location.lng, l.location.lat]));
-    } else if (nearPlace()) {
-      ls = ls.filter((l) => hasPoint(l) && km(place!, metroOf(l)) <= NEAR_KM);
-    }
+    } else if (area) ls = ls.filter((l) => inBox(area!, l));
+    else if (place) ls = ls.filter((l) => hasPoint(l) && km(place!, metroOf(l)) <= NEAR_KM);
+    const t = norm(f.text);
+    /** What was typed is in the name itself: those come before people who only match by role or city. */
+    const named = (l: Listing) => (!t ? 0 : norm(l.name).startsWith(t) ? 0 : norm(l.name).includes(t) ? 1 : 2);
     const score = (l: Listing) => (isVerified(l) ? 0 : 1);
     // Opus is about people: in a mixed list they come first, then groups, then studios (never paid placement).
     const rank = (l: Listing) => (l.kind === 'musician' ? 0 : l.kind === 'organization' ? 1 : 2);
     ls.sort((a, b) => {
+      if (named(a) !== named(b)) return named(a) - named(b);
       if (sort === 'name') return a.name.localeCompare(b.name);
-      if (sort === 'recent') return b.id.localeCompare(a.id);
+      if (sort === 'recent') return ((b as { joined?: number }).joined ?? 0) - ((a as { joined?: number }).joined ?? 0) || b.id.localeCompare(a.id);
       // Recommended: people first, verified first within each kind.
       return rank(a) - rank(b) || score(a) - score(b) || a.id.localeCompare(b.id);
     });
     return ls;
-  }
-
-  /** Cities with matching listings, nearest to the map centre (or searched city) first. */
-  function nearbyCities(ls: Listing[], limit = 3) {
-    const c = map ? map.getCenter() : place;
-    if (!c) return [];
-    const groups = new Map<string, { name: string; lat: number; lng: number; n: number }>();
-    for (const l of ls) {
-      if (!hasPoint(l)) continue;
-      const m = metroOf(l);
-      const g = groups.get(m.name) ?? groups.set(m.name, { name: m.name, lat: m.lat, lng: m.lng, n: 0 }).get(m.name)!;
-      g.n++;
-    }
-    return [...groups.values()].filter((g) => !place || g.name !== place.name).sort((a, b) => dist(c, a) - dist(c, b)).slice(0, limit);
   }
 
   let emptySig = '';
@@ -610,10 +594,14 @@ export async function initWorld(root: HTMLElement) {
     // rows (Bogo 2026-12-14: rows where they are functional, search results while typing among them).
     const portraits = phone.matches && !f.text && parts.length === 1 && parts[0].title === 'People';
     results.classList.toggle('is-portraits', portraits);
-    if (portraits) return `<ul class="pgrid" role="list">${ls.map((l) => portraitTile(l)).join('')}</ul>`;
+    // The newest people or places are drawn first and the rest on request, so a list of thousands opens as fast as one of ten.
+    const more = parts.some((p) => p.items.length > page) ? '<button type="button" class="btn-app btn-app--soft wp__more" data-more>Show more</button>' : '';
+    const draw = (items: Listing[]) => items.slice(0, page);
+    if (portraits) return `<ul class="pgrid" role="list">${draw(ls).map((l) => portraitTile(l, { place: true, shared })).join('')}</ul>${more}`;
+    const tiles = (items: Listing[]) => draw(items).map((l) => tileHtml(l, 'grid', shared)).join('');
     // Studios alone: owners still see that they can add theirs (Bogo 2026-12-03: "people need to know they can").
-    if (parts.length < 2) return (parts[0]?.title === 'Studios' ? '<p class="wp__sec wp__sec--solo"><a class="wp__sec-a" href="/business">List your studio</a></p>' : '') + ls.map((l) => tileHtml(l, 'grid')).join('');
-    return parts.map((p) => `<h3 class="wp__sec">${p.title}<span>${p.items.length}</span>${p.title === 'Studios' ? '<a class="wp__sec-a" href="/business">List your studio</a>' : ''}</h3>` + p.items.map((l) => tileHtml(l, 'grid')).join('')).join('');
+    if (parts.length < 2) return (parts[0]?.title === 'Studios' ? '<p class="wp__sec wp__sec--solo"><a class="wp__sec-a" href="/business">List your studio</a></p>' : '') + tiles(ls) + more;
+    return parts.map((p) => `<h3 class="wp__sec">${p.title}<span>${num(p.items.length)}</span>${p.title === 'Studios' ? '<a class="wp__sec-a" href="/business">List your studio</a>' : ''}</h3>` + tiles(p.items)).join('') + more;
   }
 
   let lastIds = '';
@@ -621,18 +609,30 @@ export async function initWorld(root: HTMLElement) {
   phone.addEventListener('change', () => { guideSig = ''; lastIds = ''; render(false); });
   function render(updateMap = true, animate = false) {
     if (!loaded) return;
-    empty.hidden = true;
-    quietBox.hidden = true;
+    empty.hidden = true; widen.hidden = true;
     if (loadError) {
-      results.innerHTML = ''; results.hidden = true;
+      results.innerHTML = ''; results.hidden = true; guide.hidden = true;
       count.textContent = '';
       showEmpty('We couldn’t load World.', 'Check your connection and try again.', [{ label: 'Try again', primary: true, run: () => { loaded = false; loadError = false; count.textContent = 'Loading World…'; empty.hidden = true; load(); } }]);
       return;
     }
+    drawScope();
     // The Collective in the list: where there is no map to stand on, or when it is what was asked for.
-    collectiveRow.hidden = !(f.text ? asksForCollective(f.text) : view === 'list' && !filterCount() && !f.kinds.length && (!place || (place.name === COLLECTIVE.founded.city && kmBetween(place, COLLECTIVE.founded) < 60)));
+    collectiveRow.hidden = !(f.text ? asksForCollective(f.text) : view === 'list' && !filterCount() && !f.kinds.length && (!place || (place.name === COLLECTIVE.founded.city && km(place, COLLECTIVE.founded) < 60)));
+    const all = matching();
+    if (updateMap) map?.setData(all);
+    writeUrl();
+    if (renderGuide()) {
+      // The guide stands in for the list: no plain results underneath, and none drawn for nobody to see.
+      results.hidden = true; results.innerHTML = ''; lastIds = '';
+      count.textContent = '';
+      if (active) cardOf(active)?.classList.add('is-active');
+      decorate(root);
+      frame(false);
+      return;
+    }
     const ls = visible();
-    const ids = ls.map((l) => l.id).join(',');
+    const ids = `${page}:${ls.map((l) => l.id).join(',')}`;
     if (ids !== lastIds || !results.firstElementChild || results.querySelector('.wt--skeleton')) {
       results.innerHTML = tilesHtml(ls);
       if (animate && !reduceMotion.matches) {
@@ -640,191 +640,198 @@ export async function initWorld(root: HTMLElement) {
       }
       lastIds = ids;
     }
-    if (active) results.querySelector(`[data-id="${CSS.escape(active)}"]`)?.classList.add('is-active');
+    if (active) cardOf(active)?.classList.add('is-active');
     decorate(root);
     results.hidden = ls.length === 0;
-    renderCards(ls);
-    if (renderGuide()) {
-      // The guide stands in for the list: no empty state, no plain results underneath.
-      results.hidden = true;
-      count.textContent = '';
-      if (updateMap) map?.setData(matching());
-      writeUrl();
-      return;
-    }
+    frame(false);
 
-    const where = inReach() ? `within ${miles()} mi${reachAt!.name !== 'here' ? ` of ${reachAt!.name}` : ''}` : inArea() ? (place ? `near ${place.name}` : 'in this area') : nearPlace() ? `near ${place!.name}` : 'worldwide';
-    count.textContent = ALL.length === 0 ? '' : ls.length ? `${tally(ls)} ${where}` : '';
-
+    const scoped = !!place || !!area || inReach();
+    const where = inReach() ? `within ${miles()} mi${reachAt!.name !== 'here' ? ` of ${reachAt!.name}` : ''}` : area ? 'in this area' : place ? `in ${place.name}` : 'worldwide';
+    count.textContent = ls.length ? `${tally(ls)} ${where}` : '';
     if (!collectiveRow.hidden && !ls.length && f.text) {
       // What was asked for is the row above: nothing here says that nothing was found.
       count.textContent = '';
     } else if (ALL.length === 0) {
-      showEmpty('World is just opening.', 'Members appear here as soon as they publish a profile.', [{ label: 'Create your profile', primary: true, run: () => (location.href = '/sign-up') }]);
+      showEmpty('Bring your people. Build your scene.', '', [member ? { label: 'Invite someone', primary: true, run: () => (location.href = '/account/invite') } : { label: 'Create your profile', primary: true, run: () => (location.href = '/sign-up') }]);
     } else if (!ls.length) {
-      const anywhere = matching();
-      const filtered = filterCount() > 0 || !!f.text || f.kinds.length > 0;
-      const pointed = place ? anywhere.filter(hasPoint) : [];
-      if (place && pointed.length && !inReach() && (!map || km(place, map.getCenter()) < 60)) {
-        // A place with nobody in it yet still answers: the nearest people and studios, closest first.
-        const at = place;
-        const nearest = pointed.sort((a, b) => km(at, a.location) - km(at, b.location)).slice(0, NEAREST_MAX);
-        results.innerHTML = tilesHtml(nearest); lastIds = '';
-        results.hidden = false; decorate(root);
-        count.textContent = filtered ? `No matches in ${place.name} yet. Nearest:` : 'Nearest to here';
-        if (!filtered) { quietBox.innerHTML = quietHtml(place.name, 0, place); void fillClocks(quietBox); quietBox.hidden = false; results.before(quietBox); }
-        empty.hidden = true;
-      } else if ((inArea() || nearPlace() || inReach()) && anywhere.length) {
-        const near = nearbyCities(anywhere);
-        showEmpty(nearPlace() ? `No matches near ${place!.name}.` : 'No matches in this area.', near.length ? 'There are matches nearby.' : '', [
-          { label: 'Expand search area', primary: true, run: () => { if (map) map.zoomOut(); else { clearPlace(); changed(); } } },
-          ...near.map((c) => ({ label: `${c.name} · ${c.n}`, run: () => goPlace({ name: c.name, lat: c.lat, lng: c.lng }) })),
-          ...(filtered ? [{ label: 'Clear filters', run: resetAll }] : []),
-        ]);
-      } else {
-        const bare = !f.text && filterCount() === 0;
-        showEmpty(bare ? 'Nothing here yet.' : 'No matches.', f.text ? `Nothing in World matches “${f.text}” yet.` : bare ? (kind() === 'studio' ? 'No studios are listed here yet. Run a studio, home studios included? List yours from the bar above.' : 'No one has published in this part of World yet. Join Opus to be the first.') : 'Try fewer filters.', [
-          { label: 'Clear filters', primary: true, run: resetAll },
-        ]);
-      }
+      const far = scoped && all.length ? { label: `Show ${num(all.length)} worldwide`, primary: true, run: returnWorld } : null;
+      const narrowed = filterCount() > 0 || !!f.text || f.kinds.length > 0;
+      const what = kind() === 'studio' ? 'studios' : f.specialty ? SPECIALTIES[f.specialty].plural.toLowerCase() : 'matches';
+      showEmpty(`No ${what} ${inReach() || area ? where : place ? `in ${place.name} yet` : 'yet'}.`, '', [
+        ...(far ? [far] : []),
+        ...(narrowed ? [{ label: f.text && !filterCount() && !f.kinds.length ? 'Clear search' : 'Clear filters', primary: !far, run: resetAll }] : []),
+      ]);
       if (view === 'map') root.setAttribute('data-results-open', '');
+    } else if (scoped && all.length > ls.length) {
+      // Searching a city never hides that there is more elsewhere.
+      widen.hidden = false; widen.querySelector('button')!.textContent = `Show all ${num(all.length)} worldwide`;
     }
     if (empty.hidden) emptySig = '';
-    if (updateMap) map?.setData(matching());
-    writeUrl();
+  }
+  /** Under a list that only covers part of the world: the same search, everywhere. */
+  const widen = document.createElement('p'); widen.className = 'wp__widen'; widen.hidden = true;
+  widen.innerHTML = '<button type="button" class="btn-app btn-app--soft" data-to-world></button>'; results.after(widen);
+  results.addEventListener('click', (e) => { if ((e.target as Element).closest('[data-more]')) { page += PAGE; render(false); } });
+  // Every way back to everybody: the header, Rest of World, and the line under a city's results.
+  root.addEventListener('click', (e) => {
+    const t = e.target as Element;
+    if (t.closest('[data-to-world]')) returnWorld();
+    else if (t.closest('[data-to-before]') && before) goPlace(before);
+    else if (t.closest('[data-area]')) { area = mapBox(); if (place) { before = { ...place }; place = null; map?.setPlace(null); } reach = 0; reachAt = null; areaBtn.hidden = true; changed(); toTop(); }
+  });
+  /** What belongs to the map itself rather than the panel: the strip of people on a phone, and the offer to search here. */
+  const areaBtn = $<HTMLButtonElement>('[data-area]');
+  function frame(byHand: boolean) {
+    renderCards();
+    if (byHand) areaBtn.hidden = mobile.matches || view === 'list' || !map || map.getZoom() < 4;
+    else if (!map || map.getZoom() < 4 || flying) areaBtn.hidden = true;
   }
 
-  // ---------- A quiet city ----------
-  // A city with few people (or none) never ends in a dead end (Bogo 2026-12-08): under whoever is there, real things
-  // to do from here: sessions running right now anywhere, the nearest cities that do have people, your own profile,
-  // and bringing someone in. Every number is a real count; nothing is invented to fill the space.
-  const QUIET_MAX = 6;
-  let liveTotal = 0;
-  const quietBox = document.createElement('div'); quietBox.hidden = true; results.after(quietBox);
-  function quietHtml(name: string, here: number, clock?: Town): string {
-    const at = place;
-    const group = (ls: Listing[]) => {
-      const m = new Map<string, { name: string; lat: number; lng: number; n: number }>();
-      for (const l of ls) { if (!hasPoint(l)) continue; const c = metroOf(l); (m.get(c.name) ?? m.set(c.name, { name: c.name, lat: c.lat, lng: c.lng, n: 0 }).get(c.name)!).n++; }
-      return [...m.values()].filter((c) => c.name !== name && at && km(at, c) > 5).sort((a, b) => km(at!, a) - km(at!, b)).slice(0, 3);
-    };
-    const real = group(ALL.filter((l) => !l.isSample)), cities = real.length ? real : group(ALL), sample = !real.length && cities.length > 0;
-    const row = (attrs: string, title: string, sub: string, lead = '') => `<li><${attrs} class="wq__row">${lead}<span class="wq__t"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></${attrs.split(' ')[0]}></li>`;
-    // One action (bring someone in), the real sessions that are live, and the nearest places with people. Nothing else.
-    const rows = [
-      liveTotal > 0 ? row('button type="button" data-quiet="sessions"', `${liveTotal.toLocaleString()} ${liveTotal === 1 ? 'session is' : 'sessions are'} live`, '', '<i class="live-dot" aria-hidden="true"></i>') : '',
-      ...cities.slice(0, 2).map((c, i) => row(`button type="button" data-quiet="city" data-i="${i}"`, c.name, `${c.n} on Opus${sample ? ' (sample)' : ''} · ${Math.round(km(at!, c) * 0.621).toLocaleString()} mi`)),
-      row('button type="button" data-quiet="share"', `Invite someone from ${name}`, ''),
-    ].filter(Boolean);
-    quietCities = cities;
-    return `<section class="wq" aria-label="More to do from ${esc(name)}"><h3>${esc(here ? `${name} is just getting started.` : `Nobody in ${name} yet.`)}</h3>${clock ? `<p class="ck" data-clock="full" data-at="${clock.lat},${clock.lng}"></p>` : ''}<ul role="list">${rows.join('')}</ul></section>`;
+  // ---------- The scope, said at the top of the panel ----------
+  let shared = new Set<string>(), pops: Population | null = null, scopeSig = '';
+  const scopeName = $('[data-scope-name]'), scopeLine = $('[data-scope-line]'), scopeUp = $('[data-scope-up]'), scopeBack = $<HTMLButtonElement>('[data-to-before]');
+  function drawScope() {
+    const local = !!place || !!area;
+    const sig = [place?.name, place?.lat, area?.join(), before?.name, pops?.world].join('|');
+    if (sig === scopeSig) return;
+    scopeSig = sig;
+    root.toggleAttribute('data-local', local);
+    scopeUp.hidden = !local;
+    scopeName.textContent = place ? place.name : area ? 'This area' : 'World';
+    if (place) {
+      const here = cityIn(pops, { ...place, id: cityFor(place)?.id });
+      scopeLine.innerHTML = [regionOf(place) ? `<span>${esc(regionOf(place))}</span>` : '', `<span class="wsc__ck"><b data-clock="time" data-at="${place.lat},${place.lng}"></b><span data-clock="apart" data-at="${place.lat},${place.lng}"></span></span>`, here?.n ? `<span>${POP_SHORT} ${num(here.n)}</span>` : ''].filter(Boolean).join('');
+      void fillClocks(scopeLine);
+    } else scopeLine.textContent = area ? '' : pops ? worldLine(pops) : '';
+    scopeBack.hidden = local || !before;
+    if (before) scopeBack.querySelector('span')!.textContent = before.name;
+    drawMenu();
   }
-  let quietCities: { name: string; lat: number; lng: number }[] = [];
-  root.addEventListener('click', (e) => {
-    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-quiet]');
+  const regionOf = (p: Spot) => {
+    const c = ownCity(p); if (c) return [c.region && regionName(c.region, c.country), c.countryName].filter(Boolean).join(', ');
+    const l = ALL.find((x) => hasPoint(x) && km(p, metroOf(x)) < 5)?.location;
+    return l ? [l.region && regionName(l.region, l.country), l.countryName ?? countryName(l.country)].filter(Boolean).join(', ') : '';
+  };
+  const same = (a: Spot | null | undefined, b: Spot | null | undefined) => !!a && !!b && km(a, b) < 5;
+
+  // ---------- Where World opens, and finding the city near you ----------
+  const menuEl = $('[data-scope-menu]');
+  function drawMenu() {
+    const box = menuEl.querySelector<HTMLElement>('.menu')!;
+    const row = (mode: string, label: string, sub: string, on: boolean) => `<button type="button" class="menu__row wsc__o" data-open-on="${mode}" aria-pressed="${on}"><span><b>${esc(label)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 12.5 4.2 4.2 8.800-9.400"/></svg></button>`;
+    const custom = pref.mode === 'city' ? pref.city! : null, offer = place && !same(place, home) && !same(place, custom) ? place : null;
+    box.innerHTML = (member ? '<p class="wsc__mh" id="wsc-mh">World opens on</p>'
+      + row('world', 'Worldwide', '', pref.mode === 'world')
+      + (home ? row('home', home.name, 'Your city', pref.mode === 'home') : '')
+      + row('last', 'Last city explored', '', pref.mode === 'last')
+      + (custom ? row('kept', custom.name, '', true) : '')
+      + (offer ? row('city', `Set ${offer.name} as default`, '', false) : '') + '<hr />' : '')
+      + '<button type="button" class="menu__row" data-near-me>Find the city near me</button>';
+  }
+  const toast = (m: string, error = false) => (window as unknown as { opusToast?: (m: string, o?: { error?: boolean }) => void }).opusToast?.(m, error ? { error } : undefined);
+  menuEl.addEventListener('click', async (e) => {
+    const t = e.target as Element, b = t.closest<HTMLElement>('[data-open-on]');
+    if (t.closest('[data-near-me]')) { menuEl.removeAttribute('open'); nearMe(); return; }
     if (!b) return;
-    if (b.dataset.quiet === 'sessions') window.dispatchEvent(new CustomEvent('opus:sessions', { detail: true }));
-    else if (b.dataset.quiet === 'city') { const c = quietCities[Number(b.dataset.i)]; if (c) goPlace(c); }
-    else if (b.dataset.quiet === 'share') {
-      const url = location.origin + '/';
-      if (navigator.share) void navigator.share({ title: 'Opus Collective', url }).catch(() => undefined);
-      else void navigator.clipboard?.writeText(url).then(() => (window as unknown as { opusToast?: (m: string) => void }).opusToast?.('Link copied')).catch(() => undefined);
-    }
+    menuEl.removeAttribute('open');
+    const mode = b.dataset.openOn!, was = pref;
+    if (mode === 'kept') return;
+    pref = mode === 'city' && place ? { mode: 'city', city: { name: place.name, lat: place.lat, lng: place.lng } } : cleanDefault({ mode });
+    drawMenu();
+    const r = await fetch('/api/world-default', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(pref) }).catch(() => null);
+    if (!r?.ok) { pref = was; drawMenu(); toast('That didn’t save. Try again.', true); return; }
+    keepJson(OPEN_KEY, { pref, home });
+    toast(pref.mode === 'world' ? 'World opens worldwide' : pref.mode === 'last' ? 'World opens on the last city you explored' : `World opens on ${(pref.mode === 'home' ? home : pref.city)?.name}`);
   });
-  window.addEventListener('opus:live-total', (e) => {
-    const n = Number((e as CustomEvent<number>).detail) || 0;
-    if (n === liveTotal) return;
-    liveTotal = n;
-    if (root.querySelector('.wq')) { guideSig = ''; render(false); }
-  });
+  /** Asked only now, after the tap. The position stays in this page: only the nearest city is used. */
+  function nearMe() {
+    if (!('geolocation' in navigator)) { toast('Location isn’t available in this browser. Search for your city.', true); return; }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const near = nearestCity(CITIES, { lat: pos.coords.latitude, lng: pos.coords.longitude });
+        if (near && near.km < 1500) { goPlace(near.city); void newTerritory(near.city); } else toast('There’s no city near you on Opus yet. Search for one.', true);
+      },
+      () => toast('Location is off. Search for your city.', true),
+      { enableHighAccuracy: false, timeout: 12000, maximumAge: 10 * 60 * 1000 },
+    );
+  }
+  drawMenu();
 
   // ---------- City guide ----------
-  /** A place is chosen and nothing else narrows it: show the place as an editorial guide. */
-  const guideMode = () => !!place && !reach && !guideOff && !f.text && !f.kinds.length && filterCount() === 0;
+  /** Nothing narrows the scope: it is shown as shelves (a city, or the whole world) instead of a list. */
+  const guideMode = () => !reach && !area && !f.text && !f.kinds.length && filterCount() === 0 && ALL.length > 0;
   let guideSig = '';
   let guideShelves: Shelf[] = [];
   /** The followable city for a place: a metro World knows (its id is what follows and events use). */
   const cityFor = (p: Town) => { const c = ownCity(p); return c ? { id: metroId(c), slug: citySlug(c.name), city: c } : null; };
+  const CHEV = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+  /** One row of people or places. Its name is the way to all of them when there are more than it shows. */
+  function shelfHtml(sh: Shelf, i: number, go = `data-shelf="${i}"`): string {
+    // Phones and tablets: a person shelf is a row of portraits (Bogo 2026-12-14).
+    const person = sh.filter.kind === 'musician', ptr = phone.matches && person, roles = !sh.filter.specialty, here = sh.key === 'rest' ? undefined : place?.name;
+    const row = ptr ? portraitRowHtml(sh.items.map((l) => portraitTile(l, { line: roles, place: true, shared, here })), { key: sh.key, label: sh.title })
+      : `<div class="wg__row" role="list" data-guide-row data-prow="${sh.key}">${sh.items.map((l) => tileHtml(l, 'grid', shared, here)).join('')}</div>`;
+    const open = go !== `data-shelf="${i}"` || sh.total > sh.items.length || sh.total > 3;
+    const title = open ? `<button type="button" class="wg__go" ${go} aria-label="${esc(sh.title)}, see all">${esc(sh.title)}${CHEV}</button>` : esc(sh.title);
+    return `<section class="wg__shelf${ptr ? ' wg__shelf--ptr' : ''}" style="--i:${Math.min(i, 4)}" aria-labelledby="wg-s${i}"><div class="wg__shead"><h3 id="wg-s${i}">${title}</h3></div><div class="wg__rowwrap">${row}</div></section>`;
+  }
+  /** Few people yet: the one thing that changes it. Never "nobody here", never a count of zero. */
+  const inviteHtml = () => `<section class="wgi"><div><h3>Bring your people.</h3><p>Build your scene.</p></div><a class="btn-app btn-app--soft" href="${member ? '/account/invite' : '/sign-up'}">${member ? 'Invite' : 'Join Opus'}</a></section>`;
   function renderGuide(): boolean {
     if (!guideMode()) { guide.hidden = true; guideSig = ''; showCityTop(false); return false; }
-    const g = cityGuide(ALL, place!);
-    const known = cityFor(place!);
-    const ed = guideFor(known?.slug);
-    // A city with an editorial guide always shows it, even before anyone there has published a profile.
-    if (!g.shelves.length && !ed) { guide.hidden = true; guideSig = ''; showCityTop(false); return false; }
-    const sig = `${place!.name}|${place!.lat}|${g.total}`;
+    const sig = place ? `${place.name}|${place.lat}` : 'world';
     if (sig !== guideSig) {
       guideSig = sig;
-      guideShelves = g.shelves;
-      const region = ed?.region ?? (known ? [known.city.region, known.city.countryName].filter(Boolean).join(', ') : '');
-      guide.innerHTML = cityGuideHeader(g, { at: place!, region, entry: ed, followId: known?.id })
+      const g = place ? cityGuide(ALL, place) : null;
+      const known = place ? cityFor(place) : null;
+      const ed = guideFor(known?.slug);
+      const here = place ? inPlace(ALL, place) : [];
+      const rest = place ? restOfWorld(ALL, new Set(here.map((l) => l.id))) : [];
+      guideShelves = g ? g.shelves : worldwide(ALL);
+      const few = place ? g!.musicians < SMALL : ALL.filter((l) => l.kind === 'musician').length < SMALL_WORLD;
+      guide.setAttribute('aria-label', place ? place.name : 'World');
+      guide.innerHTML = (g && place ? cityGuideHeader(g, { at: place, region: ed?.region ?? regionOf(place), entry: ed, followId: known?.id }) : '')
         + (known ? `<section class="wg__shelf wg__events" data-guide-events="${esc(known.id)}" aria-labelledby="wg-ev" hidden><div class="wg__shead"><h3 id="wg-ev">What’s Happening</h3><a class="wg__all" href="/future?tab=our">All events</a></div><div class="wg-ev" role="list"></div></section>` : '')
-        + g.shelves.map((sh, i) => {
-          // Phones and tablets: a person shelf is a row of portraits (Bogo 2026-12-14); "See all" only when more than fit.
-          const ptr = phone.matches && sh.filter.kind === 'musician';
-          const all = sh.total > 2 ? `<button type="button" class="wg__all" data-shelf="${i}"${ptr ? ` aria-label="See all ${sh.total} ${esc(sh.title)}"` : ''}>See all${ptr ? '' : ' ' + sh.total}</button>` : '';
-          const row = ptr ? portraitRowHtml(sh.items.map((l) => portraitTile(l)), { key: sh.key, label: sh.title })
-            : `<div class="wg__row" role="list" data-guide-row>${sh.items.map((l) => tileHtml(l, 'grid')).join('')}</div>`;
-          return `<section class="wg__shelf${ptr ? ' wg__shelf--ptr' : ''}" style="--i:${i}" aria-labelledby="wg-s${i}">
-  <div class="wg__shead"><h3 id="wg-s${i}">${esc(sh.title)}</h3>${all}</div>
-  <div class="wg__rowwrap">${row}</div>
-</section>`;
-        }).join('')
-        + (g.total >= QUIET_MAX ? `<button type="button" class="wg__everyone" data-guide-list>See everyone in ${esc(g.name)} as a list</button>` : quietHtml(g.name, g.total));
+        + guideShelves.map((sh, i) => shelfHtml(sh, i)).join('')
+        + (few ? inviteHtml() : '')
+        + (rest.length ? shelfHtml({ key: 'rest', title: 'Rest of World', items: rest, total: ALL.length, filter: { kind: 'musician' } }, guideShelves.length, 'data-to-world') : '');
       if (motion() === 'fluid') { guide.classList.remove('is-entering'); void guide.offsetWidth; guide.classList.add('is-entering'); }
-      initFollowButtons(guide);
-      void fillClocks(guide);
-      cityHead = guide.querySelector<HTMLElement>('.wg__head'); cityShut = false;
-      if (cityHead) {
-        cityHead.remove();
-        const x = document.createElement('button'); x.type = 'button'; x.className = 'wg__x'; x.setAttribute('aria-label', 'Hide the city card'); x.textContent = '×';
-        x.addEventListener('click', () => { cityShut = true; placeCityCard(); });
-        cityHead.append(x);
-      }
-      void fillScore(sig, place!);
       guide.querySelectorAll<HTMLElement>('[data-guide-row]').forEach(swipeRow);
-      if (known) loadHappening(known.id);
-      void loadCityPins(known?.slug ?? null, place!, sig);
+      if (g && place) {
+        initFollowButtons(guide);
+        void fillClocks(guide);
+        cityHead = guide.querySelector<HTMLElement>('.wg__head'); cityShut = false;
+        if (cityHead) {
+          cityHead.remove();
+          const x = document.createElement('button'); x.type = 'button'; x.className = 'wg__x'; x.setAttribute('aria-label', 'Hide the city card'); x.textContent = '×';
+          x.addEventListener('click', () => { cityShut = true; placeCityCard(); });
+          cityHead.append(x);
+        }
+        cityPids = here.filter((l) => l.kind === 'musician').map((l) => l.id); cityStudios = g.studios; drawNow();
+        fillPopulation(place, known?.id);
+        if (known) loadHappening(known.id);
+        void loadCityPins(known?.slug ?? null, place, sig);
+      } else showCityTop(false);
     }
     guide.hidden = false;
     placeCityCard();
     return true;
   }
-  // ---------- Opus score ----------
-  /** The people a city's score counts: published professionals within AREA_KM. Preview samples count only when nobody real is there, and say so. */
-  function scoreMembers(p: { lat: number; lng: number }) {
-    const here = inPlace(ALL, { name: '', ...p }, AREA_KM).filter((l) => l.kind === 'musician');
-    const real = here.filter((l) => !l.isSample).length;
-    return real ? { n: real, sample: false } : { n: here.length, sample: here.length > 0 };
+  // ---------- Opus Population ----------
+  /** Who the card's quiet line counts as online: the people listed here whose dot this viewer already sees. */
+  let cityPids: string[] = [], cityStudios = 0;
+  function drawNow() {
+    const el = cityHead?.querySelector<HTMLElement>('[data-now]');
+    if (el) el.textContent = nowLine({ online: onlineAmong(cityPids), studios: cityStudios });
   }
-  /** The city card's Population: the city itself, inside its own boundary (`cityPeople`), never a sum of the towns around it. */
-  async function fillScore(sig: string, p: { id?: string; kind?: string; name: string; lat: number; lng: number }) {
-    // A suburb or borough from Opus's own list has no reliable match among the towns (no names there): say nothing.
-    const pop = p.kind === 'locality' ? null : await cityPopulation(p.lat, p.lng, !!p.id?.startsWith('g.'));
-    const box = cityHead?.querySelector<HTMLElement>('[data-score-popbox]');
-    if (!pop || !box || sig !== guideSig) return;
-    const el = box.querySelector<HTMLElement>('[data-score-pop]')!;
-    el.textContent = compact(pop);
-    box.title = `${pop.toLocaleString('en-US')} people live in ${p.name} itself, not counting the towns around it. Source: GeoNames and national statistics.`;
+  function fillPopulation(p: { id?: string; lat: number; lng: number }, id?: string) {
+    const all = pops, box = cityHead?.querySelector<HTMLElement>('[data-pop]');
+    if (!box) return;
+    if (!all) { box.hidden = true; return; }
     box.hidden = false;
-  }
-  /** The map's territory: one glow per city with people, by score level. Cities are the points members are listed under. */
-  let territory: TerritoryPin[] = [];
-  async function loadTerritory() {
-    const pts = new Map<string, { lat: number; lng: number; n: number }>();
-    for (const l of ALL) {
-      if (l.kind !== 'musician' || l.onMap === false || !hasPoint(l)) continue;
-      const c = l.metro ?? l.location, k = `${c.lat.toFixed(2)},${c.lng.toFixed(2)}`;
-      const o = pts.get(k); if (o) o.n++; else pts.set(k, { lat: c.lat, lng: c.lng, n: 1 });
-    }
-    const top = [...pts.values()].sort((a, b) => b.n - a.n).slice(0, 300);
-    const out: TerritoryPin[] = [];
-    await Promise.all(top.map(async (c) => {
-      const pop = await populationAround(c.lat, c.lng);
-      const sc = pop ? score(scoreMembers(c).n, pop) : null;
-      if (sc && sc.members) out.push({ lat: c.lat, lng: c.lng, level: sc.level });
-    }));
-    territory = out; map?.setTerritory(territory);
+    const w = popWords(cityIn(all, { id: id ?? p.id, lat: p.lat, lng: p.lng })?.n ?? 0);
+    box.querySelector('[data-pop-n]')!.textContent = w.n; box.querySelector('[data-pop-l]')!.textContent = w.label; box.querySelector('[data-pop-s]')!.textContent = w.short;
+    box.classList.toggle('is-none', !w.n);
   }
 
   /** Every shelf is one row that runs past the edge (Bogo 2026-11-30). Touch and trackpads swipe it; a mouse gets two quiet arrows. */
@@ -873,12 +880,12 @@ export async function initWorld(root: HTMLElement) {
       f.kinds = sh.filter.kind ? [sh.filter.kind] : [];
       f.specialty = sh.filter.specialty ?? '';
       f.forHire = HIRE_ENABLED && !!sh.filter.hire;
+      if (sh.key === 'recent') sort = 'recent';
       changed();
       // Phones: the collection opens under World's own search, so it can be searched straight away.
       (phone.matches ? root.querySelector<HTMLElement>('.wp__search') ?? results : results).scrollIntoView?.({ block: 'start' });
       return;
     }
-    if (t.closest('[data-guide-list]')) { guideOff = true; changed(); }
   });
 
   // ---------- My Cities ----------
@@ -891,7 +898,7 @@ export async function initWorld(root: HTMLElement) {
   }
   function renderMyCities() {
     const list = myIds.map((id) => AREA_BY_ID.get(id)).filter((p): p is NonNullable<typeof p> => !!p);
-    myEl.hidden = !loaded || !list.length || !!place;
+    myEl.hidden = !loaded || !list.length || !!place || !!area;
     if (myEl.hidden) return;
     myEl.innerHTML = `<span class="wmy__label">My Cities</span>${list.map((p) => `<button type="button" class="wmy__city" data-my="${esc(p.id)}">${esc(p.name)}</button>`).join('')}<a class="wmy__all" href="/world/cities">All</a>`;
   }
@@ -904,8 +911,10 @@ export async function initWorld(root: HTMLElement) {
 
   // ---------- Cards over the map ----------
   let cardIds = '';
-  function renderCards(ls: Listing[]) {
-    const show = mobile.matches && view === 'map' && !!map && inArea() && ls.length > 0;
+  function renderCards() {
+    const box = mobile.matches && view === 'map' && map && !flying && map.getZoom() >= 4 ? mapBox() : null;
+    const ls = box ? matching().filter((l) => inBox(box, l)) : [];
+    const show = ls.length > 0;
     root.classList.toggle('has-cards', show);
     cards.hidden = !show;
     if (!show) { cardIds = ''; return; }
@@ -970,7 +979,6 @@ export async function initWorld(root: HTMLElement) {
   document.querySelector<HTMLInputElement>('[data-hire]')?.addEventListener('change', (e) => { f.forHire = (e.target as HTMLInputElement).checked; changed(); });
   $<HTMLInputElement>('[data-verified]').addEventListener('change', (e) => { f.verifiedOnly = (e.target as HTMLInputElement).checked; changed(); });
   $<HTMLSelectElement>('[data-sort]').addEventListener('change', (e) => { sort = (e.target as HTMLSelectElement).value; changed(); });
-  $<HTMLInputElement>('[data-inview]').addEventListener('change', (e) => { inView = (e.target as HTMLInputElement).checked; changed(); });
   $('[data-reset]').addEventListener('click', () => { resetFilters(); changed(); });
 
   // ---------- Universal search ----------
@@ -982,9 +990,11 @@ export async function initWorld(root: HTMLElement) {
     genre: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>',
     listing: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/></svg>',
   };
-  const KIND_LABEL: Record<Suggestion['type'], string> = { place: 'Place', specialty: 'Specialty', genre: 'Genre', listing: 'Profile' };
+  const KIND_LABEL: Record<Suggestion['type'], string> = { place: 'City', specialty: 'Role', genre: 'Genre', listing: 'Profile' };
   function closeSuggest() { sug.hidden = true; q.setAttribute('aria-expanded', 'false'); q.removeAttribute('aria-activedescendant'); sugIndex = -1; }
   const townDetail = (t: { region: string; country: string }) => [t.region, countryName(t.country)].filter(Boolean).join(', ');
+  // The same number the city's card says, and none at all until it is known.
+  const popLine = (c: { lat: number; lng: number }) => { const x = cityIn(pops, c); return x ? `${POP_SHORT} ${num(x.n)}` : ''; };
   function openSuggest() {
     const typed = q.value;
     drawSuggest(loaded ? suggest(typed, ALL, PLACES) : []);
@@ -1001,7 +1011,7 @@ export async function initWorld(root: HTMLElement) {
     sugItems = items;
     if (!sugItems.length) { closeSuggest(); return; }
     sug.innerHTML = sugItems.map((s, i) => {
-      const detail = s.type === 'place' ? `${s.detail}${s.count ? ` · ${s.count} on Opus` : ''}` : s.type === 'listing' ? s.detail : `${s.count} on Opus`;
+      const detail = s.type === 'place' ? [s.detail, popLine(s)].filter(Boolean).join(' · ') : s.type === 'listing' ? s.detail : `${s.count} on Opus`;
       return `<li id="w-sg-${i}" role="option" aria-selected="false" data-i="${i}"><span class="wp__sg-ic">${ICON[s.type]}</span><span class="wp__sg-tx"><b>${esc(s.label)}</b><small>${esc(detail)}</small></span><em${s.type === 'place' ? ` data-clock="time" data-at="${s.lat},${s.lng}"` : ''}>${KIND_LABEL[s.type]}</em></li>`;
     }).join('');
     void fillClocks(sug);
@@ -1021,8 +1031,7 @@ export async function initWorld(root: HTMLElement) {
     if (s.type === 'specialty') { f.kinds = ['musician']; f.specialty = s.value; }
     if (s.type === 'genre') { f.kinds = ['musician']; f.genre = s.value; }
     if (s.type === 'listing') {
-      // Show that one listing wherever it is: widen to worldwide, then open its preview.
-      clearPlace(); resetFilters(); f.kinds = [];
+      // One person or studio, wherever they are: their card opens over the city being looked at, which stays as it was.
       changed(); select(s.id, 'search'); return;
     }
     changed();
@@ -1032,7 +1041,7 @@ export async function initWorld(root: HTMLElement) {
     $<HTMLButtonElement>('[data-clear-q]').hidden = !q.value;
     openSuggest();
     clearTimeout(qt);
-    qt = window.setTimeout(() => { f.text = q.value.trim(); render(true, true); }, 160);
+    qt = window.setTimeout(() => { f.text = q.value.trim(); page = PAGE; render(true, true); }, 160);
   });
   q.addEventListener('focus', () => { if (mobile.matches && view === 'map' && sheet !== 'full') setSheet('full'); if (q.value) openSuggest(); });
   q.addEventListener('keydown', (e) => {
@@ -1060,24 +1069,26 @@ export async function initWorld(root: HTMLElement) {
   q.addEventListener('blur', () => setTimeout(closeSuggest, 120));
   $('[data-clear-q]').addEventListener('click', () => { q.value = ''; f.text = ''; closeSuggest(); changed(); q.focus(); });
 
-  // A place: the globe turns to the city, marks it, and results follow the map. In List view the
-  // same choice filters to members near the city, and the map picks it up when you switch back.
+  // A city: the globe turns to it and marks it, and the panel becomes that city. With no map (List) the panel changes and
+  // the map picks it up when it is opened.
   function goPlace(p: { name: string; lat: number; lng: number }, openSheet = true) {
     rememberTown(p);
     map?.landmark.close();
-    place = p; inView = true; guideOff = false; reach = 0; reachAt = null; radiusOpen = false;
+    place = { name: p.name, lat: p.lat, lng: p.lng }; area = null; before = null; reach = 0; reachAt = null; radiusOpen = false; areaBtn.hidden = true;
+    keepJson(LAST_KEY, place);
     // The sheet opens first, so the camera frames the city in the map that stays visible above it.
     if (openSheet && mobile.matches && view === 'map') setSheet('half');
     if (map) { map.setPlace(p); flyTo(p); revealAfterArrival(); }
     else { camera = { center: [p.lng, p.lat], zoom: 10.2 }; flyOnBoot = true; }
     changed();
+    toTop();
   }
 
   // ---------- Selection and previews (card ↔ marker ↔ preview) ----------
-  const cardOf = (id: string) => results.querySelector<HTMLElement>(`:is(.wt, .ptr)[data-id="${CSS.escape(id)}"]`);
+  const cardOf = (id: string) => (results.hidden ? guide : results).querySelector<HTMLElement>(`:is(.wt, .ptr)[data-id="${CSS.escape(id)}"]`);
   function markActive(id: string | null) {
     active = id;
-    results.querySelectorAll(':is(.wt, .ptr).is-active').forEach((x) => x.classList.remove('is-active'));
+    root.querySelectorAll('.world__panel :is(.wt, .ptr).is-active').forEach((x) => x.classList.remove('is-active'));
     if (id) cardOf(id)?.classList.add('is-active');
     track.querySelectorAll('.wt.is-active').forEach((x) => x.classList.remove('is-active'));
     if (id) track.querySelector(`.wt[data-id="${CSS.escape(id)}"]`)?.classList.add('is-active');
@@ -1088,25 +1099,14 @@ export async function initWorld(root: HTMLElement) {
     markActive(id);
     const l = byId.get(id);
     if (from === 'map') { cardOf(id)?.scrollIntoView({ block: 'nearest', behavior: glide() }); showCard(id); }
-    // Keep the visitor's map position; only pan if the marker is off screen.
-    if (from !== 'map' && l && map) { if (from === 'search') map.flyToListing(l); else map.ensureVisible(l); }
+    // From far out the globe turns to them. Once a city is open the map stays where it is, so closing the card is exactly
+    // the place it was opened from, and someone across the world never drags the map away.
+    if (from !== 'map' && l && map && map.getZoom() < 4) map.ensureVisible(l);
     openPreview(id);
   }
   results.addEventListener('click', (e) => {
     const c = (e.target as Element).closest<HTMLElement>('.wt[data-id], .ptr[data-id]');
     if (c) select(c.dataset.id!, 'card');
-  });
-  // People in "New in <city>" and "People to meet" are links to the profile (so they still work in a new tab), but a plain
-  // tap opens the same card as everywhere else in World, at every width (QA D9: it jumped straight to the profile).
-  root.querySelector<HTMLElement>('.world__panel')?.addEventListener('click', (e) => {
-    const me = e as MouseEvent;
-    if (me.defaultPrevented || me.button !== 0 || me.metaKey || me.ctrlKey || me.shiftKey || me.altKey) return;
-    const t = e.target as Element;
-    const person = t.closest<HTMLElement>('.wh__on [data-pid]');
-    const link = t.closest<HTMLAnchorElement>('a[href]');
-    if (!person || !link || !person.contains(link) || t.closest('button')) return;
-    e.preventDefault();
-    select(person.dataset.pid!, 'card');
   });
   // Warm the profile while the finger is still down (and on a short mouse hover), so the card usually opens complete.
   const warmFrom = (e: Event) => { const c = (e.target as Element).closest<HTMLElement>('.wt[data-id], .ptr[data-id]'); if (c) warmPreview(c.dataset.id!); };
@@ -1115,9 +1115,12 @@ export async function initWorld(root: HTMLElement) {
   track.addEventListener('pointerdown', warmFrom);
   let hoverWarm = 0;
   results.addEventListener('pointerover', (e) => { clearTimeout(hoverWarm); if ((e as PointerEvent).pointerType === 'mouse') hoverWarm = window.setTimeout(() => warmFrom(e), 120); });
-  results.addEventListener('pointerover', (e) => { const c = (e.target as Element).closest<HTMLElement>('.wt'); map?.setHover(c?.dataset.id ?? null); });
-  results.addEventListener('pointerleave', () => map?.setHover(null));
-  results.addEventListener('focusin', (e) => { const c = (e.target as Element).closest<HTMLElement>('.wt'); map?.setHover(c?.dataset.id ?? null); });
+  // Pointing at someone lights up where they are. It never moves the map.
+  for (const box of [results, guide]) {
+    const light = (e: Event) => map?.setHover((e.target as Element).closest<HTMLElement>('.wt[data-id]')?.dataset.id ?? null);
+    box.addEventListener('pointerover', light); box.addEventListener('focusin', light);
+    box.addEventListener('pointerleave', () => map?.setHover(null));
+  }
 
   let pvToken = 0;
   let pvListing: Listing | null = null;
@@ -1569,56 +1572,10 @@ export async function initWorld(root: HTMLElement) {
     const n = { musician: 0, studio: 0, organization: 0 };
     for (const l of ls) n[l.kind]++;
     const plural = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
-    return [n.musician && plural(n.musician, 'professional', 'professionals'), n.studio && plural(n.studio, 'studio', 'studios'),
+    return [n.musician && plural(n.musician, 'creative', 'creatives'), n.studio && plural(n.studio, 'studio', 'studios'),
       n.organization && plural(n.organization, 'group', 'groups')].filter(Boolean).join(' · ');
   }
 
-  // ---------- The entrance question ----------
-  const whereEl = $('[data-where]');
-  const whereNote = $('[data-where-note]');
-  const whereForm = $<HTMLFormElement>('[data-where-form]');
-  const whereQ = $<HTMLInputElement>('[data-where-q]');
-  const whereList = $<HTMLUListElement>('[data-where-list]');
-  const whereCityBtn = $<HTMLButtonElement>('[data-where-city]');
-  const whereBtns = () => root.querySelectorAll<HTMLButtonElement>('[data-where-opts] button');
-  const whereLabel = () => { $('[data-where-label]').textContent = from?.mode === 'city' ? from.name : 'Worldwide'; renderChips(); };
-  whereLabel();
-
-  function showWhere() {
-    root.dataset.entry = 'ask';
-    whereEl.hidden = false;
-    whereNote.textContent = '';
-    whereForm.hidden = true; whereCityBtn.setAttribute('aria-expanded', 'false');
-    whereQ.value = ''; cityOpts = []; cityAt = -1; whereList.hidden = true; whereList.innerHTML = '';
-    whereBtns().forEach((b) => (b.disabled = false));
-    if (!reduceMotion.matches) { whereEl.classList.remove('is-in'); void whereEl.offsetWidth; }
-    whereEl.classList.add('is-in');
-    if (mobile.matches) setSheet('peek');
-    requestAnimationFrame(() => $<HTMLElement>('#wx-title').focus({ preventScroll: true }));
-  }
-  /** An answer: remember it (a city name or "worldwide", nothing else), then open World there. */
-  function answer(next: From, p?: { name: string; lat: number; lng: number }) {
-    if (p) rememberTown(p);
-    from = next; saveFrom(next); whereLabel();
-    whereEl.classList.remove('is-in');
-    setTimeout(() => { whereEl.hidden = true; }, reduceMotion.matches ? 0 : 380);
-    // A city: the directory and controls stay hidden until the camera has settled on it (see goPlace).
-    if (next.mode === 'city' && p && map) root.dataset.entry = 'arrive'; else delete root.dataset.entry;
-    if (next.mode === 'city' && p) { map?.release(false); preparing().then(() => goPlace(p)); }
-    else { map?.release(true); if (place) { clearPlace(); changed(); } }
-    requestAnimationFrame(() => map?.resize());
-  }
-  /** "Preparing your world": a moment on the chosen answer before the zoom into the city begins. */
-  function preparing(): Promise<void> {
-    if (reduceMotion.matches) return Promise.resolve();
-    const el = document.createElement('p');
-    el.className = 'opus-prep'; el.setAttribute('role', 'status'); el.textContent = 'Preparing your world';
-    document.body.append(el);
-    requestAnimationFrame(() => el.classList.add('is-in'));
-    return new Promise((res) => setTimeout(() => {
-      el.classList.add('is-out'); setTimeout(() => el.remove(), 600); res();
-    }, 1100));
-  }
   /**
    * New territory: a signed-in member shared their location and the nearest Opus city isn't their home city.
    * Only the city is used, and nothing is saved unless they press a button. Copy is working copy.
@@ -1653,99 +1610,6 @@ export async function initWorld(root: HTMLElement) {
     // After the camera has settled on the city.
     setTimeout(() => el.classList.add('is-in'), reduceMotion.matches ? 0 : 2600);
   }
-  $('[data-where-open]').addEventListener('click', showWhere);
-  $('[data-where-world]').addEventListener('click', () => answer({ mode: 'world' }));
-  $('[data-where-me]').addEventListener('click', () => {
-    if (!('geolocation' in navigator)) { whereNote.textContent = 'Location isn’t available in this browser. Enter a city or explore worldwide.'; return; }
-    whereNote.textContent = 'Finding where you are…';
-    whereBtns().forEach((b) => (b.disabled = true));
-    // Asked only now, after the tap. The position stays in this page: only the nearest city is kept.
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const near = nearestCity(CITIES, { lat: pos.coords.latitude, lng: pos.coords.longitude });
-        if (near && near.km < 1500) { answer({ mode: 'city', name: near.city.name }, near.city); newTerritory(near.city); }
-        else { whereBtns().forEach((b) => (b.disabled = false)); whereNote.textContent = 'There’s no Opus city near you yet. Enter a city or explore worldwide.'; }
-      },
-      () => { whereBtns().forEach((b) => (b.disabled = false)); whereNote.textContent = 'Location is off. Enter a city or explore worldwide.'; },
-      { enableHighAccuracy: false, timeout: 12000, maximumAge: 10 * 60 * 1000 },
-    );
-  });
-
-  // Enter a city: cities and regions from the gazetteer plus every place Opus members are in.
-  /** metro: a suburb or neighbouring city belongs to a metro area, and World opens that area (Hoover → Birmingham). */
-  type CityOpt = { name: string; sub: string; lat: number; lng: number; metro?: { name: string; lat: number; lng: number } };
-  function cityOptions(text: string): CityOpt[] {
-    const t = norm(text);
-    if (!t) return [];
-    const seen = new Set<string>();
-    const out: CityOpt[] = [];
-    const add = (o: CityOpt, hay: string[]) => {
-      if (seen.has(o.name) || !hay.some((h) => norm(h).startsWith(t) || norm(h).includes(` ${t}`))) return;
-      seen.add(o.name); out.push(o);
-    };
-    for (const c of CITIES) add({ name: c.name, sub: [c.region, c.countryName].filter(Boolean).join(', '), lat: c.lat, lng: c.lng }, [c.name, c.region ?? '', c.countryName, ...(c.aliases ?? [])]);
-    for (const p of AREAS) {
-      if (p.kind !== 'locality') continue;
-      const m = AREA_BY_ID.get(p.metroId);
-      if (!m) continue;
-      add({ name: p.name, sub: `${m.name} area${m.region ? `, ${m.region}` : ''}`, lat: p.lat, lng: p.lng, metro: { name: m.name, lat: m.lat, lng: m.lng } }, [p.name]);
-    }
-    for (const p of PLACES) add({ name: p.name, sub: '', lat: p.lat, lng: p.lng }, [p.name]);
-    return out.slice(0, 6);
-  }
-  let cityOpts: CityOpt[] = [];
-  let cityAt = -1;
-  function drawCities() {
-    whereList.innerHTML = cityOpts.map((o, i) => `<li role="option" id="wx-o${i}" data-i="${i}" aria-selected="${i === cityAt}"><b>${esc(o.name)}</b>${o.sub ? `<span>${esc(o.sub)}</span>` : ''}</li>`).join('')
-      || (whereQ.value.trim() ? '<li class="wx__none" role="presentation">No match yet. Try a nearby city, or explore worldwide.</li>' : '');
-    const open = !!whereList.innerHTML;
-    whereList.hidden = !open; whereQ.setAttribute('aria-expanded', String(open && cityOpts.length > 0));
-    if (cityAt >= 0) whereQ.setAttribute('aria-activedescendant', `wx-o${cityAt}`); else whereQ.removeAttribute('aria-activedescendant');
-  }
-  whereCityBtn.addEventListener('click', () => {
-    const open = whereForm.hidden;
-    whereForm.hidden = !open; whereCityBtn.setAttribute('aria-expanded', String(open));
-    if (open) whereQ.focus();
-  });
-  whereQ.addEventListener('input', async () => {
-    const v = whereQ.value.trim();
-    // A US ZIP code: its approximate centre, then the nearest Opus city (looked up in the browser).
-    if (/^\d{1,5}$/.test(v)) {
-      cityOpts = []; cityAt = -1;
-      if (v.length < 5) { whereList.hidden = true; whereList.innerHTML = ''; return; }
-      const pt = await zipPoint(v).catch(() => null);
-      if (whereQ.value.trim() !== v) return; // typed on meanwhile
-      const town = pt ? await geoPoint(pt).catch(() => null) : null;
-      const near = pt && !town ? nearestCity(CITIES, pt) : undefined;
-      if (whereQ.value.trim() !== v) return;
-      if (town) cityOpts = [{ name: town.label, sub: `ZIP ${v}`, lat: town.lat, lng: town.lng }];
-      else if (near && near.km < 1500) cityOpts = [{ name: near.city.name, sub: `Nearest Opus city to ${v}`, lat: near.city.lat, lng: near.city.lng }];
-      cityAt = cityOpts.length ? 0 : -1;
-      whereList.innerHTML = cityOpts.length ? '' : `<li class="wx__none" role="presentation">${pt ? 'There’s no Opus city near that ZIP code yet.' : 'We don’t know that ZIP code. Try your city.'}</li>`;
-      if (cityOpts.length) drawCities(); else { whereList.hidden = false; whereQ.setAttribute('aria-expanded', 'false'); }
-      return;
-    }
-    cityOpts = cityOptions(whereQ.value); cityAt = cityOpts.length ? 0 : -1; drawCities();
-    // Any other town in the world, from the bundled list.
-    const towns = await geoTowns(v, 6).catch(() => []);
-    if (whereQ.value.trim() !== v || !towns.length) return;
-    const have = new Set(cityOpts.map((o) => norm(o.name)));
-    cityOpts = [...cityOpts, ...towns.filter((t) => !have.has(norm(t.name))).map((t) => ({ name: t.name, sub: townDetail(t), lat: t.lat, lng: t.lng }))].slice(0, 6);
-    if (cityAt < 0 && cityOpts.length) cityAt = 0;
-    drawCities();
-  });
-  whereQ.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      if (!cityOpts.length) return;
-      cityAt = (cityAt + (e.key === 'ArrowDown' ? 1 : -1) + cityOpts.length) % cityOpts.length; drawCities();
-    } else if (e.key === 'Escape') { whereList.hidden = true; }
-  });
-  const pickCity = (o?: CityOpt) => { if (o) answer({ mode: 'city', name: o.metro?.name ?? o.name }, o.metro ?? o); };
-  whereForm.addEventListener('submit', (e) => { e.preventDefault(); pickCity(cityOpts[Math.max(0, cityAt)]); });
-  whereList.addEventListener('pointerdown', (e) => e.preventDefault());
-  whereList.addEventListener('click', (e) => { const li = (e.target as Element).closest<HTMLElement>('[data-i]'); if (li) pickCity(cityOpts[Number(li.dataset.i)]); });
-
   /**
    * How much of the map the directory covers, so the camera centres things in the part you can actually see:
    * the floating card in desktop Map view, the bottom sheet on phones (at the height it is opening to).
@@ -1787,12 +1651,8 @@ export async function initWorld(root: HTMLElement) {
         if (view === 'list') return; // switched away while loading
         // A city in the URL (from the homepage globe, a link or a search): World opens over it at the same
         // framing the homepage globe stops at, then flies down into the city. Every way in looks the same.
-        const qc0 = params.get('city');
         let arrive = false;
-        if (qc0 && (!place || norm(place.name) === norm(qc0))) {
-          const p = cityAsked(params, PLACES);
-          if (p) { place = { name: p.name, lat: p.lat, lng: p.lng }; camera = { center: [p.lng, p.lat], zoom: 2.9 }; arrive = true; params.delete('city'); syncControls(); renderChips(); }
-        }
+        if (place && !flyOnBoot && !camera) { camera = { center: [place.lng, place.lat], zoom: 2.9 }; arrive = true; }
         // Back from a profile: open exactly where the member left the map, with no flight in.
         if (restore?.camera) { camera = restore.camera; arrive = false; flyOnBoot = false; }
         // From the homepage: open at exactly the view its camera stopped at, then move on from there.
@@ -1801,7 +1661,8 @@ export async function initWorld(root: HTMLElement) {
         if (hand) { if (place && !arrive) flyOnBoot = true; camera = hand.camera; }
         const m = await mountWorldMap(host, matching(), {
           onSelect: (id) => select(id, 'map'),
-          onMove: () => { if (inView) render(false); },
+          onMove: (byHand) => frame(byHand),
+          onCity: (p) => { if (place && same(place, p)) { if (sheetActive()) setSheet('half'); toTop(); } else goPlace(p); },
           onGroup: () => {
             // A grouped marker shows the members in that area: open the list in Map view or the sheet on phones.
             if (view === 'map' && !mobile.matches) { root.setAttribute('data-results-open', ''); }
@@ -1818,22 +1679,14 @@ export async function initWorld(root: HTMLElement) {
         if (restore?.landmark) { const m0 = map; requestAnimationFrame(() => m0.landmark.open()); }
         map.setParties(partyPins);
         cityLive();
-        map.setTerritory(territory);
-        render(false);
+        render();
         // If the visitor already answered while the map loaded, don't make them wait for the handoff frame to fade.
         if (hand) { if (flyOnBoot) void settleHandoff(m); else await settleHandoff(m); }
-        // "Preparing your world" stays a moment on the arrived view, then gives way as the zoom into the city begins.
-        const prep = document.querySelector<HTMLElement>('[data-prep]');
-        if (prep) {
-          if (arrive && !reduceMotion.matches) await new Promise((r) => setTimeout(r, 650));
-          prep.classList.add('is-out');
-          setTimeout(() => prep.remove(), 600);
-        }
-        if (arrive && place) { inView = true; if (hand || entering) root.dataset.entry = 'arrive'; if (hand) m.release(false); flyTo(place); revealAfterArrival(); changed(); if (askedView !== 'map' && mobile.matches && view === 'map') setSheet('half'); }
+        if (arrive && place) { if (hand || entering) root.dataset.entry = 'arrive'; if (hand) m.release(false); flyTo(place); revealAfterArrival(); changed(); if (askedView !== 'map' && mobile.matches && view === 'map') setSheet('half'); }
         else if (place && (flyOnBoot || !camera)) {
-          // The visitor answered "Where are you connecting from?" while the map was still loading.
+          // A city was chosen while the map was still loading.
           flyOnBoot = false;
-          if (hand && root.dataset.entry !== 'ask') m.release(false);
+          if (hand) m.release(false);
           flyTo(place); revealAfterArrival();
         } else revealAfterArrival();
       } catch (err) {
@@ -1859,23 +1712,16 @@ export async function initWorld(root: HTMLElement) {
       // Someone who just went live sees themselves straight away (the shared list is cached for a few seconds).
       let fresh = '';
       try { const at = Number(sessionStorage.getItem('opus.world.fresh')); if (at && Date.now() - at < 10 * 60_000) fresh = `?fresh=${at}`; } catch { /* cached list */ }
-      const r = await fetch(`/api/world${fresh}`);
+      const [r, p] = await Promise.all([fetch(people ? `/api/world?people=${encodeURIComponent(people)}` : `/api/world${fresh}`), people ? null : opusPopulation().catch(() => null), settled]);
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const d = (await r.json()) as { listings: Listing[]; stats: WorldStats; includesSample: boolean };
+      const d = (await r.json()) as { listings: Listing[]; example?: boolean; population?: Population };
       ALL = d.listings;
+      pops = d.population ?? p; scopeSig = ''; guideSig = '';
+      shared = sharedNames(ALL);
+      $('[data-example]').hidden = !d.example;
       PLACES = placeIndex(ALL);
       byId = new Map(ALL.map((l) => [l.id, l]));
-      const s = d.stats;
-      const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-      const parts = [
-        s.musicians && plural(s.musicians, 'professional', 'professionals'), s.studios && plural(s.studios, 'studio', 'studios'),
-        s.organizations && plural(s.organizations, 'group', 'groups'), s.countries && plural(s.countries, 'country', 'countries'),
-      ].filter(Boolean);
-      $('[data-stats-line]').textContent = parts.join(' · ');
-      $('[data-stats]').hidden = ALL.length === 0;
-      $('[data-sample-note]').hidden = !d.includesSample;
       loadError = false;
-      if (SCORE_ENABLED) void loadTerritory();
     } catch (err) {
       console.error('Could not load World', err);
       loadError = true;
@@ -1885,14 +1731,12 @@ export async function initWorld(root: HTMLElement) {
     // The panel takes the city at once in every view, so the first thing drawn is the city itself, not the worldwide
     // list that the city would replace a moment later when the map arrives (Bogo's desktop review 2026-12-13: the
     // panel jumped from "People 67" to the city's shelves). Split keeps ?city for the map, which flies in on boot.
-    const qc = params.get('city');
-    if (qc && !place) {
-      const p = cityAsked(params, PLACES);
-      if (p) {
-        place = { name: p.name, lat: p.lat, lng: p.lng };
-        if (view === 'list') { camera = restore?.camera ?? { center: [p.lng, p.lat], zoom: 10.2 }; params.delete('city'); }
-      }
+    if (!place) {
+      const p = firstPlace();
+      if (p) { place = { name: p.name, lat: p.lat, lng: p.lng }; if (view === 'list') camera = restore?.camera ?? { center: [p.lng, p.lat], zoom: 10.2 }; }
+      params.delete('city');
     }
+    if (place) keepJson(LAST_KEY, place);
     syncControls(); renderChips();
     render();
     restoreScroll();
@@ -1933,7 +1777,6 @@ export async function initWorld(root: HTMLElement) {
   syncControls();
   setView(view, false);
   applyRz(false);
-  if (asking) showWhere();
   load().then(() => { if (view !== 'list') boot(); });
   loadMyCities();
 }

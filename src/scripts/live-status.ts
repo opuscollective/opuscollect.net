@@ -18,6 +18,9 @@ async function pull() {
   try { const r = await fetch('/api/status', { credentials: 'same-origin' }); if (r.ok) { live = (await r.json()) as Live; at = Date.now(); subs.forEach((f) => f()); } } catch { /* offline: keep what we have */ }
 }
 
+/** How many of these people show as online to this viewer. Invisible members are never in the answer at all. */
+export const onlineAmong = (ids: string[]): number => { const on = new Set(live?.online); return ids.filter((i) => on.has(i)).length; };
+
 /** Draw the current status onto everything under `root`. Safe to call after every re-render. */
 export function decorate(root: ParentNode = document) {
   if (!live) return;

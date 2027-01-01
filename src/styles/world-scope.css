@@ -1,0 +1,110 @@
+/* ==========================================================================
+   World's scope: the whole world by default, one city by choice (Bogo 2027-01-01).
+   .wsc  where you are, at the top of the panel: "World", or "‹ World / Birmingham".
+   .wg__go a shelf's name, when it opens all of it. .wgi the invitation. .wsa "Search this area" over the map.
+   .wm--g people as the map's markers. Loaded after world.css, for every World page and every visitor.
+   ========================================================================== */
+.wsc { position: relative; z-index: 6; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex: none; padding: 18px 16px 2px 20px; }
+.wsc__t { min-width: 0; }
+.wsc__name { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -.03em; line-height: 1.15; color: var(--text); overflow-wrap: anywhere; }
+.wsc__line { display: flex; flex-wrap: wrap; gap: 0 8px; margin: 4px 0 0; min-height: 20px; font-size: 14px; line-height: 20px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.wsc__line > span:not(:last-child)::after { content: '·'; margin-left: 8px; color: var(--text-3); }
+.wsc__ck b { font-weight: inherit; }
+.wsc__ck span:not(:empty)::before { content: ', '; }
+.wsc__up, .wsc__back { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; margin: -4px 0 2px -5px; padding: 0 8px 0 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-2); font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; }
+.wsc__back { margin: 2px 0 -4px; padding: 0; font-size: 14px; }
+.wsc__back span { margin-left: 0; }
+.wsc :is(.wsc__up, .wsc__back)[hidden] { display: none; }
+@media (hover: hover) { .wsc__up:hover, .wsc__back:hover { color: var(--text); } }
+.wsc__up:focus-visible, .wsc__back:focus-visible, .wg__go:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.wsc__menu { position: relative; flex: none; }
+.wsc__menu > summary { list-style: none; }
+.wsc__menu > summary::-webkit-details-marker { display: none; }
+.wsc__menu > .menu { position: absolute; z-index: 20; top: calc(100% + 6px); right: 0; width: 264px; }
+.wsc__mh { margin: 0; padding: 8px 12px 6px; font-size: 13px; color: var(--text-2); }
+.wsc__o { justify-content: space-between; gap: 12px; }
+.wsc__o b { display: block; font-weight: inherit; }
+.wsc__o small { display: block; font-size: 13px; color: var(--text-2); }
+.wsc__o svg { flex: none; opacity: 0; }
+.wsc__o[aria-pressed='true'] svg { opacity: 1; }
+.wsc__menu .menu hr { margin: 6px 12px; border: 0; border-top: 1px solid var(--line-faint); }
+/* Sessions has its own heading, and a city card standing at the top already says the city. */
+.world[data-sessions] .wsc { display: none; }
+.world[data-citytop] :is(.wsc__name, .wsc__line) { display: none; }
+.wsc__ex { margin: 20px 20px 24px; font-size: 13px; color: var(--text-3); }
+.wsc__ex[hidden] { display: none; }
+
+/* ---------- The panel: one search, always in reach ---------- */
+.world.world .wp__search { height: 52px; padding: 0 6px 0 16px; border-radius: 14px; gap: 12px; }
+.world.world .wp__search input { font-size: 16px; }
+.world.world .wp__head { gap: 10px; padding: 10px 16px 8px; }
+@media (min-width: 861px) {
+  /* The panel scrolls as one; the search stays at its top. */
+  .world.world[data-view='split'] .world__panel { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+  .world.world[data-view='split'] :is(.wp__results, .wg) { flex: none; overflow: visible; }
+  .world.world[data-view] .wp__head { display: contents; }
+  .world.world[data-view='split'] .wp__head > * { flex: none; margin: 10px 16px 0; }
+  .world.world[data-view] .wp__head > [hidden] { display: none; }
+  .world.world[data-view='split'] .wp__search { position: sticky; top: 10px; z-index: 5; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong), 0 10px 26px -14px rgb(0 0 0 / .3); }
+  .world.world[data-view='list'] .wp__head > * { width: var(--wl, min(980px, 100% - 64px)); margin-inline: auto; margin-top: 12px; }
+  .world.world[data-view='list'] .wp__search { position: sticky; top: 14px; z-index: 5; height: 60px; padding: 0 8px 0 20px; border-radius: 18px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong), 0 10px 30px -12px rgb(0 0 0 / .28); }
+  .world.world[data-view='list'] .wp__search input { font-size: 17px; }
+  .world.world[data-view='list'] .wsc { width: var(--wl, min(980px, 100% - 64px)); margin-inline: auto; padding: 32px 0 2px; }
+  .world.world[data-view='list'] .wg { margin-top: 20px; }
+  .world.world[data-view='list'] .wsc__ex { width: var(--wl, min(980px, 100% - 64px)); margin-inline: auto; }
+}
+
+/* ---------- Shelves ---------- */
+/* One left edge for the name, the search's words and every shelf. */
+@media (min-width: 861px) {
+  .world.world[data-view='split'] .wg__shead { margin-inline: 20px; }
+  .world.world[data-view='split'] .wg__row { padding-inline: 10px; scroll-padding-inline: 10px; gap: 4px; }
+  .world.world[data-view='split'] .wg__row > .wt--person.wt--grid { flex-basis: clamp(128px, 23.5%, 168px); }
+  .world.world[data-view='split'] .wg__row:not(:has(.wt--person)) { padding-inline: 20px; scroll-padding-inline: 20px; }
+  .world.world[data-view='split'] :is(.wlive-bar) { width: calc(100% - 32px); margin-inline: 16px; }
+}
+.wg__go { display: inline-flex; align-items: center; gap: 2px; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; }
+.wg__go svg { flex: none; color: var(--text-3); transition: transform var(--m-hover) var(--m-ease), color var(--m-hover) var(--m-ease); }
+@media (hover: hover) { .wg__go:hover svg { color: var(--text); transform: translateX(2px); } }
+.wgi { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 30px 20px 10px; }
+.wgi h3 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.015em; }
+.wgi p { margin: 2px 0 0; font-size: 15px; color: var(--text-2); }
+.wgi .btn-app { flex: none; }
+/* The count's row takes no room while it has nothing to say. */
+.world.world .wp__bar:has([data-count]:empty):not(:has(.wp__chip)) { display: none; }
+.world.world[data-view='split'] .wp__bar { padding-inline: 4px; }
+.wp__widen { margin: 20px 16px 28px; text-align: center; }
+.wp__widen[hidden] { display: none; }
+.wp__results > .wp__more { grid-column: 1 / -1; justify-self: center; margin: 20px 0 8px; }
+
+/* ---------- Over the map ---------- */
+.wsa { position: absolute; z-index: 6; top: 16px; left: calc(var(--panel-w, 0px) + (100% - var(--panel-w, 0px)) / 2); transform: translateX(-50%); min-height: 40px; padding: 0 18px; border: 0; border-radius: var(--r-pill); background: var(--surface); color: var(--text); font: inherit; font-size: 14px; font-weight: 500; box-shadow: 0 0 0 1px var(--line), 0 10px 28px -12px rgb(0 0 0 / .5); cursor: pointer; }
+.wsa[hidden] { display: none; }
+.wsa:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+
+/* People are the markers: their own pictures, up to three together, and how many they are. */
+.world .wm--g { display: flex; align-items: center; gap: 7px; min-width: 0; min-height: 44px; padding: 0; color: #fff; font: inherit; font-size: 13px; font-weight: 600; }
+.wm--g .wm__f { display: flex; transition: transform var(--m-control) var(--m-ease); }
+.wm--g .wm__f i { display: block; width: 34px; height: 34px; border: 0; border-radius: 50%; background: #1b1b1e center 25% / cover no-repeat; box-shadow: 0 0 0 2px #fff, 0 6px 16px -4px rgb(0 0 0 / .6); transform: none; }
+.wm--g .wm__f i + i { margin-left: -12px; }
+.wm--g .wm__f i:nth-child(1) { z-index: 3; } .wm--g .wm__f i:nth-child(2) { z-index: 2; } .wm--g .wm__f i { position: relative; }
+.wm--g .wm__f--sq i { border-radius: 9px; }
+.wm--g .wm__f i.is-blank { background: #1b1b1e url('/icons/icon-192.png') center / 56% no-repeat; }
+.wm--g b { padding: 3px 8px; border-radius: var(--r-pill); background: rgb(12 12 14 / .78); font-size: 12px; font-weight: 600; line-height: 16px; font-variant-numeric: tabular-nums; }
+.wm--g em { position: absolute; top: calc(50% + 21px); left: 50%; transform: translateX(-50%); padding: 0; font-size: 12px; font-style: normal; font-weight: 600; white-space: nowrap; color: #fff; text-shadow: 0 0 3px rgb(0 0 0 / .95), 0 1px 6px rgb(0 0 0 / .8); pointer-events: none; }
+.world .wm--g:hover i, .world .wm--g.is-hover i, .world .wm--g.is-active i { transform: none; background-color: #1b1b1e; }
+.world .wm--g:is(:hover, .is-hover, .is-active) .wm__f { transform: scale(1.12); }
+.world .wm--g.is-active .wm__f i { box-shadow: 0 0 0 3px #fff, 0 0 0 5px rgb(0 0 0 / .55); }
+.wm--g.is-here em { display: none; }
+.world .wm--g:focus-visible { outline: var(--focus-ring); outline-offset: 4px; border-radius: 24px; }
+
+@media (max-width: 860px) {
+  .wsc { padding: 12px var(--page-x, 20px) 0; }
+  .wsc__up { min-height: 44px; margin: -8px 0 -4px -5px; font-size: 16px; }
+  .wsc__back { min-height: 44px; margin: -6px 0 -10px; }
+  .wsc__line { margin-right: -56px; }
+  .world[data-view='map'] .wsc { display: none; }
+  .wgi { margin-inline: var(--page-x, 20px); }
+  .world.world .wp__search { height: 48px; }
+  .wsc__ex { margin-inline: var(--page-x, 20px); }
+}

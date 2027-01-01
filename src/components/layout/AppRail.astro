@@ -381,7 +381,7 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
     document.querySelectorAll<HTMLElement>('[data-dc-hide]').forEach((b) => { b.hidden = !!d.discord; });
   };
   try { const saved = localStorage.getItem('opus.rail.me'); if (saved && document.cookie.split('; ').indexOf('opus_in=1') > -1) drawMe(JSON.parse(saved) as Me); } catch { /* private window */ }
-  window.addEventListener('opus:me', (e) => { const d = (e as CustomEvent<Me>).detail; drawMe(d); try { localStorage.setItem('opus.rail.me', JSON.stringify(d)); } catch { /* private window */ } });
+  window.addEventListener('opus:me', (e) => { const d = (e as CustomEvent<Me>).detail; drawMe(d); try { const was = (JSON.parse(localStorage.getItem('opus.rail.me') || '{}') as Partial<Me>).me?.handle; if (d.me && was !== d.me.handle) for (const k of ['opus.world.open.v1', 'opus.world.open.last']) localStorage.removeItem(k); /* another member on this browser: World opens their way */ localStorage.setItem('opus.rail.me', JSON.stringify(d)); } catch { /* private window */ } });
   // Setup or a photo change just finished: the member's own face is drawn now and remembered, not after the next page load.
   window.addEventListener('opus:me-patch', (e) => {
     const p = (e as CustomEvent<{ photo?: string | null; name?: string }>).detail ?? {};
@@ -736,6 +736,5 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
     /* World fills the screen above the tab bar; its floating pieces sit clear of it. */
     .is-signed-in .world { height: calc(100svh - var(--hdr-h, 56px) - var(--pnav-h, 0px) - var(--tabs-h) - env(safe-area-inset-bottom)); }
     .is-signed-in .world[data-view='list'] .world__mode, .is-signed-in .world__panel[data-sheet='full'] ~ .world__mode { bottom: calc(22px + var(--tabs-h) + env(safe-area-inset-bottom)); }
-    .is-signed-in .wx { bottom: calc(10px + var(--tabs-h) + env(safe-area-inset-bottom)); }
   }
 </style>

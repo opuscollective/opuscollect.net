@@ -8,6 +8,7 @@ import type { Listing } from '@/types/directory';
 import type { ProfileDetail, PreviewAction } from '@/server/world-detail';
 import { esc } from './html';
 import { imageHtml } from './media';
+import { shortPlace } from './world-scope';
 import { PIN, badgeHtml, kindLabel, mainImage, placeText, priceHtml, ratingHtml } from './world';
 import { SPECIALTIES, allSpecialties } from '@/data/specialties';
 import { SOCIALS } from '@/data/socials';
@@ -159,7 +160,7 @@ export function previewHtml(l: Listing, d: ProfileDetail): string {
 /** Where they are, and the time there when it isn't the reader's own. Only for a city they chose to show; a region has no clock. */
 function whereHtml(l: Listing): string {
   const p = l.metro ?? l.location, shown = l.location.precision !== 'hidden' && l.location.precision !== 'region' && !!l.location.city;
-  return `<p class="wc__where">${PIN}<span>${esc(placeText(l))}${shown ? `<span data-clock="away" data-at="${p.lat},${p.lng}" hidden></span>` : ''}</span></p>`;
+  return `<p class="wc__where">${PIN}<span>${esc(shortPlace(l.location) || placeText(l))}${shown ? `<span data-clock="there" data-at="${p.lat},${p.lng}" hidden></span>` : ''}</span></p>`;
 }
 function knownTop(l: Listing): string {
   const hero = imageHtml({ src: mainImage(l), seed: l.id, kind: l.kind, ratio: l.kind === 'musician' ? 'portrait' : 'wide', alt: '', eager: true });
