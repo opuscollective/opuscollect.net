@@ -18,6 +18,8 @@ import { HttpError, audit, now, str } from './util';
 /** How Opus grows (src/lib/access-rules.ts): one KV document, so no migration. A change reaches everyone within about a minute. */
 const RULES = 'access:rules:v1';
 export const accessRules = async (env: Env): Promise<AccessRules> => readRules(await env.WAITLIST.get(RULES, 'json').catch(() => null));
+/** For anything that lets somebody in, or saves: when the rules can't be read, nobody slips past a pause. */
+const rulesOrStop = async (env: Env): Promise<AccessRules> => readRules(await env.WAITLIST.get(RULES, 'json').catch(() => { throw new HttpError(503, 'Opus couldn’t check invitations just now. Try again in a minute.', 'invite'); }));
 const COOKIE = 'opus_invite';
 const CODE = /^[a-z0-9]{6,16}$/;
 
@@ -49,7 +51,7 @@ export async function findInvite(db: D1Database, raw: unknown): Promise<Invite |
 const accounts = async (db: D1Database) => (await db.prepare('SELECT COUNT(*) AS n FROM users').first<{ n: number }>())?.n ?? 0;
 /** Why an invitation has to wait (a pause, or Opus is full); null when it can be used now. */
 export async function holdOn(env: Env, inv: Invite | null): Promise<Held | null> {
-  const r = await accessRules(env);
+  const r = await rulesOrStop(env);
   return held(r, r.capacity === null ? 0 : await accounts(env.DB), !!inv?.byMember);
 }
 
@@ -84,7 +86,7 @@ export async function gate(env: Env, cookies: AstroCookies, email: string, given
 export async function makeAccount(env: Env, invite: string | null, u: { id: string; email: string; hash: string; confirmedAt?: number | null }) {
   const t = now();
   try {
-    const cap = isAdminEmail(env, u.email) ? null : (await accessRules(env)).capacity;
+    const cap = isAdminEmail(env, u.email) ? null : (await rulesOrStop(env)).capacity;
     const w = await env.DB.prepare('INSERT INTO users (id, email, password_hash, email_verified_at, created_at, updated_at) SELECT ?1, ?2, ?3, ?4, ?5, ?5 WHERE ?6 IS NULL OR (SELECT COUNT(*) FROM users) < ?6')
       .bind(u.id, u.email, u.hash, u.confirmedAt ?? null, t, cap).run();
     if (!w.meta.changes) throw new HttpError(403, HELD_SAYS.full, 'invite');
@@ -137,7 +139,7 @@ export async function allInvites(db: D1Database): Promise<Invite[]> {
   if (!(await hasTable(db, 'access_invites'))) return [];
   const { results } = await db.prepare(`SELECT i.code, i.note, i.max_uses, i.uses, i.created_at, i.expires_at, i.revoked_at,
       (SELECT display_name FROM profiles p WHERE p.owner_user_id = i.created_by AND p.kind = 'musician') AS by
-    FROM access_invites i ORDER BY i.created_at DESC, i.note LIMIT 500`).all<Parameters<typeof shape>[0]>();
+    FROM access_invites i ORDER BY i.created_at DESC, i.note LIMIT 2000`).all<Parameters<typeof shape>[0]>();
   const { results: used } = await db.prepare(`SELECT a.code, a.used_at, u.email_verified_at, p.display_name, p.handle, p.status FROM access_uses a JOIN users u ON u.id = a.user_id
     LEFT JOIN profiles p ON p.owner_user_id = a.user_id AND p.kind = 'musician' ORDER BY a.used_at DESC LIMIT 2000`)
     .all<{ code: string; used_at: number; email_verified_at: number | null; display_name: string | null; handle: string | null; status: string | null }>();
@@ -171,7 +173,7 @@ export async function invitesMade(db: D1Database): Promise<Map<string, number>> 
 /** Admins only: how many invitations members get, how many people Opus holds, and what is paused. */
 export async function setRules(env: Env, user: SessionUser, body: Record<string, unknown>) {
   if (user.role !== 'admin') throw new HttpError(403, 'Only Opus admins can do that.');
-  const next = planRules(await accessRules(env), body);
+  const next = planRules(await rulesOrStop(env), body);
   if ('error' in next) throw new HttpError(400, next.error, next.field);
   await env.WAITLIST.put(RULES, JSON.stringify(next));
   const { per: _, ...said } = next;
@@ -184,7 +186,7 @@ export async function setAllowance(env: Env, user: SessionUser, member: unknown,
   const id = str(member, 64), back = n === '' || n === null || n === undefined, v = Number(n);
   if (!back && !(Number.isSafeInteger(v) && v >= 0 && v <= MAX_ALLOWANCE)) throw new HttpError(400, `Choose a number from 0 to ${MAX_ALLOWANCE}.`, 'n');
   if (!(await env.DB.prepare('SELECT 1 FROM users WHERE id = ?').bind(id).first())) throw new HttpError(404, 'That member isn’t here.');
-  const r = await accessRules(env);
+  const r = await rulesOrStop(env);
   if (back) delete r.per[id]; else r.per[id] = v;
   await env.WAITLIST.put(RULES, JSON.stringify(r));
   await audit(env.DB, user.id, 'invite.allowance', { member: id, n: back ? null : v });
