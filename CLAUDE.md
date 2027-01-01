@@ -480,8 +480,8 @@ Bogo: polish is not small adjustments. Opus must read as a finished, established
 - **An alert is for now and never stored; a notification is for what is still there tomorrow.** Telling connections something = one `announce()` call (`src/server/alerts.ts`), after the thing happened. Never a second path, never a browser asked to hide what it was sent.
 - "Comes online" is only ever chosen for one person. Presence is for accepted connections, never followers. No browser permission until push exists and someone turns it on.
 - **One status sheet** (`StatusSheet.astro`, `data-sheet-open="on-status"`), in the shell. Online, Away, Offline and In a Session are facts, never choices.
-- **Live Sessions in the feed** (`live-row.ts`): a public Session is "Request to join", only an invitation is "Join session"; no row when nothing is live; what is being read never moves.
-- **Migration 0058**, after 0057, before this code. Mine from 0060 on; 0059 is the post viewer.
+- **Live Sessions in the feed** (`live-row.ts`): a public Session is "Request to join", only an invitation is "Join session"; no row when nothing is live; what is being read never moves. It never waits for posts: after the third, after the last when there are fewer, first when there are none (Bogo 2027-01-01).
+- **Migration 0058** (on the preview database, not production), after 0057, before this code. Mine from 0060 on; 0059 is the post viewer.
 - My choices, unconfirmed: "starts a session" on by default; 30 minutes away is an arrival; two hours quiet; Away after 12 minutes; the row after the third post; nobody is alerted to an invisible member's posts.
 - Checks: `scripts/qa-alerts/verify.mjs`, `shoot.mjs`, `scripts/qa-online/verify.mjs`, one after the other.
 

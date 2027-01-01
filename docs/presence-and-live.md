@@ -1,6 +1,6 @@
 # Presence, alerts and Live Sessions (Phase 1)
 
-Bogo, 2027-01-01, sections 03 to 08. Built on a preview. Needs migrations 0057 (last active, PR 143) and 0058. Nothing here is in production.
+Bogo, 2027-01-01, sections 03 to 08. Built on a preview. Needs migrations 0057 (last active, PR 143) and 0058. 0058 is on the preview database since 2027-01-01 (Bogo's approval the same day), not on production.
 
 ## What is true, and what is chosen
 | | Where it comes from | Who sees it |
@@ -23,7 +23,7 @@ Only statuses, Do Not Disturb and Invisible can be chosen. Online, Away, Offline
 - **No repeats**: an arrival is a return after 30 minutes away, then quiet for two hours. One row is claimed per person and kind, so six tabs, a reload or a second device are one arrival. Alerts arriving together become one sentence. Nothing shows over a dialog or a tip.
 
 ## Live Sessions in the feed
-After the third post: real, running Sessions this member may see. Invitations first, then connections, then people followed, then others. Under Following, only the first three. Not their own, not private ones without an invitation, not an invisible host's. A public Session says "Request to join" because the host lets people in; only an invitation says "Join session". Counts refresh every 30 seconds while the page is looked at. An ended Session leaves without moving what is being read. With nothing live there is no row. The right column never repeats what the row shows.
+After the third post, after the last one when there are fewer, and first when there are none, so early access with a quiet feed still shows who is live. Real, running Sessions this member may see. Invitations first, then connections, then people followed, then others. Under Following, only the first three. Not their own, not private ones without an invitation, not an invisible host's. A public Session says "Request to join" because the host lets people in; only an invitation says "Join session". Counts refresh every 30 seconds while the page is looked at. An ended Session leaves without moving what is being read. With nothing live there is no row. The right column never repeats what the row shows.
 
 ## Where I did not follow the brief to the letter
 - The title stays "Connections · 3 online": Bogo's own choice on 2026-12-31, and it is honest when people in the row are away.
@@ -31,7 +31,7 @@ After the third post: real, running Sessions this member may see. Invitations fi
 - Following is not enough to hear about someone. Presence belongs to accepted connections.
 
 ## Checks (local Chromium, simulated Discord)
-`scripts/qa-alerts/verify.mjs` (39: four accounts, real sockets), `shoot.mjs` (35: desktop and phone, light and dark), `scripts/qa-online/verify.mjs` (51), `tests/alerts.test.ts`. An independent privacy review found 12 things, three of them blockers; all were answered. Not verified: Safari, a real iPhone, a high refresh rate screen, real Discord.
+`scripts/qa-alerts/verify.mjs` (39: four accounts, real sockets), `shoot.mjs` (35: desktop and phone, light and dark), `sparse.mjs` (24: none to three posts), `scripts/qa-online/verify.mjs` (51), `tests/alerts.test.ts`. An independent privacy review found 12 things, three of them blockers; all were answered. Not verified: Safari, a real iPhone, a high refresh rate screen, real Discord.
 
 ## Known limits
 - A Session scheduled earlier is not announced when its time comes, only when it was scheduled.
