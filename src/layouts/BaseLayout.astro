@@ -88,10 +88,18 @@ const ogImage = new URL(image, SITE.url).href;
     <script is:inline>
       /* Three scripts on every page ask for the same small answers at load (/api/messages/unread by the header, the rail and
          Messages; /api/travel by World). One request answers all of them: a plain GET for these two addresses made again
-         within two seconds shares the first answer. Anything else, and every POST, goes straight through. */
+         within two seconds shares the first answer. Anything else, and every POST, goes straight through.
+         A request that never arrived is said in our words: the browser's own ("Failed to fetch", "Load failed") is what a
+         form would otherwise show. Stopped requests (AbortError) pass as they are. */
       (function () {
-        var f = window.fetch, hot = {}, share = /^\/api\/(messages\/unread|travel)$/;
-        if (!f) return;
+        var real = window.fetch, hot = {}, share = /^\/api\/(messages\/unread|travel)$/;
+        if (!real) return;
+        var f = function (input, init) {
+          return real.call(window, input, init).catch(function (e) {
+            if (!e || e.name !== 'TypeError') throw e;
+            var said = new TypeError('Couldn’t reach Opus. Check your connection and try again.'); said.cause = e; throw said;
+          });
+        };
         window.fetch = function (input, init) {
           try {
             var u = typeof input === 'string' ? input : input && input.url;

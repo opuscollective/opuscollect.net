@@ -257,7 +257,7 @@ async function join(id: string, btn: HTMLElement | null) {
   } catch (err) {
     const e = err as Error & { field?: string };
     if (e.field === 'handle') refuse(e); else if (e.field === 'displayName') { go('who', { history: false }); say(uSay, e.message, true); }
-    else say(note, e.message === 'Failed to fetch' ? 'Couldn’t reach Opus. Check your connection and try again.' : e.message, true);
+    else say(note, e.message, true);
   } finally { joining = false; btn?.removeAttribute('data-busy'); }
 }
 where.addEventListener('submit', (e) => { e.preventDefault(); if (place) void join(place, $('[type="submit"]', where)); });
