@@ -21,9 +21,9 @@ const stop = (env: Env) => { if (!labHere(env)) throw new HttpError(404, 'Not fo
 
 interface Person { h: string; name: string; role: string; more?: string[]; genres: string[]; city: string; bio: string; face?: number; hide?: boolean }
 export const PEOPLE: Person[] = [
-  { h: 'maya', name: 'Maya Okafor', role: 'producer', more: ['mixing-engineer'], genres: ['R&B', 'Neo-Soul'], city: 'us-al-birmingham', bio: 'Warm drums, late nights. Building a room for singers in Birmingham.', face: 1 },
-  { h: 'dre', name: 'Dre Halston', role: 'recording-artist', genres: ['Hip-Hop'], city: 'us-al-birmingham', bio: 'Writing the record I needed at nineteen.', face: 2 },
-  { h: 'amara', name: 'Amara Reyes', role: 'vocalist', more: ['songwriter'], genres: ['Afrobeats', 'Soul'], city: 'us-ga-atlanta', bio: 'Harmonies first. Open to hooks and full toplines.', face: 3 },
+  { h: 'maya', name: 'Maya Okafor', role: 'producer', more: ['mixing-engineer'], genres: ['R&B', 'Neo-Soul'], city: 'us-al-birmingham', bio: 'Warm drums, late nights. Building a room for singers in Birmingham.', face: 9 },
+  { h: 'dre', name: 'Dre Halston', role: 'recording-artist', genres: ['Hip-Hop'], city: 'us-al-birmingham', bio: 'Writing the record I needed at nineteen.', face: 3 },
+  { h: 'amara', name: 'Amara Reyes', role: 'vocalist', more: ['songwriter'], genres: ['Afrobeats', 'Soul'], city: 'us-ga-atlanta', bio: 'Harmonies first. Open to hooks and full toplines.', face: 2 },
   { h: 'theo', name: 'Theo Marsh', role: 'mixing-engineer', genres: ['Electronic', 'Pop'], city: 'gb-london', bio: 'Mixes that keep the demo’s feeling.' },
   { h: 'kira', name: 'Kira Bell', role: 'songwriter', genres: ['Country', 'Pop'], city: 'us-tn-nashville', bio: 'Three verses in the drawer for every one that gets out.', face: 4 },
   { h: 'jules', name: 'Jules Tran', role: 'graphic-designer', genres: [], city: 'us-ca-los-angeles', bio: 'Cover art and type for independent records.', face: 5 },
@@ -32,7 +32,7 @@ export const PEOPLE: Person[] = [
   { h: 'ines', name: 'Ines Duarte', role: 'dj', genres: ['House', 'Techno'], city: 'us-ny-new-york', bio: 'Long sets, short emails.', face: 7 },
   { h: 'sam', name: 'Sam Whitfield', role: 'instrumentalist', genres: ['Jazz', 'Soul'], city: 'us-al-birmingham', bio: 'Keys and upright bass. Happy to play on anything honest.' },
   { h: 'yuki', name: 'Yuki Tanaka', role: 'photographer', genres: [], city: '', bio: 'Portraits of people who make things.', face: 8, hide: true },
-  { h: 'rafael', name: 'Rafael Castillo', role: 'recording-artist', genres: ['Latin', 'Reggaeton'], city: 'us-tx-houston', bio: 'Two languages, one notebook.', face: 9 },
+  { h: 'rafael', name: 'Rafael Castillo', role: 'recording-artist', genres: ['Latin', 'Reggaeton'], city: 'us-tx-houston', bio: 'Two languages, one notebook.', face: 1 },
 ];
 const WORDS: [string, string][] = [
   ['dre', 'Second verse finally sits right. Rewrote the bridge three times this week and the simplest version won.'],
@@ -127,7 +127,7 @@ const STEPS: Step[] = [
     await env.DB.prepare("DELETE FROM open_sessions WHERE host_user_id IN (?, ?) AND address = ''").bind(m!.id, k!.id).run();
     const ins = (id: string, host: string, title: string, looking: string, at: number, end: number) => env.DB.prepare("INSERT INTO open_sessions (id, host_user_id, title, note, looking_for, start_at, end_at, timezone, place_id, studio, address, spots, status, created_at, updated_at, remote, visibility) VALUES (?, ?, ?, 'Example Session on this preview.', ?, ?, ?, 'America/Chicago', 'us-al-birmingham', '', '', 5, 'open', ?, ?, 1, 'public')").bind(id, host, title, looking, at, end, t, t);
     const id = randomId(12), j = (u: string) => env.DB.prepare("INSERT INTO open_session_joins (session_id, user_id, status, created_at, updated_at) VALUES (?, ?, 'accepted', ?, ?)").bind(id, u, t, t);
-    await env.DB.batch([ins(id, m!.id, 'Finishing Blue Hour', 'A vocalist for the second verse', t - 12 * 60_000, t + 6 * 3_600_000), j(d!.id), j(s!.id), ins(randomId(12), k!.id, 'Log drum swap', 'Producers', t + 22 * 3_600_000, t + 24 * 3_600_000)]);
+    await env.DB.batch([ins(id, m!.id, 'Finishing Blue Hour', 'a vocalist for the second verse', t - 12 * 60_000, t + 6 * 3_600_000), j(d!.id), j(s!.id), ins(randomId(12), k!.id, 'Log drum swap', 'Producers', t + 22 * 3_600_000, t + 24 * 3_600_000)]);
   },
   // And what reaches the person looking: connections, requests, followers, messages.
   async (env, me) => {

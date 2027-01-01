@@ -29,6 +29,18 @@ Read this first instead of re-exploring the repo. Keep Claude usage low: batch s
 - Example wording is written by script on previews only, never in the page's markup. Check a build in production mode before a release.
 - `scripts/qa-webkit/run.mjs` drives the real WebKit engine on Linux. Say exactly that: it is not Safari and not an iPhone.
 
+## Final early-access preparation (Bogo 2027-01-01, 2:51 PM PT; PREVIEW ONLY with PR 151; no migration)
+- His words: "Replace it with the official OC monogram positioned on the left, followed by OPUS in all capital letters on a single horizontal line"; the side bar itself is not redesigned; feature freeze until the first cohort has entered. Where this differs from anything in this file, it wins.
+- **OPUS in the open side bar**: three treatments in `look-rail.css` (`data-name` a, b, c), compared at `/lab/name` on previews. A, Signature, is worn and is my recommendation; he has not picked. When he does, delete the other two, `/lab/name` and the `opus_name` cookie.
+- **Notifications that say the same thing are one row** (`groupNotices` in `notice.ts`): never one that waits for an answer, never new with seen, never more than a week apart. The row opens to every one of them.
+- **A profile with no banner wears a drawn one** from its own id (`banner-art.ts`). A real banner always wins.
+- **Waveform strokes stand 3 to 3.5px apart at every size** (`WAVE` in `wave.ts`): a new place picks a size there.
+- **Invitation rules** are one document (`access-rules.ts`, KV): the allowance, one member's own number, total capacity, members' invitations paused, joining paused. Set at `/account/access/manage`, checked on the server. If they can't be read, nobody joins.
+- **The example community** (`src/server/lab/community.ts`, `/lab/community`) fills a preview with labelled accounts and opens any of them by link. It answers only on preview and development. Nothing from it may reach production.
+- **A request that never arrives is said in our words** (the `fetch` wrapper in `BaseLayout`). Never show a browser's own message.
+- Checks: `scripts/qa-access/growth.mjs`, `scripts/qa-lab/community.mjs`, `scripts/qa-journeys/failures.mjs`.
+- Suites share fixture rows (bogo and producer connected, bogo and writer not): one that changes them makes the next one fail.
+
 ## Phase: early access (Bogo 2026-12-12; supersedes "refinement, not expansion")
 - Real creatives start using Opus the week of **2026-12-14 to 20**. Fewer, reliable, connected experiences beat more incomplete ones. The full brief is in the project chat (2026-12-12); its priorities: A launch foundations, B Demos, C Discover, D studios / Business / available for hire, E integration, F early-access preparation.
 - Threads: "Prepare Opus for early access" owns A and F plus onboarding, navigation, notifications, trust and legal, mobile, early-access access and feedback. "Build Demos for unfinished music" owns B. Discover (C) and commercial (D) start after Demos lands.
@@ -716,6 +728,8 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - Do not start a native app or imitate system surfaces inside the website.
 
 # Part 2 — Reference and decision history
+
+- 2027-01-01 (2:51 PM PT): Bogo's final early-access preparation brief (Part 1). Supersedes "Opus" in title case in the side bar. My choices, unconfirmed: treatment A, the week a group may span, the four banner scenes.
 
 - 2027-01-01 (1:10 PM PT): Bogo approved the candidate's direction, asked for one refinement pass and froze the scope (Part 1, "Final refinement, and the scope freeze"). No migration in this pass. Production still waits for his word.
 
