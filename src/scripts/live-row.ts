@@ -22,9 +22,9 @@ function put(list: HTMLElement, html: string, fresh: boolean) {
   if (!row) { if (old) still(list, () => old.remove()); return; }
   if (!old) {
     const posts = [...list.children].filter((c) => c.matches('[data-post]')), before = posts[AFTER] ?? null, last = posts.at(-1);
-    const spot = (before ?? last)?.getBoundingClientRect();
-    // Already past that place, or looking at it: it can wait for the next visit.
-    if (!fresh && spot && (before ? spot.top : spot.bottom) < innerHeight) return;
+    // Already past that place, or looking at it: it can wait for the next visit. In a short feed it goes at the end, where
+    // it pushes nothing that is being read, so somebody going live is seen at once.
+    if (!fresh && before && before.getBoundingClientRect().top < innerHeight) return;
     if (before) before.before(row); else if (last) last.after(row); else list.prepend(row);
     return;
   }
