@@ -3,6 +3,7 @@
  * the first (the API returns this same markup). One function, so a post never looks different in two places.
  * Behaviour is src/scripts/feed.ts; styles are src/styles/feed.css. Everything a member wrote is escaped here.
  */
+import { WAVE, waveSvg } from './wave.ts';
 import { sizeInName } from './interact.ts';
 import { esc } from './html.ts';
 import { clock } from './demos.ts';
@@ -51,23 +52,9 @@ export function bodyHtml(text: string): string {
 }
 
 /** How many strokes a feed draws, by the width of its panel; `WAVE_ALL` is every measurement there is, for a sound that was opened. */
-const WAVE_WIDE = 120, WAVE_NARROW = 48;
-export const WAVE_ALL = 160;
-/** `n` vertical strokes from measured peaks (0 to 100): each stroke is the loudest measurement in its slice, never an invented one. */
-export function strokes(peaks: number[], n: number): string {
-  let d = '';
-  for (let i = 0; i < n; i++) {
-    const from = Math.floor((i * peaks.length) / n), to = Math.max(from + 1, Math.floor(((i + 1) * peaks.length) / n));
-    let top = 0;
-    for (let j = from; j < to && j < peaks.length; j++) top = Math.max(top, peaks[j] ?? 0);
-    const h = Math.max(3, Math.min(100, top)) * 0.46;
-    d += `M${i * 4 + 2} ${(50 - h).toFixed(1)}V${(50 + h).toFixed(1)}`;
-  }
-  return d;
-}
-
-export const waveHtml = (peaks: number[], n: number, size: 'w' | 'n' | 'x', cls = ''): string =>
-  `<svg class="fa__bars fa__bars--${size} ${cls}" viewBox="0 0 ${n * 4} 100" preserveAspectRatio="none" aria-hidden="true"><path d="${strokes(peaks, n)}"/></svg>`;
+const WAVE_WIDE = WAVE.wide, WAVE_NARROW = WAVE.narrow;
+export const WAVE_ALL = WAVE.all;
+export const waveHtml = (peaks: number[], n: number, size: 'w' | 'n' | 'x', cls = ''): string => waveSvg(peaks, n, `fa__bars fa__bars--${size} ${cls}`);
 
 /**
  * One sound that plays in place, the feed's signature object: its artwork, its name, one play control and the measured
@@ -142,8 +129,8 @@ const act = (name: string, label: string, icon: string, n: number, on = false) =
 export function identityHtml(p: PostLike, t: number, menu = ''): string {
   const by = p.by;
   const face = by.handle
-    ? `<a class="fp__face" href="${esc(profileHref(by))}" tabindex="-1" aria-hidden="true"${by.pid ? ` data-pid="${esc(by.pid)}"` : ''}>${facePic(by.photo, '', !!by.pid)}</a>`
-    : `<span class="fp__face" aria-hidden="true">${facePic(by.photo)}</span>`;
+    ? `<a class="fp__face" href="${esc(profileHref(by))}" tabindex="-1" aria-hidden="true"${by.pid ? ` data-pid="${esc(by.pid)}"` : ''}>${facePic(by.photo, '', !!by.pid, by.name)}</a>`
+    : `<span class="fp__face" aria-hidden="true">${facePic(by.photo, '', false, by.name)}</span>`;
   return `${face}
   <header class="fp__head">
     ${nameHtml(by, 'fp__name')}
@@ -186,7 +173,7 @@ export function commentHtml(c: CommentLike, t: number): string {
   const menu = (c.mine ? '' : `<button class="menu__row" type="button" data-report-kind="comment" data-report-id="${esc(c.id)}" data-report-name="${esc(c.by.name)}’s comment">Report</button>`)
     + (c.canRemove ? '<button class="menu__row menu__row--danger" type="button" data-c-remove>Delete</button>' : '');
   return `<div class="fc${c.parent ? ' fc--reply' : ''}" data-c="${esc(c.id)}"${c.parent ? ` data-parent="${esc(c.parent)}"` : ''}>
-  ${c.by.handle ? `<a class="fc__face" href="${esc(profileHref(c.by))}" tabindex="-1" aria-hidden="true">${facePic(c.by.photo)}</a>` : `<span class="fc__face" aria-hidden="true">${facePic(c.by.photo)}</span>`}
+  ${c.by.handle ? `<a class="fc__face" href="${esc(profileHref(c.by))}" tabindex="-1" aria-hidden="true">${facePic(c.by.photo, '', false, c.by.name)}</a>` : `<span class="fc__face" aria-hidden="true">${facePic(c.by.photo, '', false, c.by.name)}</span>`}
   <div class="fc__t">
     <div class="fc__head">${nameHtml(c.by, 'fc__name')}<span class="fc__meta">${shortAgo(c.at, t)}</span></div>
     <div class="fc__body">${typeof c.moment === 'number' ? `<button class="fc__at" type="button" data-c-at="${c.moment}" aria-label="Play from ${clock(c.moment)}">${clock(c.moment)}</button> ` : ''}${bodyHtml(c.body)}</div>

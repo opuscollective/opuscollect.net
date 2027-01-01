@@ -67,7 +67,7 @@ export function picker(box: HTMLElement, api: RoomApi, sid: string | null, tap: 
   const draw = (list: Pick[], none: string) => {
     ul.replaceChildren(...list.map((p) => {
       const li = document.createElement('li'); const on = has(p.handle);
-      li.innerHTML = `<span class="rm-pick__f${p.on ? ' is-on' : ''}">${facePic(p.photo)}</span><span class="rm-pick__t"><b>${esc(p.name)}</b><small>${esc(p.line ?? (p.on ? 'Online' : '@' + p.handle))}${there(p)}</small></span><button class="btn-app btn-app--sm btn-app--soft" type="button" aria-label="Invite ${esc(p.name)}"${on ? ' disabled' : ''}>${on ? 'Invited' : 'Invite'}</button>`;
+      li.innerHTML = `<span class="rm-pick__f${p.on ? ' is-on' : ''}">${facePic(p.photo, '', false, p.name)}</span><span class="rm-pick__t"><b>${esc(p.name)}</b><small>${esc(p.line ?? (p.on ? 'Online' : '@' + p.handle))}${there(p)}</small></span><button class="btn-app btn-app--sm btn-app--soft" type="button" aria-label="Invite ${esc(p.name)}"${on ? ' disabled' : ''}>${on ? 'Invited' : 'Invite'}</button>`;
       const b = li.querySelector('button')!; b.addEventListener('click', () => tap(p, b)); return li;
     }));
     if (!list.length) ul.innerHTML = `<li class="rm-pick__none">${none}</li>`;

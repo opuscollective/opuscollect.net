@@ -18,6 +18,67 @@ export const SOUND_KINDS = [
 export type SoundKind = (typeof SOUND_KINDS)[number][0];
 export const isSoundKind = (v: unknown): v is SoundKind => SOUND_KINDS.some(([k]) => k === v);
 
+/**
+ * The compositions of a sound that says nothing more about itself than "a song, unfinished" (almost every sound): eight
+ * different pictures in one material, so a list of sounds reads as eight records and not one record eight times (Bogo
+ * 2027-01-01: "its repetition ... makes the experience feel less personalized"). Mostly tone and mass, few lines; each is
+ * one or two paths, because a cover travels inside the page.
+ */
+const many = (d: string[], o: { w?: number; c?: string; a?: number; cap?: string } = {}) =>
+  '<path d="' + d.join('') + '" fill="none" stroke="' + (o.c ?? INK) + '" stroke-width="' + f(o.w ?? 1.6) + '" stroke-opacity="' + (o.a ?? 1) + '" stroke-linecap="' + (o.cap ?? 'round') + '"/>';
+/** A made-up loudness curve, smooth, between 0 and 1. A picture, never offered as the sound's own waveform. */
+const swell = (rnd: () => number) => { const a = 1 + Math.floor(rnd() * 3), b = 4 + Math.floor(rnd() * 5), p1 = rnd() * 6.3, p2 = rnd() * 6.3; return (u: number) => Math.min(1, Math.max(0.05, (0.5 + 0.5 * Math.sin(a * Math.PI * u + p1)) * 0.72 + (0.5 + 0.5 * Math.sin(b * Math.PI * u + p2)) * 0.28)); };
+const grad = (id: string, a: number, b: number, turn = 90) => '<linearGradient id="' + id + '" gradientTransform="rotate(' + turn + ' .5 .5)"><stop offset="0" stop-color="' + INK + '" stop-opacity="' + a + '"/><stop offset="1" stop-color="' + INK + '" stop-opacity="' + b + '"/></linearGradient>';
+type Scene = (rnd: () => number, tint: string) => string;
+const SCENES: Scene[] = [
+  // Moon: one body, lit from its edge, standing over a horizon.
+  (rnd, tint) => {
+    const r = 54 + rnd() * 26, x = 78 + rnd() * 84, y = 92 + rnd() * 30, h = 150 + rnd() * 26;
+    return grad('a', 0.92, 0.04, 60 + rnd() * 60) + '<clipPath id="c"><rect width="240" height="' + f(h) + '"/></clipPath><circle cx="' + f(x) + '" cy="' + f(y) + '" r="' + f(r) + '" fill="url(#a)" clip-path="url(#c)"/>' + many(['M0 ' + f(h) + 'H240'], { w: 1, a: 0.5, c: tint });
+  },
+  // Ripple: bands of tone leaving one corner, each a little quieter.
+  (rnd, tint) => {
+    const n = 5 + Math.floor(rnd() * 3), cx = rnd() < 0.5 ? 0 : 240, cy = rnd() < 0.5 ? 0 : 240, step = 250 / n; let out = '';
+    for (let i = n; i > 0; i--) out += '<circle cx="' + cx + '" cy="' + cy + '" r="' + f(i * step + rnd() * 10) + '" fill="' + (i === 1 ? tint : INK) + '" fill-opacity="' + f(i === 1 ? 0.7 : 0.1 + rnd() * 0.06) + '"/>';
+    return out;
+  },
+  // Folds: sheets of tone laid over one another, each with its own edge of light.
+  (rnd) => {
+    const n = 4 + Math.floor(rnd() * 2), lean = (rnd() - 0.5) * 90; let out = grad('a', 0.34, 0, 0);
+    for (let i = 0; i < n; i++) { const x = 20 + i * (190 / n) + rnd() * 14, b = x + lean, k = 30 + rnd() * 30; out += '<path d="M' + f(x) + ' 0C' + f(x + k) + ' 80 ' + f(b - k) + ' 160 ' + f(b) + ' 240H' + f(b + 110) + 'C' + f(b + 110 - k) + ' 160 ' + f(x + 110 + k) + ' 80 ' + f(x + 110) + ' 0Z" fill="url(#a)"/>'; }
+    return out;
+  },
+  // Turn: a disc of strokes, loud on one side and quiet on the other.
+  (rnd, tint) => {
+    const v = swell(rnd), n = 72, d: string[] = [], r0 = 30 + rnd() * 22;
+    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, r1 = r0 + 6 + v(Math.abs((i / n) * 2 - 1)) * 54; d.push('M' + f(C + r0 * Math.cos(a)) + ' ' + f(C + r0 * Math.sin(a)) + 'L' + f(C + r1 * Math.cos(a)) + ' ' + f(C + r1 * Math.sin(a))); }
+    return many(d, { w: 1.7, a: 0.78 }) + dot(C, C, 3, { c: tint });
+  },
+  // Terrain: lines of level, one range behind the next.
+  (rnd, tint) => {
+    const d: string[] = [], n = 9, v = swell(rnd), w = swell(rnd), lit = 2 + Math.floor(rnd() * 5); let one = '';
+    for (let k = 0; k < n; k++) { let p = ''; const y = 78 + k * 15; for (let i = 0; i <= 24; i++) { const u = i / 24, e = Math.sin(Math.PI * u); p += (i ? 'L' : 'M') + Math.round(u * 240) + ' ' + Math.round(y - e * e * (v(u) * (n - k) + w(1 - u) * k) * 7.5); } if (k === lit) one = p; else d.push(p); }
+    return many(d, { w: 1.5, a: 0.55 }) + many([one], { w: 2, c: tint });
+  },
+  // Eclipse: two bodies, one passing in front of the other.
+  (rnd, tint) => {
+    const r = 62 + rnd() * 14, t = rnd() * Math.PI * 2, o = 16 + rnd() * 22, x = C + Math.cos(t) * o, y = C + Math.sin(t) * o;
+    return grad('a', 0.85, 0.1, (t * 180) / Math.PI + 180) + '<circle cx="120" cy="120" r="' + f(r) + '" fill="url(#a)"/><circle cx="' + f(x) + '" cy="' + f(y) + '" r="' + f(r - 2) + '" fill="#101114"/>' + ring(x, y, r - 2, { w: 0.7, a: 0.45, c: tint });
+  },
+  // Grain: a field of points, heavier where the sound would be.
+  (rnd, tint) => {
+    const v = swell(rnd), g = 12, set = ['', '', '', ''], W = [2, 4.5, 8, 12]; 
+    for (let y = 0; y < g; y++) for (let x = 0; x < g; x++) { const e = v(x / (g - 1)) * (1 - Math.abs(y - 5.5) / 6.5); set[Math.min(3, Math.floor(e * 4.6))] += 'M' + (21 + x * 18) + ' ' + (21 + y * 18) + 'h0'; }
+    return set.map((d, i) => d && '<path d="' + d + '" stroke="' + (i === 3 ? tint : INK) + '" stroke-opacity="' + f(0.35 + i * 0.18) + '" stroke-width="' + W[i] + '" stroke-linecap="round"/>').join('');
+  },
+  // Rooms: one doorway inside another, the last one lit.
+  (rnd, tint) => {
+    const n = 4 + Math.floor(rnd() * 2), dx = (rnd() - 0.5) * 44; let out = grad('a', 0.9, 0.25, 90);
+    for (let i = 0; i < n; i++) { const k = i / (n - 1), w = 178 - k * 122, x = C - w / 2 + dx * k, y = 34 + k * 62; out += '<path d="M' + f(x) + ' 240V' + f(y + w / 2) + 'a' + f(w / 2) + ' ' + f(w / 2) + ' 0 0 1 ' + f(w) + ' 0V240z" fill="' + (i === n - 1 ? 'url(#a)' : INK) + '" fill-opacity="' + (i === n - 1 ? 1 : 0.09) + '"/>'; }
+    return out + many(['M0 239H240'], { w: 1, a: 0.3, c: tint });
+  },
+];
+
 /** Each family's atmosphere: a hue, kept quiet. The sound's id moves it a few degrees. */
 const HUE: Record<SoundKind, number> = {
   demo: 222, 'open-verse': 268, beat: 18, 'drum-loop': 6, 'melodic-loop': 190, loop: 160, sample: 42,
@@ -74,18 +135,8 @@ function shape(p: Peaks | null | undefined, n: number): { hi: number[]; lo: numb
 type Draw = (rnd: () => number, tint: string, p: Peaks | null | undefined) => string;
 
 const FAMILY: Record<SoundKind, Draw> = {
-  // Demo: a circle still being drawn. Rings that are not closed yet.
-  demo: (rnd, tint) => {
-    let out = '';
-    const n = 4 + Math.floor(rnd() * 2), turn = rnd() * Math.PI * 2;
-    for (let i = 0; i < n; i++) {
-      const r = 34 + i * (62 / (n - 1)), a0 = turn + i * (0.5 + rnd() * 0.5), sweep = Math.PI * (1.15 + rnd() * 0.6);
-      out += line(arcPath(r, a0, a0 + sweep), { w: i === n - 1 ? 1.4 : 1, a: 0.5 + (i / n) * 0.5, c: i === 1 ? tint : INK });
-      const ex = C + r * Math.cos(a0 + sweep), ey = C + r * Math.sin(a0 + sweep);
-      if (i === n - 1) out += dot(ex, ey, 2.6);
-    }
-    return out;
-  },
+  // A song in progress: one of eight compositions, chosen by the sound's id.
+  demo: (rnd, tint) => SCENES[Math.floor(rnd() * SCENES.length)]!(rnd, tint),
   // Open verse: a staff with a space left open, and one line arriving to fill it.
   'open-verse': (rnd, tint) => {
     let out = '';
@@ -247,9 +298,15 @@ const FAMILY: Record<SoundKind, Draw> = {
   },
 };
 
+const LIGHTS = [206, 222, 240, 262, 22];
+/** The plate's own depth: five graphites, from near black to slate. */
+const PLATE = [['#26282d', '#141518', '#1c1e22'], ['#33363c', '#1d1f23', '#131417'], ['#17181b', '#0e0f11', '#222429'], ['#3c3f46', '#24262b', '#17181c'], ['#1d1f23', '#2a2d32', '#121316']] as const;
+
 /** The family's colour for this sound, as "h s% l%" (restrained: low saturation, mid lightness). */
 export function artHue(kind: SoundKind, seed: string): number {
-  return (HUE[kind] + Math.round((seeded(seed + ':hue')() - 0.5) * 28) + 360) % 360;
+  const r = seeded(seed + ':hue')();
+  // A song's plate is one of five quiet lights (steel, slate, ink, dusk, ember); every other kind keeps its own.
+  return kind === 'demo' ? LIGHTS[Math.floor(r * LIGHTS.length)]! : (HUE[kind] + Math.round((r - 0.5) * 28) + 360) % 360;
 }
 
 /**
@@ -258,12 +315,14 @@ export function artHue(kind: SoundKind, seed: string): number {
  */
 export function soundArt(kind: SoundKind, seed: string, peaks?: Peaks | null): string {
   const rnd = seeded(kind + ':' + seed), hue = artHue(kind, seed);
-  const tint = 'hsl(' + hue + ' 46% 72%)', glow = 'hsl(' + hue + ' 42% 46%)';
+  // Graphite first: the colour is a breath of light in the plate, never the picture (the interface stays black and white).
+  const tint = 'hsl(' + hue + ' 30% 76%)', glow = 'hsl(' + hue + ' ' + Math.round(8 + rnd() * 18) + '% ' + Math.round(38 + rnd() * 18) + '%)';
+  const [p0, p1, p2] = PLATE[Math.floor(rnd() * PLATE.length)]!;
   const gx = 22 + rnd() * 56, gy = 14 + rnd() * 34;
   const body = FAMILY[kind](rnd, tint, peaks);
   return (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + S + ' ' + S + '" width="' + S + '" height="' + S + '">' +
-    '<defs><linearGradient id="pl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#24262b"/><stop offset="0.55" stop-color="#141518"/><stop offset="1" stop-color="#1c1e22"/></linearGradient>' +
+    '<defs><linearGradient id="pl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + p0 + '"/><stop offset="0.55" stop-color="' + p1 + '"/><stop offset="1" stop-color="' + p2 + '"/></linearGradient>' +
     '<radialGradient id="at" cx="' + f(gx) + '%" cy="' + f(gy) + '%" r="78%"><stop offset="0" stop-color="' + glow + '" stop-opacity="0.5"/><stop offset="0.6" stop-color="' + glow + '" stop-opacity="0.12"/><stop offset="1" stop-color="' + glow + '" stop-opacity="0"/></radialGradient></defs>' +
     '<rect width="' + S + '" height="' + S + '" fill="url(#pl)"/><rect width="' + S + '" height="' + S + '" fill="url(#at)"/>' +
     '<rect x="0.5" y="0.5" width="' + (S - 1) + '" height="' + (S - 1) + '" fill="none" stroke="' + DIM + '" stroke-opacity="0.18"/>' +
@@ -272,4 +331,4 @@ export function soundArt(kind: SoundKind, seed: string, peaks?: Peaks | null): s
 }
 
 /** The same picture as an address an <img> can show. */
-export const soundArtUrl = (kind: SoundKind, seed: string, peaks?: Peaks | null): string => 'data:image/svg+xml,' + encodeURIComponent(soundArt(kind, seed, peaks));
+export const soundArtUrl = (kind: SoundKind, seed: string, peaks?: Peaks | null): string => 'data:image/svg+xml,' + encodeURIComponent(soundArt(kind, seed, peaks)).replace(/%20/g, ' ').replace(/%3D/g, '=').replace(/%3A/g, ':').replace(/%2F/g, '/').replace(/%2C/g, ',');

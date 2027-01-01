@@ -4,6 +4,7 @@
  * The city being looked at comes first. Real Sessions only, from the same two answers the Sessions panel reads; with
  * nothing live, nothing is drawn. Joining is asked from here, and the host still decides.
  */
+import { setFace } from '@/lib/face';
 import type { HapRow } from '@/server/happening';
 import { faceStack } from '@/scripts/hap-card';
 
@@ -55,6 +56,7 @@ export function mountLiveStrip(before: Element | null, seeAll: () => void) {
     if (r.example) a.addEventListener('click', (e) => { e.preventDefault(); toast('This one is an example.'); });
     const pic = el('span', 'wls__pic' + (r.image ? '' : r.src ? ' is-dc' : ' st-blank'));
     if (r.image) pic.style.backgroundImage = `url("${r.image.replace(/"/g, '%22')}")`; else if (r.src) pic.append(el('i', 'dc-mark'));
+    if (!r.src && r.host) setFace(pic, r.host, r.image);
     const body = el('span', 'wls__b');
     body.append(el('b', '', r.title), el('small', '', [r.host, r.city].filter(Boolean).join(' · ') || r.sub));
     if (r.need) body.append(el('small', '', 'Looking for ' + r.need));

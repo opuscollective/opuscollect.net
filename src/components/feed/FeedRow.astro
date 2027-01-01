@@ -4,6 +4,7 @@
  * A reposted row names who put it on their feed. Used by the Feed page, the profile and a session's folder.
  * Wired by src/scripts/posts.ts and src/scripts/feedback-vote.ts.
  */
+import { faceProps } from '@/lib/face';
 import Thumbs from '@/components/feedback/Thumbs.astro';
 import { ago } from '@/lib/feedback';
 import type { FeedItem } from '@/server/posts';
@@ -38,7 +39,7 @@ import { FEED_ENABLED } from '@/lib/features';
     </div>
   ) : (
     <article class="po" data-po={item.post.id}>
-      <a class:list={['po__face', !by.photo && 'st-blank']} href={href} style={by.photo ? `background-image:url("${by.photo}")` : undefined} tabindex="-1" aria-hidden="true"></a>
+      <a class:list={['po__face', !by.photo && 'st-blank']} {...faceProps(by.name, by.photo)} href={href} style={by.photo ? `background-image:url("${by.photo}")` : undefined} tabindex="-1" aria-hidden="true"></a>
       <div class="po__main">
         <p class="po__by">
           <b>{mine ? 'You' : href ? <a href={href}>{by.name}</a> : by.name}</b>

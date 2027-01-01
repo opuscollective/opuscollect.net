@@ -162,6 +162,26 @@ export async function revokeInvite(env: Env, user: SessionUser, raw: unknown) {
 }
 
 /**
+ * A new link in place of one nobody used (admins only): the same person and wave, a new code, 14 more days. The old
+ * address stops working in the same statement, and one that has been used can never be renewed. `at` renews every
+ * expired, unused link of a wave; links somebody ended on purpose stay ended.
+ */
+export async function renewInvite(env: Env, user: SessionUser, body: { code?: unknown; at?: unknown }) {
+  const db = env.DB;
+  if (user.role !== 'admin') throw new HttpError(403, 'Only Opus admins can do that.');
+  if (!(await hasTable(db, 'access_invites'))) throw new HttpError(503, 'Invitations aren’t available right now.');
+  const t = now(), until = t + 14 * 86_400_000, at = Number(body.at);
+  const old = body.code ? [str(body.code, 20).toLowerCase()]
+    : Number.isSafeInteger(at) && at > 0 ? (await db.prepare('SELECT code FROM access_invites WHERE created_at = ? AND max_uses = 1 AND uses = 0 AND revoked_at IS NULL AND expires_at <= ? LIMIT 100').bind(at, t).all<{ code: string }>()).results.map((r) => r.code) : [];
+  if (!old.length) throw new HttpError(404, 'Nothing to renew.');
+  const done = await db.batch(old.map((code) => db.prepare('UPDATE access_invites SET code = ?1, expires_at = ?2, revoked_at = NULL WHERE code = ?3 AND uses = 0').bind(newCode(10), until, code)));
+  const renewed = done.reduce((n, d) => n + d.meta.changes, 0);
+  if (!renewed) throw new HttpError(409, 'That link has been used, so it can’t be replaced.');
+  await audit(db, user.id, 'invite.renewed', { renewed }); // never a code
+  return { ok: true, renewed };
+}
+
+/**
  * A wave: one personal, single-use invitation for each person, made together (admins only). "January 3" and a list of
  * names, or only a number. They share the moment they were made, which is how the wave is found again: no new column.
  */

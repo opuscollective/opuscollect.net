@@ -4,6 +4,7 @@
  * card where you are: nothing navigates, nothing scrolls, and whatever is playing keeps playing.
  * The row refreshes once a minute while it is in view (never hidden, never while the finger or the card is on it).
  */
+import { faceAttrs } from '@/lib/face';
 import { esc } from '@/lib/html';
 import { glide } from '@/lib/motion';
 import { UNKNOWN_LINE, REFRESH_MS } from '@/lib/online';
@@ -31,7 +32,7 @@ function cardHtml(d: CardData): string {
   };
   // One filled action: what they are doing (join, listen), else Message. The rest stand under it as equals.
   const [first, ...rest] = d.acts;
-  return `<div class="on-card__top"><span class="on-card__pic" data-state="${esc(d.state)}"><span class="person__pic${d.photo ? '' : ' st-blank'}"${d.photo ? ` style="background-image:url(&quot;${esc(cssUrl(d.photo))}&quot;)"` : ''}></span></span>` +
+  return `<div class="on-card__top"><span class="on-card__pic" data-state="${esc(d.state)}"><span class="person__pic${d.photo ? '' : ' st-blank'}"${faceAttrs(d.name, d.photo)}${d.photo ? ` style="background-image:url(&quot;${esc(cssUrl(d.photo))}&quot;)"` : ''}></span></span>` +
     `<span class="on-card__t"><b><span>${esc(d.name)}</span>${d.verified ? SEAL_SVG : ''}</b>${d.role ? `<small>${esc(d.role)}</small>` : ''}<small class="on-card__now">${esc(d.line)}</small>${d.sub ? `<small>${esc(d.sub)}</small>` : ''}</span>${d.sample || !document.querySelector('[data-online-me][data-alerts-on]') ? '' : `<button class="icon-btn on-card__bell" type="button" data-on-close data-sheet-open="al-prefs" data-alerts-for="${esc(d.handle)}" data-name="${esc(d.name)}" aria-label="Alerts from ${esc(d.name)}">${BELL}</button>`}</div>` +
     `<div class="on-card__acts">${btn(first!, 'btn-app--block')}<div class="on-card__row">${rest.map((a) => btn(a, 'btn-app--ghost')).join('')}</div></div>`;
 }

@@ -6,6 +6,7 @@
  * - Never over a dialog or a tip, never while the phone's keyboard is up. Do Not Disturb is the server's: nothing is sent.
  * - It stays while the pointer or the focus is on it, and is put away by a press, a flick up, or by itself.
  */
+import { faceAttrs } from '@/lib/face';
 import { esc } from '@/lib/html';
 import { SHOW_MS, STALE_MS, alertWords, enqueue, type AlertCard, type AlertEvent } from '@/lib/alerts';
 import { DND_KEY } from './status-sheet';
@@ -21,7 +22,7 @@ function first(id: string): boolean {
   try { localStorage.setItem(SEEN, [...ids, id].slice(-30).join(' ')); } catch { /* private mode: this tab alone */ }
   return true;
 }
-const face = (p: AlertEvent['who']) => `<span class="person__pic${p.photo ? '' : ' st-blank'}"${p.photo ? ` style="background-image:url(&quot;${esc(p.photo.replace(/["\\()\s]/g, (c) => '%' + c.charCodeAt(0).toString(16)))}&quot;)"` : ''}></span>`;
+const face = (p: AlertEvent['who']) => `<span class="person__pic${p.photo ? '' : ' st-blank'}"${faceAttrs(p.name, p.photo)}${p.photo ? ` style="background-image:url(&quot;${esc(p.photo.replace(/["\\()\s]/g, (c) => '%' + c.charCodeAt(0).toString(16)))}&quot;)"` : ''}></span>`;
 
 export function alertHtml(c: AlertCard, hosting: string): string {
   const { line, sub } = alertWords(c), p = c.who[0]!, h = esc(p.handle), one = c.who.length === 1;

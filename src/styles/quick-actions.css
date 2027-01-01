@@ -119,3 +119,6 @@ li.is-moving .qa-ud { display: flex; }
 html:not([data-motion='fluid']) :is(.qa-chip, .qa-it):active { transform: none; }
 .pnow__acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .pnow__acts > :only-child, .pnow__acts > [hidden] + * { grid-column: 1 / -1; }
+
+/* Its heading stands on the same line as Connections beside it. */
+@media (min-width: 1180px) { .fd-sec.qa-home:not(.qa-home--line) { margin-top: -6px; } }

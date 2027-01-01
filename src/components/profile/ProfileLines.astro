@@ -37,7 +37,7 @@ const lead = v.custom[0], others = v.custom.slice(1), rest = others.length;
 )}
 {m.n > 0 && names.length > 0 && (
   <button type="button" class="pf-ln__mut" data-people="mutuals" data-of={v.handle} aria-haspopup="dialog">
-    <span class="pf-ln__faces" aria-hidden="true">{m.people.slice(0, 3).map((x) => <Fragment set:html={facePic(x.photo)} />)}</span>
+    <span class="pf-ln__faces" aria-hidden="true">{m.people.slice(0, 3).map((x) => <Fragment set:html={facePic(x.photo, '', false, x.name)} />)}</span>
     <span>You both know <b>{names[0]!.name}</b>{names[1] && <>{m.n > 2 ? ', ' : ' and '}<b>{names[1].name}</b></>}{m.n > names.length && ` and ${m.n - names.length} other${m.n - names.length === 1 ? '' : 's'}`}</span>
   </button>
 )}

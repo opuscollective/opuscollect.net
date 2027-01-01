@@ -1767,7 +1767,7 @@ export async function initWorld(root: HTMLElement) {
       ALL = d.listings;
       pops = d.population ?? p; scopeSig = ''; guideSig = '';
       shared = sharedNames(ALL);
-      $('[data-example]').hidden = !d.example;
+      { const ex = $('[data-example]'); ex.hidden = !d.example; ex.textContent = d.example ? 'Example people. Preview only.' : ''; }
       PLACES = placeIndex(ALL);
       byId = new Map(ALL.map((l) => [l.id, l]));
       loadError = false;

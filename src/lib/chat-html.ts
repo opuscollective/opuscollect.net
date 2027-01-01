@@ -2,6 +2,8 @@
  * How Messages is drawn. Pure strings, shared by the page (first paint) and the browser (everything after), so a row
  * or a message looks the same whoever draws it. Every value from a member goes through `esc`. Styles: messages.css.
  */
+import { faceAttrs } from './face.ts';
+import { WAVE, waveSvg } from './wave.ts';
 import { clockTime, dayLabel, emojiOnly, pieces, stamp, wordsOf, type InboxRow, type Msg, type MsgCard, type Shape, type Who } from './chat';
 import { SEAL_SVG } from './person';
 import { inviteHtml } from './session-invite';
@@ -29,8 +31,8 @@ export const IC = {
 };
 
 /** A person's circle. The live marks (Online, in a Session) are drawn on it by live-status.ts from `data-pid`. */
-export const pic = (p: { photo: string | null; pid?: string }, cls = '') =>
-  '<span class="ms-pic' + (cls ? ' ' + cls : '') + (p.photo ? '' : ' st-blank') + '"' + (p.pid ? ' data-pid="' + esc(p.pid) + '" data-face' : '') + '>' +
+export const pic = (p: { photo: string | null; pid?: string; name?: string }, cls = '') =>
+  '<span class="ms-pic' + (cls ? ' ' + cls : '') + (p.photo ? '' : ' st-blank') + '"' + faceAttrs(cls.includes('--sq') ? '' : p.name, p.photo) + (p.pid ? ' data-pid="' + esc(p.pid) + '" data-face' : '') + '>' +
   (p.photo ? '<img src="' + esc(p.photo) + '" alt="" loading="lazy" decoding="async" />' : '') + '</span>';
 const seal = (on: boolean) => (on ? '<span class="ms-seal" role="img" aria-label="Verified">' + SEAL_SVG + '</span>' : '');
 export const nameHtml = (w: { name: string; verified?: boolean }) => '<b class="ms-name">' + esc(w.name) + '</b>' + seal(!!w.verified);
@@ -63,15 +65,9 @@ const clock = (ms: number) => { const s = Math.max(0, Math.round(ms / 1000)); re
 const GONE: Record<MsgCard['kind'], string> = { session: 'This Session isn’t open to you', sound: 'This sound isn’t available to you', release: 'This release isn’t available', profile: 'This profile isn’t available', post: 'This post isn’t available' };
 
 /** The measured waveform as fine strokes; nothing is drawn for a file that was never measured. */
-export function waveHtml(peaks: number[] | null, n = 44): string {
+export function waveHtml(peaks: number[] | null, n: number = WAVE.narrow): string {
   if (!peaks?.length) return '<span class="ms-wave ms-wave--flat"></span>';
-  const top = Math.max(...peaks, 1), bars: string[] = [];
-  for (let i = 0; i < n; i++) {
-    const a = Math.floor((i * peaks.length) / n), b = Math.max(a + 1, Math.floor(((i + 1) * peaks.length) / n));
-    const h = Math.max(1, Math.round((Math.max(...peaks.slice(a, b)) / top) * 22));
-    bars.push('<path d="M' + (i * 4 + 1) + ' ' + (12 - h / 2) + 'v' + h + '"/>');
-  }
-  const s = '<svg viewBox="0 0 ' + (n * 4 - 2) + ' 24" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">' + bars.join('') + '</svg>';
+  const s = waveSvg(peaks, n, '');
   return '<span class="ms-wave">' + s + '<span class="ms-wave__on">' + s + '</span></span>';
 }
 

@@ -73,12 +73,13 @@ const day = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'sho
           <label class="field ea__names"><span>Names, one per line (optional, sets how many)</span><textarea class="input textarea" name="names" rows="4"></textarea></label>
         </form>
       </details>
-      {waves.map((w) => { const open = w.items.filter((i) => i.live), joined = w.items.filter((i) => i.uses > 0).length; return (
+      {waves.map((w) => { const open = w.items.filter((i) => i.live), joined = w.items.filter((i) => i.uses > 0).length, setup = w.items.filter((i) => i.used?.[0] && !i.used[0].published).length, old = w.items.filter((i) => stage(i) === 'Expired').length; return (
         <details class="ea__wave" open={w === waves[0]}>
-          <summary><b>{w.wave}</b><small>{joined} of {w.items.length} joined · {open.length} waiting{open[0]?.expiresAt ? ` · until ${day(open[0].expiresAt)}` : ''}</small></summary>
-          {open.length > 0 && <p class="ea__acts">
-            <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-copy={open.map((i) => `${i.who}\t${origin}/invite/${i.code}`).join('\n')}>Copy waiting links</button>
-            <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-wave-end={w.at}>End waiting links</button>
+          <summary><b>{w.wave}</b><small>{joined} of {w.items.length} joined{setup ? ` · ${setup} still in setup` : ''} · {open.length} waiting{old ? ` · ${old} expired` : ''}{open[0]?.expiresAt ? ` · until ${day(open[0].expiresAt)}` : ''}</small></summary>
+          {(open.length > 0 || old > 0) && <p class="ea__acts">
+            {old > 0 && <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-renew-wave={w.at}>Renew {old} expired</button>}
+            {open.length > 0 && <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-copy={open.map((i) => `${i.who}\t${origin}/invite/${i.code}`).join('\n')}>Copy waiting links</button>}
+            {open.length > 0 && <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-wave-end={w.at}>End waiting links</button>}
           </p>}
           <ul class="ea__list" role="list">
             {w.items.map((i) => { const u = i.used?.[0]; return (
@@ -88,6 +89,7 @@ const day = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'sho
                 <span class="ea__acts">
                   {i.live && <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-copy={`${origin}/invite/${i.code}`}>Copy</button>}
                   {i.live && <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-revoke={i.code}>End</button>}
+                  {!i.live && !i.uses && <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-renew={i.code}>New link</button>}
                 </span>
               </li>
             ); })}
@@ -103,6 +105,7 @@ const day = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'sho
               <span class="ea__acts">
                 {i.live && <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-copy={`${origin}/invite/${i.code}`}>Copy</button>}
                 {i.live && <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-revoke={i.code}>End</button>}
+                  {!i.live && !i.uses && <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-renew={i.code}>New link</button>}
               </span>
             </li>
           ))}
@@ -174,6 +177,14 @@ const day = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'sho
     b.dataset.busy = '';
     const r = await post('/api/access', { action: 'end-wave', at: Number(b.dataset.waveEnd) });
     if (!r.ok) { delete b.dataset.busy; window.opusToast?.('Couldn’t end them.', { error: true }); return; }
+    location.reload();
+  }));
+  // A new link in place of an expired or ended one: same person, same wave; the old address stops working.
+  document.querySelectorAll<HTMLButtonElement>('[data-renew], [data-renew-wave]').forEach((b) => b.addEventListener('click', async () => {
+    if (b.dataset.busy !== undefined) return;
+    b.dataset.busy = '';
+    const r = await post('/api/access', b.dataset.renew ? { action: 'renew', code: b.dataset.renew } : { action: 'renew', at: Number(b.dataset.renewWave) }).catch(() => null), d = await r?.json().catch(() => ({})) as { error?: string } | undefined;
+    if (!r?.ok) { delete b.dataset.busy; window.opusToast?.(d?.error ?? 'Couldn’t make a new link.', { error: true }); return; }
     location.reload();
   }));
   document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => b.addEventListener('click', () => void copyWith(b, b.dataset.copy!)));

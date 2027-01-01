@@ -35,7 +35,7 @@ const CHEV = 'M9 5l7 7-7 7';
     <header class="on__head"><h2 class="on__h">People to meet</h2><a class="on__all" href="/search?scope=people">See all</a></header>
     <div class="on__row"><ul class="on__list" role="list">
       {meet.map((p) => (
-        <li class="on-p"><a class="on-p__b" href={p.href}><span class="on-p__pic"><Fragment set:html={facePic(p.photo)} /></span><span class="on-p__n">{p.name}</span><span class="on-p__l">{p.specialtyLabel || p.city}</span></a>
+        <li class="on-p"><a class="on-p__b" href={p.href}><span class="on-p__pic"><Fragment set:html={facePic(p.photo, '', false, p.name)} /></span><span class="on-p__n">{p.name}</span><span class="on-p__l">{p.specialtyLabel || p.city}</span></a>
           {canConnect && <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-meet={p.handle} aria-label={'Connect with ' + p.name}>Connect</button>}</li>
       ))}
     </ul></div>

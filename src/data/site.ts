@@ -204,6 +204,6 @@ export const LEGAL = {
   state: '',
   /** The youngest age allowed. 18 for early access (my working choice, 2026-12-12; Bogo and counsel to confirm). */
   minAge: 18,
-  updated: 'December 12, 2026',
+  updated: 'January 1, 2027',
   reviewed: false,
 };

@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { liveRows, liveSummary, sessionsFeed, mySessionRows, myRecentRows } from '@/server/live';
+import { sessionPeople } from '@/server/session-people';
 import { fail, json } from '@/server/util';
 
 export const prerender = false;
@@ -15,6 +16,8 @@ export const GET: APIRoute = async ({ locals, url }) => {
     const env = locals.runtime.env;
     // GET /api/live?mine=1: the member's own sessions (hosting or in), never cached.
     if (url.searchParams.has('mine')) return json({ rows: locals.user ? await mySessionRows(env, locals.user.id) : [], recent: locals.user ? await myRecentRows(env, locals.user.id) : [] }, { headers: { 'cache-control': 'private, no-store' } });
+    // GET /api/live?with=1: who the member could start a Session with (their own Sessions and connections), never cached.
+    if (url.searchParams.has('with')) return json({ people: locals.user ? await sessionPeople(env, locals.user) : [] }, { headers: { 'cache-control': 'private, no-store' } });
     if (url.searchParams.has('sessions')) {
       // Example Sessions beside the example people of a private preview (src/data/lab/world.ts): null on production.
       const asked = url.searchParams.get('people'), example = asked ? (await import('@/data/lab/world')).exampleSessions(env.SITE_ENV, asked) : null;

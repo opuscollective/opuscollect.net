@@ -7,6 +7,7 @@
  * This draws what it is given and decides nothing about who may see what: [handle].astro does. Styles: profile-top.css.
  * Slots: `now` (what is happening), `after` (links, groups, who you both know), `act` (the actions), `more`.
  */
+import { faceProps } from '@/lib/face';
 import '@/styles/profile-top.css';
 import VerifiedBadge from '@/components/ui/VerifiedBadge.astro';
 import { nameSize } from '@/lib/profile-stage';
@@ -48,7 +49,7 @@ const chev = '<svg class="pf-av__c" viewBox="0 0 24 24" aria-hidden="true"><path
 )}
 <div class="pf-air" data-stage-air data-edit={ed('banner')}>{canvas && stage?.kind !== 'banner' && <span class="pf-air__add">Add a banner</span>}</div>
 <header class:list={['pf-hd', own ? 'is-own' : 'is-visit']}>
-  <div class:list={['pf-hd__av', { 'is-art': face?.art, 'st-blank': !face }]} data-pid={pid} data-face={pid ? '' : undefined} data-edit={ed('photo')} style={`view-transition-name:pf-${handle}`}>
+  <div class:list={['pf-hd__av', { 'is-art': face?.art, 'st-blank': !face }]} {...faceProps(name, face?.src)} data-pid={pid} data-face={pid ? '' : undefined} data-edit={ed('photo')} style={`view-transition-name:pf-${handle}`}>
     {face
       ? <img src={face.src} alt={face.art ? `Artwork by ${name}` : `Photo of ${name}`} width="160" height="160" decoding="async" fetchpriority={stage?.kind === 'banner' ? 'auto' : 'high'} />
       : <span class="sr-only">No photo yet</span>}

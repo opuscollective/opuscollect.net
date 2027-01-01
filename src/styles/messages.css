@@ -68,10 +68,10 @@ html:is([data-motion='reduced'], [data-motion='off']) .ms-spin { animation-durat
 .ms[data-filter='archived'] .ms-tabs { display: none; }
 .ms[data-finding] :is(.ms-on, .ms-tabs, .ms-arch, [data-ms-list], [data-ms-liststate]) { display: none; }
 
-.ms-row { --ms-pic: 54px; }
+.ms-row { --ms-pic: 52px; }
 .ms .ms-list { list-style: none; margin: 0; padding: 6px 8px 0; }
 .ms-li { position: relative; }
-.ms-row { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 80px; padding: 11px 12px; border: 0; border-radius: 12px; background: none; color: var(--text); text-align: left; text-decoration: none; cursor: pointer; transition: background-color var(--m-hover) var(--m-ease); -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.ms-row { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 74px; padding: 9px 12px; border: 0; border-radius: 12px; background: none; color: var(--text); text-align: left; text-decoration: none; cursor: pointer; transition: background-color var(--m-hover) var(--m-ease); -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 @media (hover: hover) { .ms-row:hover, .ms-li:has(.ms-row__m[aria-expanded='true']) .ms-row { background: var(--nav-hover); } }
 .ms-row:active { background: var(--fill); transition-duration: 0s; }
 .ms-row[aria-current='true'] { background: var(--fill); }
@@ -81,7 +81,7 @@ html:is([data-motion='reduced'], [data-motion='off']) .ms-spin { animation-durat
 .ms-row .ms-name { font-weight: var(--fw-ui); }
 .ms-row__tag { flex: none; color: var(--text-3); font-size: 13px; }
 .ms-row__ic { flex: none; width: 14px; height: 14px; color: var(--text-3); }
-.ms-row__p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); font-size: 14.5px; line-height: 20px; }
+.ms-row__p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); font-size: 15px; line-height: 20px; }
 .ms-row__p i { font-style: normal; color: var(--text); }
 .ms-row__r { flex: none; align-self: stretch; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 3px; min-width: 32px; }
 /* The time sits on the name's line and the dot on the message's, so each line is read across once. */
@@ -224,6 +224,7 @@ html[data-motion='fluid'] .ms-i.is-in .ms-m__s { animation: ms-in 200ms var(--m-
 .ms-snd__d { position: absolute; right: 14px; top: 13px; color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; }
 .ms-card--snd .ms-card__t { padding-right: 40px; }
 .ms-wave { position: relative; display: block; height: 24px; color: var(--text-3); }
+  .ms-wave svg { width: 100%; height: 100%; }
 .ms-wave__on { position: absolute; inset: 0; color: var(--text); clip-path: inset(0 calc(100% - var(--p, 0) * 100%) 0 0); }
 .ms-wave--flat { height: 2px; margin: 11px 0; border-radius: 1px; background: var(--line-strong); }
 

@@ -25,6 +25,12 @@ ok('nor open the page', !/\/access\/manage/.test(await (async () => { const q = 
 ok('someone outside gets nothing', (await two.post('/api/access', { action: 'wave', wave: 'x', people: 5 })).s === 401);
 await p.reload(); ok('the page says who is where', /2 of 50 joined/.test(await box.locator('summary').innerText()) && (await box.locator('li:has-text("In setup")').count()) === 1, await box.locator('summary').innerText());
 sqlLocal(`UPDATE access_invites SET expires_at = 1 WHERE code = '${links[2]}'`); ok('an expired link is refused', (await join(two, links[2])).s === 403);
+await p.reload(); ok('an expired one is shown', / 1 expired/.test(await box.locator('summary').innerText()));
+await box.locator('[data-renew-wave]').click(); await p.waitForTimeout(1500); await p.waitForLoadState();
+const again = (await box.locator('li [data-copy]').evaluateAll((l) => l.map((x) => x.dataset.copy.split('/invite/')[1]))).filter((x) => !links.includes(x));
+ok('renewing gives one new link', again.length === 1, again.length); ok('the old address stays closed', (await join(two, links[2])).s === 403);
+ok('a used one can’t be renewed', (await a.post('/api/access', { action: 'renew', code: links[0] })).s === 409); ok('a member can’t renew', (await one.post('/api/access', { action: 'renew', code: links[5] })).s === 403);
+const three = await who(); r = await join(three, again[0]); ok('the new link works', !!r.devCode, JSON.stringify(r).slice(0, 160));
 await box.locator('li [data-revoke]').first().click(); await box.locator('li [data-revoke]').first().click(); await p.waitForLoadState(); await p.waitForTimeout(500);
 await box.locator('[data-wave-end]').click(); await box.locator('[data-wave-end]').click(); await p.waitForTimeout(1200);
 ok('ending the wave ends what is waiting', (await join(two, links[40])).s === 403 && /0 waiting/.test(await box.locator('summary').innerText()), await box.locator('summary').innerText());

@@ -5,7 +5,8 @@
  */
 import { esc } from './html.ts';
 import { stillPath } from './highlights.ts';
-import { postVideo, strokes, type EntryLike } from './feed-html.ts';
+import { WAVE, waveSvg } from './wave.ts';
+import { postVideo, type EntryLike } from './feed-html.ts';
 import { sayTile } from './say-tile.ts';
 import { soundArtUrl } from './sound-art.ts';
 
@@ -32,15 +33,15 @@ export function postTile(e: EntryLike, o: { from: string; pinned?: boolean; eage
   if (e.via) top.push('repost');
   let inner: string, what: string, tone = '';
   const video = p.pics.length ? null : postVideo(p.body);
-  const wave = (peaks: number[] | null) => peaks ? `<svg class="pt__w" viewBox="0 0 176 100" preserveAspectRatio="none" aria-hidden="true"><path d="${strokes(peaks, 44)}"/></svg>` : '<i class="pt__w pt__w--flat" aria-hidden="true"></i>';
+  const wave = (peaks: number[] | null) => peaks ? waveSvg(peaks, WAVE.narrow, 'pt__w') : '<i class="pt__w pt__w--flat" aria-hidden="true"></i>';
   const pic = (u: string) => `<img class="pt__i" src="${esc(u)}" alt="" loading="${load}" decoding="async" />`;
   const audio = p.audio ?? p.ref?.audio ?? null;
   if (p.pics.length) { inner = pic(p.pics[0]!); what = p.pics.length > 1 ? `${p.pics.length} pictures` : 'Picture'; if (p.pics.length > 1) top.push('images'); }
   else if (video) { inner = pic(stillPath(video.id)); what = 'Video'; top.push('video'); }
   else if (audio) {
     const title = audio.title || p.ref?.title || 'Audio';
-    inner = pic(p.ref?.cover || soundArtUrl('demo', p.id)) + `<span class="pt__f">${wave(audio.peaks)}<b>${esc(title)}</b></span>`; what = 'Sound, ' + title; tone = ' pt--shade';
-    top.push('music');
+    // The artwork stands clear on its own; the name and the recording's shape have their own ground under it.
+    inner = `<span class="pt__art">${pic(p.ref?.cover || soundArtUrl('demo', p.id))}</span><span class="pt__f"><b>${esc(title)}</b>${wave(audio.peaks)}</span>`; what = 'Sound, ' + title; tone = ' pt--snd';
   } else if (p.ref) {
     inner = (p.ref.cover ? pic(p.ref.cover) : '') + `<span class="pt__f"><b>${esc(p.ref.title)}</b><small>${esc(p.ref.sub)}</small></span>`; what = p.ref.title; tone = p.ref.cover ? ' pt--shade' : ' pt--say';
   } else {

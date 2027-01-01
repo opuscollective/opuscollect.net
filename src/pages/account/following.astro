@@ -49,7 +49,7 @@ const more = list.next ? '/account/following?tab=' + tab + '&after=' + encodeURI
           {list.people.map((p) => (
             <li class="rowi fl-row">
               <a class="person fl-who" href={'/' + p.handle}>
-                <Fragment set:html={facePic(p.photo)} />
+                <Fragment set:html={facePic(p.photo, '', false, p.name)} />
                 <span class="person__t"><b>{p.name}{p.verified && <VerifiedBadge size={14} />}</b>{p.specialty && <small>{p.specialty}</small>}</span>
               </a>
               <button class="btn-app btn-app--soft" type="button" data-follow data-handle={p.handle} aria-pressed={p.following ? 'true' : 'false'}>{p.following ? 'Following' : 'Follow'}</button>

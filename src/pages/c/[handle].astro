@@ -4,6 +4,7 @@
  * Admins see their tools on the same page: add band members (existing Opus members or an invite link), edit roles,
  * link Works and host an event as the group. Open spots and invitations are only ever rendered for admins.
  */
+import { faceProps } from '@/lib/face';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import PlaceSelect from '@/components/business/PlaceSelect.astro';
 import EventPoster from '@/components/events/EventPoster.astro';
@@ -129,7 +130,7 @@ const desc = `${clan.name} · ${clan.typeLabel}${clan.place ? ` · ${clan.place}
         <ul class="cl-roster" role="list">
           {active.map((m) => {
             const inner = <>
-              <span class:list={['cl-m__ph', { 'st-blank': !m.photo }]} data-face={m.pid ? '' : undefined} style={m.photo ? `background-image:url(${m.photo})` : ''}></span>
+              <span class:list={['cl-m__ph', { 'st-blank': !m.photo }]} {...faceProps(m.name, m.photo)} data-face={m.pid ? '' : undefined} style={m.photo ? `background-image:url(${m.photo})` : ''}></span>
               <span class="cl-m__name">{m.name}</span>{m.roles.length > 0 && <span class="cl-m__roles">{m.roles.join(', ')}</span>}
             </>;
             return (

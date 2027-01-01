@@ -74,11 +74,11 @@ try {
   const rid = row(`SELECT id FROM reports WHERE target_kind='comment' AND target_id='${cb}' AND resolved_at IS NULL`)?.id;
   ok(!!rid, 'the report is in the queue');
   ok((await post(B, '/api/report', { resolve: rid, action: 'hide' })).s === 403, 'a member cannot answer it');
-  const role = row(`SELECT role FROM users WHERE id='${UD}'`).role;
-  sql(`UPDATE users SET role='admin' WHERE id='${UD}'`);
-  r = await get(D, '/account/moderation'); ok(r.s === 200 && r.t.includes('qa rude comment words'), 'the moderator sees what was said in the queue', r.s);
-  r = await post(D, '/api/report', { resolve: rid, action: 'hide' });
-  sql(`UPDATE users SET role='${role}' WHERE id='${UD}'`);
+  // The admin is whoever ADMIN_EMAILS names, read on every request: a role written in the database is nobody's.
+  const M = await as(); const MAIL = process.env.ADMIN || 'qa-admin@test.local';
+  await M.post('/api/auth/login', { data: { email: MAIL, password: process.env.ADMIN_PW || 'correct horse battery' } });
+  r = await get(M, '/account/moderation'); ok(r.s === 200 && r.t.includes('qa rude comment words'), 'the moderator sees what was said in the queue', r.s);
+  r = await post(M, '/api/report', { resolve: rid, action: 'hide' });
   ok(r.s === 200, 'the moderator hides it', r.s);
   r = await get(C, `/api/posts/${host}/comments`);
   ok(r.s === 200 && !JSON.stringify(r.b).includes('qa rude comment words') && !JSON.stringify(r.b).includes('qa reply to rude'), 'the comment and its reply are gone for everyone');

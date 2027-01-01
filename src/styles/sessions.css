@@ -82,3 +82,16 @@ html[data-motion='fluid'] .sx__live i, html[data-motion='fluid'] .live-word i { 
 .sact__acts .btn-app { min-height: 44px; }
 .sact__ask { margin-top: 8px; font-size: var(--fs-sub); font-weight: var(--fw-ui); color: var(--text); text-underline-offset: 3px; }
 @media (max-width: 560px) { .sact__acts .btn-app:first-child { flex: 1 0 100%; } .sact__acts .btn-app { flex: 1; } }
+
+/* Nothing live: one quiet object, then the people to start with, what is coming up and what was made before. */
+.wses__rest { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; margin: 14px 0 4px; padding: 18px; border-radius: var(--r-panel); background: var(--pane, var(--fill)); color: inherit; text-decoration: none; }
+.wses__rest-t { display: grid; gap: 2px; min-width: 0; } .wses__rest-t b { font-size: 17px; font-weight: var(--fw-title); letter-spacing: -.01em; } .wses__rest-t small { font-size: var(--fs-sub); color: var(--text-2); }
+.wses__rest-i { display: flex; align-items: center; gap: 3px; height: 34px; padding-inline: 2px; } .wses__rest-i i { width: 2px; height: 30%; border-radius: 2px; background: var(--text-3); } .wses__rest-i i:nth-child(2n) { height: 62%; } .wses__rest-i i:nth-child(4) { height: 100%; background: var(--text); }
+.wses__rest:focus-visible, .wses__p:focus-visible { outline: var(--focus-ring); outline-offset: 2px; border-radius: var(--r-panel); }
+.wses__ppl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 8px; margin: 0; padding: 0; list-style: none; }
+.wses__p { display: grid; justify-items: center; gap: 1px; color: inherit; text-decoration: none; text-align: center; } .wses__p:active .wses__fw { transform: scale(var(--m-press)); }
+.wses__fw { position: relative; margin-bottom: 8px; transition: transform var(--m-hover) var(--m-ease); } .wses__f { display: block; width: 64px; height: 64px; border-radius: 50%; background: var(--fill-2) 50% 25% / cover no-repeat; }
+.wses__fw .on-dot { position: absolute; right: 1px; bottom: 1px; width: 14px; height: 14px; border-radius: 50%; background: var(--c-live); box-shadow: 0 0 0 3px var(--bg); }
+.wses__p > b, .wses__p > small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .wses__p > b { font-size: 14px; font-weight: var(--fw-ui); } .wses__p > small { font-size: 13px; color: var(--text-3); }
+@media (max-width: 480px) { .wses__rest { grid-template-columns: auto minmax(0, 1fr); } .wses__rest .btn-app { grid-column: 1 / -1; min-height: 48px; } }
+@media (max-width: 960px) { .world.world[data-sessions] .world__panel { background: var(--bg); } .wses__rest { margin-top: 0; } }

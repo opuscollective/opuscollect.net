@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { createInvite, createWave, endWave, findInvite, rememberInvite, revokeInvite } from '@/server/access';
+import { createInvite, createWave, endWave, findInvite, rememberInvite, renewInvite, revokeInvite } from '@/server/access';
 import { setArtistConfirmed } from '@/server/connected';
 import { limit } from '@/server/ratelimit';
 import { restoreMember, revokeMember } from '@/server/revoke';
@@ -10,6 +10,7 @@ export const prerender = false;
 /**
  * POST /api/access { action: 'create', note, uses, days } | { action: 'revoke', code }: a member's or admin's invitations.
  * POST /api/access { action: 'wave', wave, people | names, days } | { action: 'end-wave', at }: an admin's personal invitations, made and ended together. No code is in the answer.
+ * POST /api/access { action: 'renew', code | at }: an admin replaces an unused link, or every expired one of a wave. No code is in the answer.
  * POST /api/access { action: 'end-member' | 'restore-member', member }: an admin ends or restores a member's access (src/server/revoke.ts).
  * POST /api/access { action: 'check', code }: anyone typing an invitation code on the sign-up page (rate limited).
  */
@@ -29,6 +30,7 @@ export const POST: APIRoute = async ({ locals, request, cookies, url }) => {
     if (b.action === 'create') { const r = await createInvite(env, user, b); return json({ ok: true, code: r.code, link: url.origin + r.path }); }
     if (b.action === 'wave') return json(await createWave(env, user, b));
     if (b.action === 'end-wave') return json(await endWave(env, user, b.at));
+    if (b.action === 'renew') return json(await renewInvite(env, user, b));
     if (b.action === 'revoke') return json(await revokeInvite(env, user, b.code));
     if (b.action === 'end-member') return json(await revokeMember(env, user, b.member));
     if (b.action === 'restore-member') return json(await restoreMember(env, user, b.member));

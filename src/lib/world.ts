@@ -1,4 +1,5 @@
 /** Pure helpers shared by the server render and the browser. No DOM access here. */
+import { faceAttrs } from './face.ts';
 import { HIRE_ENABLED } from './features.ts';
 import { ORG_CATEGORY_LABEL, hasPoint, type Listing, type ListingKind } from '@/types/directory';
 import { SPECIALTIES, SPECIALTY_WORDS, allSpecialties, type Specialty } from '@/data/specialties';
@@ -129,7 +130,7 @@ export function tileHtml(l: Listing, variant: 'wide' | 'portrait' | 'grid', shar
   const person = variant !== 'wide' && l.kind === 'musician';
   const src = mainImage(l);
   // A person always has a picture: their photo, else their latest release, else the quiet Opus mark. Never a blank face.
-  const media = person && !src ? '<span class="im im--square st-blank"></span>'
+  const media = person && !src ? `<span class="im im--square st-blank"${faceAttrs(l.name)}></span>`
     : imageHtml({ src, seed: l.id, kind: l.kind, ratio: person ? 'square' : variant === 'wide' ? 'photo' : 'portrait' });
   const sample = l.isSample && !l.quiet ? '<span class="wt__sample">Sample</span>' : '';
   const status = HIRE_ENABLED && l.kind === 'musician' && l.forHire ? '<span class="wt__live">For hire</span>' : '';

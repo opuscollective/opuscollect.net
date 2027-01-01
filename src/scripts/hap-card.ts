@@ -1,4 +1,5 @@
 /** One Happening card (the World listing card: picture, kind pill, time, details). Shared by the pop-up and the member's opening screen. */
+import { setFace } from '@/lib/face';
 import type { HapRow } from '@/server/happening';
 
 const hm = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }), hr = new Intl.DateTimeFormat(undefined, { hour: 'numeric' });
@@ -18,6 +19,7 @@ export function personCard(p: { pid?: string; href: string; name: string; sub?: 
   const face = el('span', 'pc__face'); face.dataset.face = '';
   const img = el('span', 'pc__img' + (p.image ? '' : ' st-blank'));
   if (p.image) img.style.backgroundImage = `url("${p.image.replace(/"/g, '%22')}")`;
+  setFace(img, p.name, p.image);
   face.append(img); a.append(face, el('b', '', p.name));
   if (p.sub) a.append(el('small', '', p.sub));
   if (p.line) a.append(el('small', '', p.line));
@@ -66,6 +68,7 @@ export function sesCard(r: HapRow, now = Date.now(), end = tonightEnd()) {
   const dc = r.src === 'discord';
   const pic = el('span', 'sx__pic' + (r.round ? ' is-round' : '') + (r.image ? '' : dc ? ' is-dc' : ' st-blank'));
   if (r.image) pic.style.backgroundImage = `url("${r.image.replace(/"/g, '%22')}")`; else if (dc) pic.append(el('i', 'dc-mark'));
+  if (!dc && r.host) setFace(pic, r.host, r.image);
   const body = el('span', 'sx__body');
   body.append(el('b', 'sx__title', r.title));
   const who = r.host ? [r.host, r.city].filter(Boolean).join(' · ') : r.sub;
