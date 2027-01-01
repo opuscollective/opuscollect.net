@@ -27,7 +27,7 @@ await step('account made, code asked for', me, async () => { await me.fill('[dat
 await step('a wrong code is refused in words', me, async () => { await vis(me, '.otp input').fill('000000'); await vis(me, '.otp.is-bad, [data-cc-msg]:has-text("code")').waitFor(); });
 await step('the right code goes on to setup', me, async () => { await vis(me, '.otp input').fill(code); await me.waitForURL(/\/start/); });
 await step('setup: photo, name, role, city', me, async () => {
-  await me.setInputFiles('[data-photo]', '/tmp/qa-img/cover-01.jpg'); await me.waitForTimeout(600); const done = vis(me, 'dialog[open] [data-done], [data-done]'); if (await done.count()) await done.click();
+  await me.setInputFiles('[data-photo]', '/tmp/qa-img/cover-01.jpg'); await me.waitForTimeout(600); const done = vis(me, 'dialog[open] [data-done], [data-done]'); if (await done.count()) { await done.click(); await me.locator('dialog[open]').waitFor({ state: 'detached' }).catch(() => {}); await me.waitForTimeout(350); }
   await me.fill('[name=displayName]', NAME); await me.waitForTimeout(900); handle = await me.inputValue('[name=handle]'); await shot(me, 'who'); await vis(me, '[data-s=who] [type=submit]').click();
   await vis(me, '[data-s=what] [data-role=producer]').click(); await shot(me, 'what'); await vis(me, '[data-s=what] [type=submit]').click();
   await vis(me, '[data-search]').click(); await me.fill('[data-cf-text]', 'Birmingham'); await vis(me, '.cf__list li').click(); await shot(me, 'where'); await vis(me, '[data-s=where] [type=submit]').click();

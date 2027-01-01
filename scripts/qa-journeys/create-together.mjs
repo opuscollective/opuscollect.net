@@ -15,6 +15,9 @@ const open = async (c, who) => { const x = await b.newContext({ baseURL: BASE, s
 const host = await open(P, 'host'), friend = await open(B, 'friend'), other = await open(W, 'other');
 const shot = (p, k) => p.screenshot({ path: `${OUT}/${String(++n).padStart(2, '0')}-${k}.png` }), vis = (p, s) => p.locator(s).locator('visible=true').first();
 const step = async (name, p, f) => { const t = Date.now(); let v, why = ''; try { v = await f(); } catch (e) { v = false; why = String(e.message).split('\n').slice(0, 3).join(' ') + ' @ ' + p.url(); } if (v === false) { bad++; await shot(p, 'FAIL').catch(() => {}); } console.log((v === false ? 'FAIL ' : 'pass ') + name + ` (${Date.now() - t} ms)` + (typeof v === 'string' ? '  ' + v : '') + (why ? '  ' + why : '')); };
+// Alerts wait for a tip to be put away, and everyone here is past the welcome tour.
+const hints = async (p) => { const h = vis(p, 'button:has-text("Skip tips")'); await h.waitFor({ timeout: 2500 }).then(() => h.click()).catch(() => {}); };
+await Promise.all([host, friend, other].map(async (p) => { await p.goto('/account/world'); await hints(p); }));
 const WAV = '/tmp/qa-demo/latelight.wav', tag = 'CT ' + Date.now().toString(36); let post = '', sid = '';
 
 await step('a Demo is uploaded and published', host, async () => {
@@ -29,7 +32,7 @@ await step('and leaves a comment at a moment', friend, async () => { const box =
 await step('the sound plays on across pages, once', friend, async () => { const t = await friend.evaluate(() => { window.__same = 1; return opusPlayer.state().t; }); await friend.evaluate(() => opusGo('/search')); await friend.waitForURL('**/search'); await friend.waitForTimeout(500); return friend.evaluate((t) => window.__same === 1 && (opusPlayer.state().t >= t || !opusPlayer.state().playing), t); });
 await step('the author is told, and the moment seeks there', host, async () => { const r = JSON.stringify(await (await P.get('/api/notifications')).json()); await host.goto('/p/' + post); const at = vis(host, '.fc__at'); const say = await at.innerText(); await at.click(); await host.waitForTimeout(400); const t = await host.evaluate(() => opusPlayer.state().t), want = say.split(':').reduce((a, x) => a * 60 + Number(x), 0); return r.includes('comment') && Math.abs(t - want) < 1.2 && `${say} -> ${t.toFixed(2)}s`; });
 await host.evaluate(() => opusPlayer.state().playing && document.querySelector('.fa__ctl')?.click());
-await Promise.all([friend.goto('/account/world'), other.goto('/account/world')]); await friend.waitForTimeout(1800);
+await Promise.all([friend.goto('/account/world'), other.goto('/account/world')]); await friend.waitForTimeout(1800); await Promise.all([friend, other].map(hints));
 await step('a Session starts in one press', host, async () => { await host.goto('/sessions/new'); await host.waitForTimeout(700); await shot(host, 'lobby'); const t = Date.now(); await vis(host, '.rs__start').click(); await host.waitForSelector('[data-session][data-state=live]', { timeout: 15000 }); sid = await host.getAttribute('[data-session]', 'data-session'); await shot(host, 'room'); return !!sid && `room in ${Date.now() - t} ms, ${voiceChannels(await mockState()).length} channel(s)`; });
 await step('a connection is told at once', friend, async () => { const a = vis(friend, '[data-alerts] .al__t, [data-alerts] b'); await a.waitFor({ timeout: 8000 }); await shot(friend, 'alert'); return (await a.innerText()).replace(/\n/g, ' '); });
 const notConnected = await other.locator('[data-alerts] .al__t').count();

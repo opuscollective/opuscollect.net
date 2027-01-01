@@ -315,7 +315,6 @@ export async function saveProfile(env: Env, user: SessionUser, body: SaveInput, 
  * The moment a page goes public, for every way of publishing. Two presses at once publish once: only the request that
  * really changed the row is told that Opus grew (src/server/population.ts), and only the first time for each member.
  */
-const HIDDEN_PAGE = 'Opus has hidden this page after a report, so it can’t be published. Write to us from Help.';
 async function goLive(env: Env, userId: string, id: string): Promise<Arrival | null> {
   const r = await env.DB.prepare("UPDATE profiles SET status = 'published', updated_at = ? WHERE id = ? AND status = 'draft'").bind(now(), id).run();
   if (!r.meta.changes) return null;
