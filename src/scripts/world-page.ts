@@ -22,6 +22,7 @@ import { regionName } from '@/lib/place-short';
 import { cityIn, opusPopulation } from '@/scripts/population';
 import { guideFor } from '@/data/city-guides';
 import { initFollowButtons, followState } from '@/scripts/city-follow';
+import { FOLLOW_ICON } from '@/lib/city-guide-html';
 import { motion, glide } from '@/lib/motion';
 import { placeIndex, suggest, withTowns, norm, type Place, type Suggestion } from '@/lib/world-search';
 import { geoTowns, geoPoint } from '@/scripts/geo-lookup';
@@ -104,7 +105,8 @@ export async function initWorld(root: HTMLElement) {
   const cityTop = $('[data-city-top]');
   let cityHead: HTMLElement | null = null, cityShut = false;
   function placeCityCard() {
-    const onMap = !!cityHead && !!map && !!place && view !== 'list' && !cityShut;
+    // On a phone the sheet already says the city, its time and how many are there: a card over the map would only cover it.
+    const onMap = !!cityHead && !!map && !!place && view !== 'list' && !cityShut && !mobile.matches;
     // While the map is still loading in Split the card waits for it rather than sitting at the top of the panel and then
     // jumping onto the map (one place, once). Only List and a browser without a map keep it in the panel.
     const onTop = !!cityHead && !onMap && (view === 'list' || mapFailed);
@@ -205,7 +207,7 @@ export async function initWorld(root: HTMLElement) {
   // was scrolled. Coming back with the browser's Back to the same address puts it all back without the arrival flight
   // (the page is reloaded: World is no-store, so the browser keeps no copy of it). Kept for this tab only.
   const BACK_KEY = 'opus.world.back.v1';
-  type Snap = { href: string; at: number; camera: Camera | null; landmark?: boolean; view?: View; scroll: Record<string, number>; rows?: Record<string, number> };
+  type Snap = { href: string; at: number; camera: Camera | null; landmark?: boolean; view?: View; sheet?: Sheet; scroll: Record<string, number>; rows?: Record<string, number> };
   const SCROLLERS: Record<string, () => Element | null> = {
     panel: () => root.querySelector('[data-panel]'), guide: () => root.querySelector('[data-guide]'),
     results: () => root.querySelector('[data-results]'), page: () => document.scrollingElement,
@@ -227,7 +229,7 @@ export async function initWorld(root: HTMLElement) {
     // Each row of portraits keeps its own horizontal place too (by its shelf, e.g. "spec-producer").
     const rows: Record<string, number> = {};
     root.querySelectorAll<HTMLElement>('.prow[data-prow]').forEach((r) => { if (r.scrollLeft > 0) rows[r.dataset.prow!] = Math.round(r.scrollLeft); });
-    try { sessionStorage.setItem(BACK_KEY, JSON.stringify({ href: here(), at: Date.now(), camera: map?.getCamera() ?? camera, landmark: landmarkOpen, view, scroll, rows } satisfies Snap)); } catch { /* private mode */ }
+    try { sessionStorage.setItem(BACK_KEY, JSON.stringify({ href: here(), at: Date.now(), camera: map?.getCamera() ?? camera, landmark: landmarkOpen, view, sheet, scroll, rows } satisfies Snap)); } catch { /* private mode */ }
   });
   /** Put each list back where it was, once its content is drawn; stops as soon as the member scrolls themselves. */
   function restoreScroll() {
@@ -293,19 +295,21 @@ export async function initWorld(root: HTMLElement) {
   if (handoff) root.dataset.entry = 'arrive'; else delete root.dataset.entry;
 
   // ---------- View mode: Map, Split, List ----------
-  const readPref = (): Partial<Record<'desktop' | 'mobile', View>> => { try { return JSON.parse(localStorage.getItem(VIEW_KEY) ?? '{}'); } catch { return {}; } };
-  const device = () => (mobile.matches ? 'mobile' : 'desktop');
-  /** Phones have Map and List only; a saved Split means Map there. Desktop has Split and List only (Bogo 2026-12-03:
+  const readPref = (): Partial<Record<'desktop' | 'phone', View>> => { try { return JSON.parse(localStorage.getItem(VIEW_KEY) ?? '{}'); } catch { return {}; } };
+  const device = () => (mobile.matches ? 'phone' : 'desktop');
+  /** Phones have Map and List only. Desktop has Split and List only (Bogo 2026-12-03:
    *  the directory can't be put away for a full map), so a saved or asked Map means Split. */
-  const fit = (v: View | undefined): View => (mobile.matches ? (v === 'list' ? 'list' : v ? 'map' : 'list') : v === 'list' ? 'list' : 'split');
+  const fit = (v: View | undefined): View => (mobile.matches ? (v === 'list' ? 'list' : 'map') : v === 'list' ? 'list' : 'split');
   // ?view=map|split|list (used by "Explore the World" on the homepage) wins over the saved choice for this visit.
   const askedView = new URLSearchParams(location.search).get('view');
   // A member's home (/world) opens centred, as one column: the hello, the search, then the directory (Bogo 2026-11-29).
   // The map is one tap away in the view switch, and a view they pick here is remembered for home on its own.
-  // Phones open on the content (people, studios, sessions); the map is one tap away, full screen, and is never the
-  // opening view unless a link asked for it (Bogo 2026-12-12: "mobile World should make that world feel within reach").
-  let view: View = fit((['map', 'split', 'list'] as const).find((v) => v === askedView) ?? (mobile.matches ? restore?.view ?? 'list' : readPref()[device()]));
+  // Phones open on the globe with the directory in a sheet over its lower half (Bogo 2027-01-01), unless the member last
+  // chose the list, or the phone asks for less data. The same rule stands inline in WorldApp.astro, before the first paint.
+  const saveData = !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+  let view: View = fit((['map', 'split', 'list'] as const).find((v) => v === askedView) ?? (mobile.matches ? restore?.view : undefined) ?? readPref()[device()] ?? (mobile.matches && saveData ? 'list' : undefined));
 
+  let restoreSheet: Sheet | undefined = restore?.sheet;
   function setView(v: View, save = true) {
     v = fit(v);
     const changedView = v !== view || !root.dataset.view;
@@ -317,9 +321,9 @@ export async function initWorld(root: HTMLElement) {
       b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1;
     });
     viewTab();
-    syncMode();
     if (v === 'list') suspendMap(); else boot();
-    if (mobile.matches) setSheet(v === 'list' ? 'full' : 'peek');
+    if (mobile.matches) setSheet(v === 'list' ? 'full' : restoreSheet ?? 'half');
+    restoreSheet = undefined;
     if (v !== 'map') root.removeAttribute('data-results-open');
     if (changedView) {
       // Previews follow the view: panel in Split, card in Map, drawer in List, sheet on phones.
@@ -689,7 +693,7 @@ export async function initWorld(root: HTMLElement) {
 
   // ---------- The scope, said at the top of the panel ----------
   let shared = new Set<string>(), pops: Population | null = null, scopeSig = '';
-  const scopeName = $('[data-scope-name]'), scopeLine = $('[data-scope-line]'), scopeUp = $('[data-scope-up]'), scopeBack = $<HTMLButtonElement>('[data-to-before]');
+  const scopeName = $('[data-scope-name]'), scopeLine = $('[data-scope-line]'), scopeUp = $('[data-scope-up]'), scopeBack = $<HTMLButtonElement>('[data-to-before]'), scopeFollow = $('[data-scope-follow]');
   function drawScope() {
     const local = !!place || !!area;
     const sig = [place?.name, place?.lat, area?.join(), before?.name, pops?.world].join('|');
@@ -705,7 +709,13 @@ export async function initWorld(root: HTMLElement) {
     } else scopeLine.textContent = area ? '' : pops ? worldLine(pops) : '';
     scopeBack.hidden = local || !before;
     if (before) scopeBack.querySelector('span')!.textContent = before.name;
+    // Over the map a phone has no city card, so Follow City stands beside the city's name.
+    const c = place ? cityFor(place) : null;
+    scopeFollow.replaceChildren();
+    if (c) { scopeFollow.innerHTML = `<button type="button" class="icon-btn wg__follow" data-follow="${esc(c.id)}" data-follow-name="${esc(c.city.name)}" aria-pressed="false" aria-label="Follow ${esc(c.city.name)}">${FOLLOW_ICON}<span class="sr-only" data-follow-label>Follow City</span></button>`; void initFollowButtons(scopeFollow); }
     drawMenu();
+    requestAnimationFrame(() => { const was = peekH; measurePeek(); if (was !== peekH && sheetActive() && dragStart < 0) setSheet(sheet); });
+    window.dispatchEvent(new CustomEvent('opus:world-scope', { detail: place?.name ?? '' }));
   }
   const regionOf = (p: Spot) => {
     const c = ownCity(p); if (c) return [c.region && regionName(c.region, c.country), c.countryName].filter(Boolean).join(', ');
@@ -1470,14 +1480,26 @@ export async function initWorld(root: HTMLElement) {
   // ---------- Mobile bottom sheet (Map view): drag between peek, half and full ----------
   const toggle = $<HTMLButtonElement>('[data-sheet-toggle]');
   let sheet: Sheet = 'peek';
-  const peekPx = () => parseFloat(getComputedStyle(root).getPropertyValue('--peek')) || 136;
+  /** At rest the sheet still says where you are and keeps the search in reach. Measured, because a city's name can take two lines. */
+  const searchBox = $('[data-search]');
+  let peekH = 168;
+  const peekPx = () => peekH;
+  function measurePeek() {
+    if (!sheetActive() || !panel.offsetHeight) return;
+    let y = searchBox.offsetHeight + 12;
+    for (let e: HTMLElement | null = searchBox; e && e !== panel; e = e.offsetParent as HTMLElement | null) y += e.offsetTop;
+    if (y > 100 && y < panel.offsetHeight * 0.5 && y !== peekH) { peekH = y; root.style.setProperty('--peek', y + 'px'); }
+  }
   const sheetY = (st: Sheet) => {
     const h = panel.offsetHeight;
-    return st === 'full' ? 0 : st === 'half' ? Math.round(h * 0.45) : h - peekPx();
+    return st === 'full' ? 0 : st === 'half' ? Math.min(Math.round(h * 0.43), h - peekPx()) : h - peekPx();
   };
-  const sheetActive = () => mobile.matches && view === 'map';
+  /** Sessions on a phone is a page of its own, never half a sheet. */
+  const sheetActive = () => mobile.matches && view === 'map' && !root.hasAttribute('data-sessions');
   function setSheet(st: Sheet | boolean) {
     if (typeof st === 'boolean') st = st ? 'half' : 'peek';
+    measurePeek();
+    const moved = sheet !== st;
     sheet = st;
     panel.dataset.sheet = st;
     root.dataset.sheet = st;
@@ -1487,22 +1509,28 @@ export async function initWorld(root: HTMLElement) {
     // custom property restyles every card inside the panel on each frame of a drag.
     if (sheetActive() && !root.classList.contains('is-nomap')) panel.style.transform = `translate3d(0, ${sheetY(st)}px, 0)`;
     else panel.style.transform = '';
+    if (sheetActive()) root.style.setProperty('--sheet-h', `${Math.max(0, panel.offsetHeight - sheetY(st === 'full' ? 'half' : st))}px`);
     if (st !== 'full') panel.scrollTop = 0;
+    // The Earth keeps to the part of the map above the sheet. A flight already knows where it is going.
+    if (moved && map && !flying) map.reframe();
   }
   toggle.addEventListener('click', (e) => {
     if (dragMoved) { e.preventDefault(); return; }
     setSheet(sheet === 'peek' ? 'half' : sheet === 'half' ? 'full' : 'peek');
   });
   // Drag the sheet by its grip, or from anywhere on it while it isn't fully open (like a maps app).
-  let dragStart = -1, dragBase = 0, dragMoved = false, lastY = 0, lastT = 0, vel = 0, dragY = 0, dragMax = 0;
+  let dragStart = -1, dragX = 0, byTouch = false, dragBase = 0, dragMoved = false, lastY = 0, lastT = 0, vel = 0, dragY = 0, dragMax = 0;
   panel.addEventListener('pointerdown', (e) => {
     if (!sheetActive() || e.button > 0) return;
     if (sheet === 'full' && !toggle.contains(e.target as Node)) return;
-    dragStart = e.clientY; dragBase = sheetY(sheet); dragY = dragBase; dragMax = panel.offsetHeight - peekPx(); dragMoved = false; lastY = e.clientY; lastT = e.timeStamp; vel = 0;
+    startDrag(e.clientX, e.clientY, e.timeStamp);
   });
-  window.addEventListener('pointermove', (e) => {
+  function startDrag(x: number, y: number, t: number) { dragStart = y; dragX = x; dragBase = sheetY(sheet); dragY = dragBase; dragMax = panel.offsetHeight - peekPx(); dragMoved = false; lastY = y; lastT = t; vel = 0; }
+  window.addEventListener('pointermove', (e) => { if (!byTouch) moveDrag(e.clientX, e.clientY, e.timeStamp); });
+  function moveDrag(x: number, yNow: number, t: number) {
     if (dragStart < 0) return;
-    const dy = e.clientY - dragStart;
+    const dy = yNow - dragStart;
+    if (!dragMoved && Math.abs(x - dragX) > 8 && Math.abs(x - dragX) > Math.abs(dy)) { dragStart = -1; return; } // sideways: a row's own swipe
     if (!dragMoved && Math.abs(dy) < 6) return;
     if (!dragMoved) { dragMoved = true; panel.classList.add('is-dragging'); (document.activeElement as HTMLElement | null)?.blur?.(); }
     // Heights are read once when the drag starts; every move is a transform write only.
@@ -1510,9 +1538,10 @@ export async function initWorld(root: HTMLElement) {
     const want = dragBase + dy, y = Math.max(0, Math.min(dragMax, want));
     dragY = y;
     panel.style.transform = `translate3d(0, ${y + stretch(want - y, want < 0 ? SHEET_LIMIT : 40)}px, 0)`;
-    vel = (e.clientY - lastY) / Math.max(1, e.timeStamp - lastT); lastY = e.clientY; lastT = e.timeStamp;
-  });
+    vel = (yNow - lastY) / Math.max(1, t - lastT); lastY = yNow; lastT = t;
+  }
   const endDrag = () => {
+    byTouch = false;
     if (dragStart < 0) return;
     dragStart = -1;
     if (!dragMoved) return;
@@ -1533,17 +1562,38 @@ export async function initWorld(root: HTMLElement) {
   window.addEventListener('pointercancel', endDrag);
   // Scrolling the results from half height opens the sheet fully, so the list is never cut off.
   panel.addEventListener('wheel', (e) => { if (sheetActive() && sheet !== 'full' && e.deltaY > 0) setSheet('full'); }, { passive: true });
-  let touchY = 0;
-  panel.addEventListener('touchmove', (e) => {
-    if (sheetActive() && sheet === 'full' && panel.scrollTop <= 0 && (e.touches[0]?.clientY ?? 0) - touchY > 60) setSheet('half');
+  // Fully open, at the top of the list: pulling down takes the sheet with the finger instead of jumping.
+  let pull: { x: number; y: number } | null = null;
+  panel.addEventListener('touchstart', (e) => {
+    const t = e.touches[0]!;
+    pull = e.touches.length === 1 && sheetActive() && sheet === 'full' && panel.scrollTop <= 0 && e.target !== document.activeElement && !(e.target as Element).closest('.wp__suggest') ? { x: t.clientX, y: t.clientY } : null;
   }, { passive: true });
-  panel.addEventListener('touchstart', (e) => { touchY = e.touches[0]?.clientY ?? 0; }, { passive: true });
+  panel.addEventListener('touchmove', (e) => {
+    const t = e.touches[0]!;
+    if (pull && dragStart < 0) {
+      const dy = t.clientY - pull.y, dx = Math.abs(t.clientX - pull.x);
+      if (dy < -3 || (dx > 8 && dx > dy)) { pull = null; return; }
+      if (dy < 4) return;
+      byTouch = true; startDrag(pull.x, pull.y, e.timeStamp);
+    }
+    if (!byTouch) return;
+    if (e.cancelable) e.preventDefault();
+    moveDrag(t.clientX, t.clientY, e.timeStamp);
+  }, { passive: false });
+  for (const ev of ['touchend', 'touchcancel'] as const) panel.addEventListener(ev, () => { pull = null; if (byTouch) endDrag(); });
+  // By keyboard, something further down the list opens the sheet, so what has the focus can be seen.
+  panel.addEventListener('focusin', (e) => {
+    const t = e.target as HTMLElement;
+    if (sheetActive() && sheet !== 'full' && t.matches(':focus-visible') && !t.closest('.wsc, .wp__head, .world__grip') && dragStart < 0) setSheet('full');
+  });
+  // Sessions takes the whole screen on a phone, over the map; leaving it is the same sheet over the same map.
+  window.addEventListener('opus:sessions-shown', () => { if (!mobile.matches || view === 'list') return; setSheet(sheet); if (!root.hasAttribute('data-sessions')) void boot(); });
   mobile.addEventListener('change', () => { setView(readPref()[device()] ?? view, false); setSheet(sheet); if (previewId) placePreview(); });
   // Mobile Safari fires resize as its toolbars show and hide while scrolling. Re-place the sheet once per frame at
   // most, only when the panel's height really changed, and never in the middle of a drag.
   let rzFrame = 0, rzH = 0;
   addEventListener('resize', () => {
-    if (rzFrame || !sheetActive()) return;
+    if (rzFrame || !sheetActive() || q === document.activeElement) return;
     rzFrame = requestAnimationFrame(() => {
       rzFrame = 0;
       const h = panel.offsetHeight;
@@ -1554,18 +1604,6 @@ export async function initWorld(root: HTMLElement) {
       if (sheet === 'full') panel.scrollTop = keep;
     });
   });
-
-  // ---------- Phones: Map / List pill ----------
-  const modeBtn = $<HTMLButtonElement>('[data-mode]');
-  const LIST_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>';
-  const MAP_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg>';
-  function syncMode() {
-    const isList = view === 'list';
-    modeBtn.innerHTML = isList ? `${MAP_ICON}<span>Map</span>` : `${LIST_ICON}<span>List</span>`;
-    modeBtn.setAttribute('aria-label', isList ? 'Show the map' : 'Show the list');
-    modeBtn.hidden = !mobile.matches || mapFailed;
-  }
-  modeBtn.addEventListener('click', () => setView(view === 'list' ? 'map' : 'list'));
 
   /** Real counts for what's showing: each professional once (however many specialties), places counted apart. */
   function tally(ls: Listing[]) {
@@ -1618,7 +1656,7 @@ export async function initWorld(root: HTMLElement) {
    */
   function mapInset() {
     if (sheetActive()) {
-      const y = sheet === 'full' ? sheetY('peek') : sheetY(sheet);
+      const y = sheetY(sheet === 'full' ? 'half' : sheet);
       return { left: 0, bottom: Math.max(0, host.offsetHeight - (panel.offsetTop + y)) };
     }
     if (view !== 'map') return { left: 0, bottom: 0 };
@@ -1637,12 +1675,13 @@ export async function initWorld(root: HTMLElement) {
   function noMap() {
     mapFailed = true;
     $('[data-map-loading]').hidden = true; $('[data-map-fallback]').hidden = false;
-    root.classList.add('is-nomap'); syncMode(); render();
+    root.classList.add('is-nomap'); render();
   }
   let booting: Promise<void> | null = null;
   function boot(): Promise<void> {
     if (map || mapFailed || !loaded) return Promise.resolve();
     if (booting) return booting;
+    if (mobile.matches && root.hasAttribute('data-sessions')) return Promise.resolve(); // Sessions covers the map: it is drawn when it is uncovered
     if (!hasWebGL()) { noMap(); return Promise.resolve(); }
     $('[data-map-loading]').hidden = false;
     booting = (async () => {
@@ -1668,7 +1707,7 @@ export async function initWorld(root: HTMLElement) {
             if (view === 'map' && !mobile.matches) { root.setAttribute('data-results-open', ''); }
             if (sheetActive()) setSheet('half');
           },
-        }, { padBottom: sheetActive() ? peekPx() : 0, inset: mapInset, camera, pad: hand?.pad, landmark: { onToggle: (on) => { landmarkOpen = on; root.toggleAttribute('data-landmark', on); if (on && previewId) closePreview(); } } });
+        }, { padBottom: sheetActive() ? mapInset().bottom : 0, inset: mapInset, camera, pad: hand?.pad, landmark: { onToggle: (on) => { landmarkOpen = on; if (on && sheetActive()) setSheet('peek'); root.toggleAttribute('data-landmark', on); if (on && previewId) closePreview(); } } });
         if ((view as View) === 'list') { m.destroy(); return; } // switched to List while the map loaded
         map = m;
         root.classList.add('is-ready');
@@ -1682,7 +1721,7 @@ export async function initWorld(root: HTMLElement) {
         render();
         // If the visitor already answered while the map loaded, don't make them wait for the handoff frame to fade.
         if (hand) { if (flyOnBoot) void settleHandoff(m); else await settleHandoff(m); }
-        if (arrive && place) { if (hand || entering) root.dataset.entry = 'arrive'; if (hand) m.release(false); flyTo(place); revealAfterArrival(); changed(); if (askedView !== 'map' && mobile.matches && view === 'map') setSheet('half'); }
+        if (arrive && place) { if (hand || entering) root.dataset.entry = 'arrive'; if (hand) m.release(false); flyTo(place); revealAfterArrival(); changed(); }
         else if (place && (flyOnBoot || !camera)) {
           // A city was chosen while the map was still loading.
           flyOnBoot = false;

@@ -31,7 +31,7 @@ await Promise.all([(async () => {
 })(), (async () => {
   const p = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' }); await p.goto(B + '/world/birmingham'); await p.waitForTimeout(2500);
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'phone: no sideways scroll');
-  await p.locator('button[data-view="map"]:visible, [data-view-btn="map"]:visible').first().click(); await p.waitForSelector('.lm[data-level="city"] .lm__m'); await p.waitForTimeout(3000);
+  await p.waitForSelector('.lm[data-level="city"] .lm__m'); await p.waitForTimeout(3000);
   const m = await p.locator('.lm__m').boundingBox(), n = await p.locator('.lm__name').boundingBox();
   for (const s of ['.wm-city', '.maplibregl-ctrl-group', '.wcar', '.wm-place span']) { const r = await p.locator(s).first().boundingBox().catch(() => null); ok(!hit(m, r) && !hit(n, r), 'phone: clear of ' + s + ' ' + JSON.stringify([m, n, r])); }
   await p.locator('.lm__m').tap(); await p.waitForTimeout(400); const c = await p.locator('.lm__in').boundingBox();

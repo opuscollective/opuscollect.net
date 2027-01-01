@@ -737,6 +737,5 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     .rail__i[aria-current] .rail__l { font-weight: var(--fw-title); }
     /* World fills the screen above the tab bar; its floating pieces sit clear of it. */
     .is-signed-in .world { height: calc(100svh - var(--hdr-h, 56px) - var(--pnav-h, 0px) - var(--tabs-h) - env(safe-area-inset-bottom)); }
-    .is-signed-in .world[data-view='list'] .world__mode, .is-signed-in .world__panel[data-sheet='full'] ~ .world__mode { bottom: calc(22px + var(--tabs-h) + env(safe-area-inset-bottom)); }
   }
 </style>

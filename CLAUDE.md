@@ -676,6 +676,8 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - **The scope decides the list, never the camera.** Dragging the map changes nothing but offers "Search this area".
 - **Where World opens is private and is not the profile's city.** Neither ever changes the other.
 - **People stand on their city's own point, always together** (faces and a count), never on a point of their own. Someone with no public city is listed and never pinned.
+- **Phones open on the globe with the directory in a sheet** (at rest, half, full), unless the member last chose List. SUPERSEDES "phone World always opens on content" and the floating Map / List pill. Three whole portraits and a glimpse of the next, in World only.
+- **A city map is never an empty dark field**: `world-ground.ts` draws Opus's own ground until the streets arrive. **Live Sessions are people with one action** (`world-live.ts`), never a count bar.
 - **Opus Population only** (`src/server/population.ts`), never a city's real-world population. In World it leaves out whoever the reader never sees, so the number and the list agree; `/collective` says one number to everybody.
 - **When someone joined is sent to the day**, never the minute.
 - Nobody is listed twice on one screen; shelves appear only when a place has enough people. Rest of World ends every city. An empty city is an invitation ("Bring your people. Build your scene."), never a verdict.
@@ -714,6 +716,8 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - 2026-12-31 (4:37 AM CT): Bogo's typography, polish and social presence brief before inviting the first artists by hand; "Do not push to production yet." Built on a preview (Part 1, "Typography and people on Home"), stacked on the sign-in work (PR 122).
 
 - 2026-12-29 (10:58 AM CT): Bogo: "D3 Cinematic is the official design direction for the Opus sign-in experience", with D2's glass, the Earth pulled back about 10%, no subtitle, in-place transitions and the arrival into Home. Built on the preview (Part 1, "Sign-in family, refined"); production waits for his approval.
+- 2026-12-31 (10:45 PM CT): Bogo's January 3 brief, section 08: larger globe, no empty local maps, Live Sessions as people, three portraits, the globe and sheet first on phones. Built, PREVIEW ONLY. My choices, unconfirmed: no city card over the phone map, List remembered per device, data saver opens the list, lighter map lines in both themes.
+
 - 2026-12-31 (8:30 PM CT): Bogo's World directive, 25 sections in three phases (Part 1, "World: global by default, local by choice"). Phase 1 and the map's city markers built. Gone from World: the entrance question, the location pill, New in your city and Wave, People to meet, the real-world population, the "just getting started" line and its list of distances. My choices, unconfirmed: scope and camera kept apart, "Search this area" on computers only, markers counting who is on the map, shelves from a handful of people up.
 
 - 2026-12-31 (7:44 PM CT): Bogo separated Opus (platform) from Opus Collective (founding community), hid Groups, asked for World without its greeting, a Birmingham landmark, an official page and automatic membership (Part 1, "Opus and Opus Collective"). Supersedes World's "Welcome back" hello and the Groups tab. The welcome sequence and the city card are in the onboarding work. Found and fixed: Back to World without a reload lost the map's place, because the map was let go before its view was noted.

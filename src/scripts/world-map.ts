@@ -19,6 +19,7 @@ import type { Topology, GeometryCollection } from 'topojson-specification';
 import { hasPoint, type Listing } from '@/types/directory';
 import { sunAt, sunlight, dayAmount } from '@/lib/sun';
 import { GLOBE_LABELS, globeLabelEl } from '@/data/globe-labels';
+import { mountGround } from './world-ground';
 import { mountLandmark, type LandmarkOpts } from './world-landmark';
 import { aggregate, levelForZoom, type Aggregate, type GeoLevel } from '@/lib/world-geo';
 
@@ -237,16 +238,25 @@ export async function mountWorldMap(
   const earth = await earthP;
   const countries = feature(topo, topo.objects.countries as GeometryCollection) as unknown as GeoJSON.FeatureCollection;
   const reduce = motion() !== 'fluid';
-  // About as large as the homepage globe, and still within what the 4096 px imagery shows sharply.
-  const homeZoom = () => (el.clientWidth < 700 ? 1 : el.clientWidth > 1400 ? 2.1 : 1.8);
+  // The Earth fills the part of the map that can be seen (Bogo 2027-01-01: more presence): nearly its shorter side, never
+  // past what the imagery shows sharply. 313 px is how wide the globe is drawn at zoom 1 from this latitude.
+  const homeZoom = () => {
+    const i = opts.inset?.(), w = el.clientWidth - (i?.left ?? 0), h = el.clientHeight - (i?.bottom ?? 0);
+    if (w < 120 || h < 120) return 1;
+    return Math.max(0.6, Math.min(2.85, 1 + Math.log2((Math.min(w, h) * (el.clientWidth < 700 ? 0.94 : 0.95)) / 313)));
+  };
+  let home = homeZoom();
+  /** The visible part changed: a globe that was whole stays whole, at its new size. */
+  const atHome = () => Math.abs(map.getZoom() - home) < 0.06;
+  const rehome = () => { const was = atHome(); home = homeZoom(); map.setMinZoom(Math.min(home, map.getZoom())); return was; };
 
   const map = new maplibregl.Map({
     container: el,
     style: buildStyle(countries),
     center: opts.camera?.center ?? [-40, 28],
-    zoom: opts.camera?.zoom ?? homeZoom(),
+    zoom: opts.camera?.zoom ?? home,
     // The opening view is as far out as World goes (Bogo 2026-11-24): the Earth never shrinks to a dot.
-    minZoom: homeZoom(),
+    minZoom: Math.min(home, opts.camera?.zoom ?? home),
     maxZoom: 17,
     attributionControl: { compact: true },
     dragRotate: false,
@@ -260,7 +270,9 @@ export async function mountWorldMap(
   if (opts.pad) map.setPadding({ top: opts.pad.top, left: opts.pad.left ?? 0, right: opts.pad.right ?? 0, bottom: (opts.padBottom ?? 0) + opts.pad.bottom });
   const firstIdle = new Promise<void>((res) => map.once('idle', () => res()));
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
-  const onTheme = () => { if (map.isStyleLoaded()) applyPalette(map, readPalette()); else map.once('load', () => applyPalette(map, readPalette())); };
+  let ground: ReturnType<typeof mountGround> | null = null;
+  const repaint = () => { const C = readPalette(); applyPalette(map, C); ground?.recolor(C); };
+  const onTheme = () => { if (map.isStyleLoaded()) repaint(); else map.once('load', repaint); };
   window.addEventListener('opus:theme', onTheme);
 
   // Missing third-party tiles should not break the map. Log once and continue.
@@ -284,6 +296,7 @@ export async function mountWorldMap(
   }
 
   await new Promise<void>((res) => map.on('load', () => res()));
+  ground = mountGround(map, 'omt-water', readPalette);
   if (earth) {
     // The same names as the homepage Earth, while the Earth imagery is showing.
     // Shown on the near side only: toward the edge of the planet names would pile up, so they step back there.
@@ -332,7 +345,8 @@ export async function mountWorldMap(
 
   // Groups that would overlap on screen merge into one count (summed), then split as you zoom in.
   map.addSource('listings', {
-    type: 'geojson', data: toGeo(), cluster: true, clusterRadius: 46, clusterMaxZoom: 13,
+  // A group is three faces and a number, about 95px wide: cities closer than that are one group (the globe's edge brings them closer still).
+    type: 'geojson', data: toGeo(), cluster: true, clusterRadius: 100, clusterMaxZoom: 13,
     clusterProperties: { ks: ['concat', ['get', 'ks']] },
   });
   // Invisible layer so querySourceFeatures has something to read; markers are HTML for full styling control.
@@ -461,7 +475,7 @@ export async function mountWorldMap(
   // Slow idle spin on the globe until the visitor touches the map (first visit only, never when restoring a view).
   let spinning = !reduce && !opts.camera;
   const spin = () => {
-    if (!spinning || map.getZoom() > 2.6) return;
+    if (!spinning || map.getZoom() > home + 0.3) return;
     const c = map.getCenter();
     map.easeTo({ center: [c.lng + 4, c.lat], duration: 1000, easing: (t) => t });
   };
@@ -501,13 +515,15 @@ export async function mountWorldMap(
       return best;
     });
     const at = on.map((m) => m?.getLngLat().toString() ?? '');
-    const key = groups.map((g, i) => g.c.id + ':' + g.n + at[i]).join('|');
+    // Seen from space the cities stand close together: the dot and the number are enough there.
+    const far = map.getZoom() < 3.4;
+    const key = (far ? 'far|' : '') + groups.map((g, i) => g.c.id + ':' + g.n + at[i]).join('|');
     if (key === liveKey && liveMarkers.length === groups.length) return;
     liveKey = key;
     for (const m of liveMarkers) m.remove();
     liveMarkers = groups.map(({ c, n }, i) => {
       const b = document.createElement('button');
-      b.type = 'button'; b.className = 'wm-live';
+      b.type = 'button'; b.className = 'wm-live' + (far ? ' is-far' : '');
       b.setAttribute('aria-label', `${n.toLocaleString()} live ${n === 1 ? 'session' : 'sessions'} ${n === c.n ? 'in' : 'around'} ${c.name}`);
       const dot = document.createElement('i'), word = document.createElement('b'), num = document.createElement('span');
       word.textContent = 'Live'; num.textContent = liveCount(n); b.append(dot, word, num);
@@ -593,31 +609,32 @@ export async function mountWorldMap(
       for (const ev of ['mousedown', 'touchstart', 'dblclick', 'wheel'] as const) box.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
       cityCard = new maplibregl.Marker({ element: box, anchor: 'bottom', offset: [0, -58] }).setLngLat([p.lng, p.lat]).addTo(map);
     },
-    resetView() { stop(); map.flyTo({ padding: base(), zoom: homeZoom(), duration: dur(1100), essential: true }); },
+    resetView() { stop(); rehome(); map.flyTo({ padding: base(), zoom: home, duration: dur(1100), essential: true }); },
     frameRadius(lat, lng, km) {
       stop();
       const dLat = km / 111, dLng = km / (111 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)));
       map.fitBounds([[lng - dLng, lat - dLat], [lng + dLng, lat + dLat]], { padding: base(), duration: dur(900), essential: true });
     },
     zoomTo(lat, lng, zoom) { stop(); map.flyTo({ center: [lng, lat], zoom, padding: base(), duration: dur(1100), essential: true }); },
-    zoomOut() { stop(); map.easeTo({ zoom: Math.max(homeZoom(), map.getZoom() - 3), duration: dur(800) }); },
+    zoomOut() { stop(); map.easeTo({ zoom: Math.max(home, map.getZoom() - 3), duration: dur(800) }); },
     getCenter: () => { const c = map.getCenter(); return { lat: c.lat, lng: c.lng }; },
     getBounds: () => map.getBounds(),
     getZoom: () => map.getZoom(),
     getCamera: () => { const c = map.getCenter(); return { center: [c.lng, c.lat], zoom: map.getZoom() }; },
-    resize: () => { map.resize(); map.setMinZoom(homeZoom()); },
+    resize: () => { map.resize(); if (rehome() && !map.isMoving()) map.jumpTo({ zoom: home }); },
     reframe() {
       const p = base(), c = map.getPadding();
       if (p.left === c.left && p.bottom === c.bottom && !c.top && !c.right) return;
-      map.easeTo({ padding: p, duration: dur(450) });
+      const was = rehome();
+      map.easeTo({ padding: p, ...(was ? { zoom: home } : {}), duration: dur(450) });
     },
     release(worldwide) {
       const padding = base();
       // Worldwide: settle back to the whole globe and let it turn. Otherwise just drop the handoff framing.
-      map.easeTo({ padding, ...(worldwide ? { zoom: Math.min(map.getZoom(), el.clientWidth < 700 ? 1.3 : Math.max(homeZoom(), 2.3)) } : {}), duration: dur(1100) });
+      map.easeTo({ padding, ...(worldwide ? { zoom: home } : {}), duration: dur(1100) });
       if (worldwide && !reduce) spinning = true; // the moveend handler starts the spin
     },
     ready: () => firstIdle,
-    destroy() { landmark.destroy(); clearInterval(sunTimer); window.removeEventListener('opus:theme', onTheme); window.removeEventListener('opus:motion', onMotionChange); stop(); cancelAnimationFrame(raf); place?.remove(); for (const m of partyMarkers) m.remove(); for (const m of liveMarkers) m.remove(); for (const m of onScreen.values()) m.remove(); map.remove(); },
+    destroy() { ground?.destroy(); landmark.destroy(); clearInterval(sunTimer); window.removeEventListener('opus:theme', onTheme); window.removeEventListener('opus:motion', onMotionChange); stop(); cancelAnimationFrame(raf); place?.remove(); for (const m of partyMarkers) m.remove(); for (const m of liveMarkers) m.remove(); for (const m of onScreen.values()) m.remove(); map.remove(); },
   };
 }
