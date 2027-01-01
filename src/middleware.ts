@@ -5,6 +5,8 @@ import { trackDaily } from './server/track';
 import { homeDay } from './lib/insights';
 import { isRevoked } from './server/revoke';
 import { parseAdminEmails, roleChange } from './lib/admin-role';
+/** The example admin of a preview's example community (src/server/lab/community.ts): never on production. */
+const labAdmin = (env: Env) => (env.ADMIN_EMAILS && (env.SITE_ENV === 'preview' || env.SITE_ENV === 'development') ? ' example-admin@example.invalid' : '');
 import { EVENTS_ENABLED, MEMBER_LANDING } from './lib/features';
 import { labOpen } from './lib/private-access';
 
@@ -40,7 +42,7 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
     // ADMIN_EMAILS is the one list of admins, checked on every request: an address taken off it stops being an admin
     // here and in the database (chat moderation and moderator emails read the column), and a listed, confirmed one becomes one.
     const u = ctx.locals.user;
-    const change = u ? roleChange(u.role, u.email, u.emailConfirmed, parseAdminEmails(env.ADMIN_EMAILS)) : null;
+    const change = u ? roleChange(u.role, u.email, u.emailConfirmed, parseAdminEmails(env.ADMIN_EMAILS + labAdmin(env))) : null;
     if (u && change) {
       u.role = change;
       await env.DB.prepare('UPDATE users SET role = ? WHERE id = ?').bind(change, u.id).run().catch((e) => console.error('role sync', e));

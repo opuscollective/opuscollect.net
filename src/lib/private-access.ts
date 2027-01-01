@@ -39,7 +39,7 @@ export function labOpen(rawPath: string, method: string, siteEnv: string | undef
   // The playground's example pictures are the site's own placeholder photographs and covers, so they open with it.
   // The landmark playground draws World's own globe: its outline and its satellite picture, which hold nothing of a member's.
   // The joining walk-through searches the bundled list of towns (GeoNames), which is public.
-  return LAB_PAGES.has(p) || /^\/data\/geo\/[^/]+\.txt$/.test(p) || p === '/data/countries-50m.json' || /^\/images\/earth\/(?:day|night)-mercator-(?:2048|4096)\.webp$/.test(p) || /^\/images\/(?:placeholders\/)?[a-z0-9-]+\.(?:jpg|png|webp)$/.test(p);
+  return LAB_PAGES.has(p) || /^\/lab\/as\/[\w-]{20,60}$/.test(p) || /^\/data\/geo\/[^/]+\.txt$/.test(p) || p === '/data/countries-50m.json' || /^\/images\/earth\/(?:day|night)-mercator-(?:2048|4096)\.webp$/.test(p) || /^\/images\/(?:placeholders\/)?[a-z0-9-]+\.(?:jpg|png|webp)$/.test(p);
 }
 
 import { RESERVED, USERNAME_RE } from '../server/usernames.ts';
