@@ -162,3 +162,4 @@ html[data-motion='fluid'] .ov.is-in .ov__back, html[data-motion='fluid'] .ov.is-
 .ov .lne { height: auto !important; min-height: 0; } html.posts-open[data-posts-x='b'] { background: #0b0b0d; }
 .b-pf.n1 .b-pc { flex: none; width: min(100%, calc(560px * var(--r))); } .b-pf .b-pc__cap { margin: 12px 2px 0 !important; font-size: 16px; line-height: 1.5; } .b-pf .b-pc__cap + .b-pc__cap { margin-top: 6px !important; }
 .cr--tile .cr__s, .cr--tile .cr__s .pic { width: 100%; height: 100%; } .c-room__a .co { box-shadow: 0 22px 16px 6px color-mix(in srgb, var(--bg) 82%, transparent); } @media (min-width: 761px) { .c-room__a .co { box-shadow: none; } }
+.px[data-x='c'] .b-pf .b-pc .tx { font-size: clamp(17px, 2vw, 24px); font-weight: 560; line-height: 1.2; letter-spacing: -.028em; } .px[data-x='c'] .b-pf .b-pc .tx p + p { margin-top: .6em; }
