@@ -666,8 +666,8 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     .rail__ic { width: 48px; height: 44px; }
     .rail__ic svg:not(.opus-mark) { width: 22px; height: 22px; }
     /* Labels: one size, medium weight, so the rail reads as firm as the rest of the type (Bogo 2026-11-29). */
-    .rail__l { display: none; padding-left: 4px; font-size: var(--fs-ui); font-weight: 500; letter-spacing: -0.01em; }
-    .rail__i[aria-current] .rail__l { font-weight: 600; }
+    .rail__l { display: none; padding-left: 4px; font-size: var(--fs-ui); font-weight: var(--fw-ui); letter-spacing: -0.01em; }
+    .rail__i[aria-current] .rail__l { font-weight: var(--fw-title); }
     .rail__brand { margin-bottom: 18px; color: var(--text); }
     .rail__brand:hover { background: none; }
     .rail__l.rail__word { font-size: 12.5px; letter-spacing: 0.13em; }
@@ -677,7 +677,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     /* Open a session is the one action on the bar: a quiet outlined pill. */
     .rail__act { margin-top: 14px; color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong); }
     .rail__sub { height: 34px; }
-    .rail__sub .rail__l { font-size: 13.5px; font-weight: 400; }
+    .rail__sub .rail__l { font-size: 13.5px; font-weight: var(--fw-copy); }
     .rail__dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .55; }
     .rail__dc .rail__l { overflow: hidden; text-overflow: ellipsis; }
     .rail__dc .dc-mark { font-size: 20px; color: var(--dc); }
@@ -724,7 +724,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
   .rail__desk { display: none; }
     .rail__face { width: 24px; height: 24px; }
     .rail__i { flex: 1; min-width: 0; flex-direction: column; justify-content: center; gap: 4px; min-height: 48px; -webkit-tap-highlight-color: transparent; }
-    .rail__l { font-size: 11px; font-weight: 500; line-height: 1; }
+    .rail__l { font-size: 11px; font-weight: var(--fw-ui); line-height: 1; }
     /* Where you are (Bogo 2026-12-12: clear active states): full-strength ink, a heavier icon and label, and a short line on the bar's top edge. */
     .rail__i[aria-current]::before { content: ''; position: absolute; top: 0; left: 50%; width: 22px; height: 2px; margin-left: -11px; border-radius: 0 0 2px 2px; background: currentColor; }
     .rail__i:not([aria-current]) { color: var(--text-2); }
@@ -734,7 +734,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
     html.is-signed-in:has(.pnav[data-product='world']) { --pnav-h: 0px; }
     .is-signed-in .pnav[data-product='world'] { display: none; }
     .is-signed-in .rail { -webkit-backdrop-filter: saturate(1.4) blur(18px); backdrop-filter: saturate(1.4) blur(18px); background: color-mix(in srgb, var(--bg) 94%, transparent); }
-    .rail__i[aria-current] .rail__l { font-weight: 600; }
+    .rail__i[aria-current] .rail__l { font-weight: var(--fw-title); }
     /* World fills the screen above the tab bar; its floating pieces sit clear of it. */
     .is-signed-in .world { height: calc(100svh - var(--hdr-h, 56px) - var(--pnav-h, 0px) - var(--tabs-h) - env(safe-area-inset-bottom)); }
     .is-signed-in .world[data-view='list'] .world__mode, .is-signed-in .world__panel[data-sheet='full'] ~ .world__mode { bottom: calc(22px + var(--tabs-h) + env(safe-area-inset-bottom)); }

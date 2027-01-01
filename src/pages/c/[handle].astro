@@ -273,7 +273,7 @@ const desc = `${clan.name} · ${clan.typeLabel}${clan.place ? ` · ${clan.place}
         </div>
 
         <details class="panel" id="edit">
-          <summary style="cursor:pointer;font-size:18px;font-weight:500">Edit details</summary>
+          <summary style="cursor:pointer;font-size:var(--fs-sec);font-weight:var(--fw-title)">Edit details</summary>
           <form class="form" data-edit-form novalidate style="margin-top:18px">
             <label class="field"><span>{clan.groupType === 'band' ? 'Band name' : 'Name'}</span><input class="input" name="name" maxlength="80" value={clan.name} /></label>
             <label class="field"><span>Type</span><select class="select" name="groupType">{Object.entries(GROUP_TYPES).map(([k, v]) => <option value={k} selected={k === clan.groupType}>{v.label}</option>)}</select></label>
