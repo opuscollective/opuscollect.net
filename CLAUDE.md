@@ -690,6 +690,15 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - Example people are previews only: `?people=none|1|50|many` (`src/data/lab/world.ts`).
 - Checks: `scripts/qa-world/scope.mjs`, `privacy.mjs`, `scripts/qa-collective/`. Chromium only.
 
+## World: the cinematic map (Bogo 2027-01-01; PREVIEW ONLY until he approves, and NOT in the January 3 candidate; no migration; full detail `docs/world-cinematic.md`)
+- His words: "When I zoom into Paris, I want to feel like I'm actually looking at Paris." A refinement of the map inside World, never a redesign of World.
+- **PR 152 must not be merged as it is**: about 48 MB of pictures sit in the repository and belong in R2 first. Only its first commit (the refined street map) is made to travel alone.
+- **Three looks of one map**: Opus (default), Satellite, Standard. Standard is the fallback for everything.
+- **Licensed pictures only**, credit shown, never implied to be live. No paid provider without his yes.
+- **Distance never reveals more about a person**: near the streets people leave the map.
+- My choices, unconfirmed: E as the recommendation, the slight tilt, Opus as the default look, where people leave the map.
+- Checks: `tests/world-looks.test.ts`, `tests/map-vector.test.ts`, `scripts/qa-world/scope.mjs`. Chromium without a graphics chip only.
+
 ## Posts: the foundation kept, the opened post from B (Bogo 2026-12-31; PREVIEW ONLY until he approves; full detail `docs/post-viewer.md`)
 - His decision on the three directions: none is approved as a whole. "Preserve the existing production foundation and refine it"; no "automatically generated oversized headlines", "masonry Home feed" or "oversized motivational text tiles". From B he kept the opened-post viewer, the conversation beside it, the symmetrical waveform, and media apart from conversation. `/lab/posts` and `docs/post-directions.md` are reference only: do not bring A, B or C back whole.
 - **One identity row** (`identityHtml`, `feed-html.ts`): add to a name there and nowhere else. Content uses the full width; no picture column. Order: like, comment, repost, share, save.
@@ -715,6 +724,8 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - 2026-12-31 (7:30 PM CT): Bogo asked for an independent assessment of the side bar ("Do not blindly implement my observations") with four versions in real pages, and made "60Hz to 240Hz" a permanent principle. Nothing to production until he has reviewed the comparison. My choices, unconfirmed: D's numbers, the empty space under Create staying, pages arriving in a quarter of a second instead of 0.6.
 
 - 2026-12-31 (8:12 PM CT): Bogo's refinement brief: none of the three post directions approved whole; the production feed and grid are refined and B's opened post, sidebar and waveform kept, with timed comments to explore. Built on a preview (Part 1, "Posts"). Migration 0059.
+- 2027-01-01: Bogo's cinematic cartography brief built on a preview (Part 1, "World: the cinematic map"), five directions at `/lab/world`. He set it behind January 3: "do not allow advanced geographic rendering... to unnecessarily delay January 3."
+
 - 2027-01-01: what Opus hides after a report stays hidden: an owner can neither publish nor redraft a hidden profile or studio, nor publish a work taken down after a report; Home says "Your page is hidden" with a way to Help. Moderation has no "Show again" button yet: undoing a Hide is a database edit, and for a work the report's `resolution` must change too. Check: `scripts/qa-access/hidden.mjs`.
 - 2027-01-01: early-access audit (Bogo's posting brief, section 09). An invited artist confirmed their email, left setup through the desktop side bar and never published. Setup (`/start`) now has no bar at any width and one quiet "Finish later"; an unpublished member's Home opens on "Finish your profile" (phones drew nothing before); every "Publish your profile" refusal carries a way to `/start` (`needsProfile` in `ui.ts`, `status` in `form.ts`). My choices, unconfirmed: the wording, keeping "Finish later". Check: `scripts/qa-onboarding/unfinished.mjs`.
 - 2026-12-31 (8:47 PM CT): Bogo: `/sessions/new` must fit the window "like opening a native session lobby", and the Opus Native Experience becomes a permanent principle (Part 1). Built: the lobby and the open room fit every size checked; Where and Session settings are sheets; the settings line is a control above Start. My choices, unconfirmed: settings above the button, two tiles for where and when, other people's clocks only in the time picker, the portrait leaving In person on the smallest phones. Found on the way and fixed: on tablets the side bar folded to one icon while a Session ran.

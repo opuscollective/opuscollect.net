@@ -30,6 +30,8 @@ Bogo, 2027-01-01: "Opus is global by default and local by choice."
 - The globe fills the pane it has (`homeZoom` in `world-map.ts`).
 - **A city is never an empty dark field.** Streets come from OpenFreeMap. Until they arrive, or if they do not, Opus draws its own ground: coast, water, built-up land, main roads and town names (`world-ground.ts`, files made by `scripts/gen-ground.py` from Natural Earth, public domain, and GeoNames). It steps back when the streets are there.
 
+- Satellite pictures, the map control and the descent from space are a separate preview: `docs/world-cinematic.md`.
+
 ## Live Sessions
 One swipe row under the search (`world-live.ts`): the host, what they are making, who they are looking for, who is in, and the one action this member has. Invitations first, then their own, then the city on screen. Request to join asks from the card and the host still decides. Nothing live = nothing drawn. `?people=50` or `many` adds five example Sessions on previews.
 
