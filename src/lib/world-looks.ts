@@ -131,11 +131,10 @@ export function picturePaint(s: LookState, light: boolean, H: number | null, fro
 export const aerialGrade = (s: LookState, light: boolean, a: Pick<Aerial, 'id'>): Record<string, unknown> => (s.look === 'satellite' ? {}
   : { 'raster-brightness-max': light ? 0.94 : a.id === 'us' ? 0.72 : 0.8, 'raster-saturation': a.id === 'us' ? -0.34 : -0.2, 'raster-contrast': light ? -0.04 : 0.06 });
 
-/** Light across the land. */
+/** Light across the land, where there are pictures. The street map does without: it is the light choice, for any device and connection. */
 export function reliefPaint(s: LookState, light: boolean): Record<string, unknown> {
-  const k = s.look === 'cinema' ? 1.35 : s.look === 'standard' ? (light ? 0.5 : 0.62) : 1;
-  const tone = light && s.look === 'standard' ? { 'hillshade-shadow-color': '#8b93a1', 'hillshade-highlight-color': '#ffffff', 'hillshade-accent-color': '#b9c0cb' }
-    : { 'hillshade-shadow-color': '#03070f', 'hillshade-highlight-color': s.look === 'standard' ? 'rgba(190,206,230,.28)' : 'rgba(255,238,210,.34)', 'hillshade-accent-color': '#0a111f' };
+  const k = s.look === 'cinema' ? 1.35 : 1;
+  const tone = { 'hillshade-shadow-color': '#03070f', 'hillshade-highlight-color': light ? 'rgba(255,244,224,.42)' : 'rgba(255,238,210,.34)', 'hillshade-accent-color': '#0a111f' };
   return { ...tone, 'hillshade-exaggeration': ramp([[4, 0], [6, 0.3 * k], [9, 0.38 * k], [12, 0.26 * k], [14.5, 0.08 * k]]) };
 }
 

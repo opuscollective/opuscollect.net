@@ -87,7 +87,8 @@ export async function mountEarth(map: maplibregl.Map, palette: () => MapPalette,
     map.addSource('air-' + a.id, { type: 'raster', tiles: [a.tiles], tileSize: 256, minzoom: AERIAL_FROM, maxzoom: a.max, bounds: a.bounds, attribution: a.credit });
     layer({ id: 'air-' + a.id, type: 'raster', source: 'air-' + a.id, minzoom: AERIAL_FROM - 0.2, paint: { 'raster-fade-duration': 260 }, layout: { visibility: 'none' } });
   }
-  map.addSource('dem', { type: 'raster-dem', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], encoding: 'terrarium', tileSize: 512, minzoom: 4, maxzoom: phone ? 11 : 13, attribution: DEM_CREDIT });
+  // Elevation is the heaviest thing on the map (about 100 KB a tile), so mountains are lit from zoom 8's and stretched; only 3D ground asks for more.
+  map.addSource('dem', { type: 'raster-dem', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], encoding: 'terrarium', tileSize: 512, minzoom: 4, maxzoom: first.look === 'cinema' ? 12 : 8, attribution: DEM_CREDIT });
   layer({ id: 'relief', type: 'hillshade', source: 'dem', minzoom: 4.4, paint: { 'hillshade-illumination-direction': 315 }, layout: { visibility: 'none' } });
   layer({ id: 'omt-3d', type: 'fill-extrusion', source: 'omt', 'source-layer': 'building', minzoom: 13.6, layout: { visibility: 'none' },
     paint: { 'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 13.8, 0, 15, ['coalesce', ['get', 'render_height'], 6]], 'fill-extrusion-base': ['interpolate', ['linear'], ['zoom'], 13.8, 0, 15, ['coalesce', ['get', 'render_min_height'], 0]], 'fill-extrusion-vertical-gradient': true } }, 'borders');
@@ -102,7 +103,7 @@ export async function mountEarth(map: maplibregl.Map, palette: () => MapPalette,
     // The Earth from space stays under the pictures until they have fully arrived; the street map takes over from it sooner.
     put('earth', { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 0, 1, ...(pics ? [3.7, 1, 4.2, 0] : [3.1, 1, 3.9, 0])] });
     for (const a of AERIALS) { const use = pics && air === a.id; if (use) put('air-' + a.id, { ...picturePaint(s, L, null, [AERIAL_FROM - 0.1, AERIAL_FROM + 0.9]), ...aerialGrade(s, L, a) }); on('air-' + a.id, use); }
-    put('relief', reliefPaint(s, L)); on('relief', s.look !== 'satellite' && !eased);
+    put('relief', reliefPaint(s, L)); on('relief', (s.look === 'opus' || s.look === 'cinema') && !eased);
     // Buildings stand up when the map leans, on the street map; the comparison's fullest look also stands them on photographs.
     const full = s.look === 'cinema', stand = (s.tilt && s.look !== 'satellite') || full, from = pics && H !== null ? Math.max(13.8, H + 0.3) : full ? 13.8 : pics ? 99 : 14;
     put('omt-3d', { 'fill-extrusion-color': L ? '#eceae4' : full && H === null ? '#3a4254' : '#2b303a', 'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], from, 0, from + 0.9, full && H === null ? 0.5 : 0.92] });
