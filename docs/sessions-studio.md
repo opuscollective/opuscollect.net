@@ -1,5 +1,7 @@
 # Sessions as a studio you enter, run from Opus (2026-12-25)
 
+**2026-12-31: the start screen and the room fit the window** (`native-experience.md`). Parts are in two halves (`rs__a`, `rs__b`) sized from `--stage-h`; Where (city, studio, address) and Session settings are sheets; one line under the button holds the place, an error or a restored draft in turn. Anything new that needs room goes in a sheet.
+
 Bogo's brief of 2026-12-25: make starting a Session feel like "entering your own creative studio", find out why it is slow, and let a host run the whole Discord room from Opus. **Preview only. Nothing here is in production, and nothing has touched the real Opus Discord.** The earlier audit is `sessions-audit.md`.
 
 ## Why starting was slow

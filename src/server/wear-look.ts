@@ -8,7 +8,6 @@
  */
 import { LOOK_ENABLED } from '../lib/features';
 import { decode, encode, lookAttrs } from '../lib/look';
-import { brandHead, brandOf, brandSwitch, brandWord } from './brand-compare';
 import { PICKED, PICK_FONT, PICK_HREF } from './look-sheet';
 
 /** The Workers runtime's own rewriter; the site's types are the browser's, which has none. */
@@ -27,13 +26,9 @@ export function withLook(request: Request, siteEnv: string | undefined, res: Res
   // What was asked for is written again from what was understood, so nothing from the cookie reaches the page as it came.
   const href = trying ? '/lab/identity/look.css?c=' + encode(l) : PICK_HREF, attrs = lookAttrs(l);
   const links = (trying ? '' : `<link rel="preload" as="font" type="font/woff2" href="${PICK_FONT}" crossorigin>`) + `<link rel="stylesheet" href="${href}">`;
-  const brand = brandOf(cookie);
   const Rewriter = (globalThis as unknown as { HTMLRewriter: new () => Rewriter }).HTMLRewriter;
   const worn = new Rewriter()
     .on('html', { element(el) { el.setAttribute('data-look', l.id); if (glass) el.setAttribute('data-glass', glass); if (before) el.setAttribute('data-shell', 'today'); for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v); } })
     .on('head', { element(el) { el.append(links, { html: true }); } });
-  // The side bar's name, while it is being chosen (brand-compare.ts). Never on production. First in the body: what stands
-  // after the shell is the page's own and runs again on every move (soft-nav.ts).
-  if (compare) worn.on('html', { element(el) { el.setAttribute('data-brand', brand); } }).on('head', { element(el) { el.append(brandHead, { html: true }); } }).on('.rail__brand', { element(el) { el.append(brandWord, { html: true }); } }).on('body', { element(el) { el.prepend(brandSwitch(brand), { html: true }); } });
   return worn.transform(res);
 }

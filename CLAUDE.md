@@ -77,6 +77,13 @@ Each destination has one job. Nothing gets a top-level place for being planned; 
 - **Desktop is built for mouse, trackpad and keyboard; phones for touch.** Respect reduced motion and low power.
 - **Measure, and say what was measured**: latency, layouts and paints, before and after. Keep measured results apart from judgement, and name what was not tested on a real device.
 
+## The Opus Native Experience (Bogo 2026-12-31, permanent; part of "done" for every screen; the standard: `docs/native-experience.md`)
+- His words: "a premium native application running inside the browser, not a traditional website"; "Never solve overflow by blindly applying overflow: hidden"; "Performance is a design requirement."
+- **Name the kind of screen first.** Focused (Session start and room, sign-in, setup steps, recording, playback, confirmations) fits the window with no page scrolling. Content (feed, profiles, Search, libraries) scrolls naturally and is restored exactly on return. Workspace (World, Messages) keeps its shell still while its regions scroll.
+- **Compose from `--stage-h`** (`tokens.css`: the window less every bar and the keyboard), never `100vh` or a bar's height by hand. Short on height: give up space, then pictures, then decoration; never words, targets or the main action. `min-height`, never `height`; very large text may scroll.
+- **Hold still**: anything that can appear (error, hint, draft, longer name) has its place from first paint. More options go in a sheet, never under the button.
+- **Check the eleven questions on the rendered screen**, including a short laptop, a phone held sideways and 200% zoom. Scripts: `scripts/qa-viewport/`. The audit and the order to refine existing screens in are in the doc.
+
 ## The maturation standard (Bogo 2026-12-12: "elevate how Opus feels"; thread "Mature Opus into a finished app")
 Bogo: polish is not small adjustments. Opus must read as a finished, established consumer app, native to each device. "Minimalism is intentionality", not small type, empty space or everything in a box. Brand identity is unchanged (black and white, system font, wordmark, real content only); layouts, components and composition may be reconsidered.
 - **Type has presence.** One page title per page: `.pg-title` (or `.app__title`), 32px on phones up to 44px on desktop, weight 700 (`--fw-display`). Section headings `--fs-head` (24, 600). Body is `--fs-body` (16); secondary `--fs-sub` (14); captions `--fs-meta` (13). Nothing under 13px except the 11px tab-bar labels. No tracked-caps label above a title or as a section heading (use a real heading in sentence case); caps are for tiny status tags only.
@@ -480,7 +487,7 @@ Bogo: polish is not small adjustments. Opus must read as a finished, established
 - **Unread is one red badge everywhere** (`setBadge` in `src/lib/badge.ts`, `--c-alert`): small numbers, 99+, nothing at zero, a spoken name ("Messages, 3 unread"), one short arrival, never a pulse. Red for a live Session is a ring or a waveform, never a number. The counts are the server's: Messages = dm + group + messageRequests, Notifications = notifications.
 - **The bar is monochrome** (Bogo 2026-12-25, by card: "A, Monochrome"): near-white Phosphor lines, the solid drawing for the current place, no colour for any place. The only colour in the bar is the red unread badge (and the blue seal beside a name). The coloured directions (B to F, `tHue` in `look.ts`) stay in `/lab/sidebar` for reference only; do not bring them into the product.
 - **Proportions and feel** (DECIDED by Bogo 2027-01-01: "Direction D as the foundation, incorporating some of the confidence and spaciousness of Direction C"; PREVIEW ONLY until he releases it; `docs/sidebar-proportions.md`): 240px, 50px rows 6px apart, 16.5px names at 520 / 620, 24px icons, a 56px Create, 22px between places and Messages. Supersedes "about 220px" and the regular weight. Opening and closing never animates `width` (`turnNow`).
-- **The name in the bar is a PROPOSAL**: the OC mark and "Opus" ("Opus is the platform. Opus Collective is the founding community."). "Show the revised branding before replacing it throughout the platform": change it nowhere until he says yes.
+- **The name in the open side bar is the OC mark and "Opus"** (Bogo 2027-01-01, on previews until the release; `RAIL_BRAND` in `site.ts`). "Opus is the platform. Opus Collective is the founding community." Only the side bar changed: the entrance, sign-in, emails and legal pages keep the OPUS COLLECTIVE wordmark.
 - **Messages rows** belong to the same family: 80px, 54px pictures, names 16px, selected = the bar's own surface, hover = half of it.
 - **Every page wears `PICK`, production included** (release 2026-12-25; `src/server/wear-look.ts`, the sheet is `/look.css?v=<hash>` from `look-sheet.ts`). `LOOK_ENABLED = false` in `features.ts` takes it off again. The cookie `opus_look=now` shows the older Opus on previews only.
 - A look is data: `src/lib/look.ts` (values, `tests/look.test.ts`) read by `src/styles/look.css`, served only by the playground and to a preview browser with the `opus_look` cookie. Never import `look.css` in a product page.
@@ -598,9 +605,13 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 
 # Part 2 — Reference and decision history
 
+- 2026-12-31 (10:45 PM CT): Bogo approved the OC mark with "Opus" in the open side bar, on the preview, in his January 3 release-candidate brief. My reading: the side bar only.
+
 - 2026-12-31 (8:12 PM CT): Bogo picked D with C's type, icons and Create for the side bar, asked for a calmer Messages list and to see "Opus" beside the mark before it replaces anything. No merge or deploy without his approval. My choices, unconfirmed: 50px rows 6px apart, pictures in Messages at 54, no blur on the bar.
 
 - 2026-12-31 (7:30 PM CT): Bogo asked for an independent assessment of the side bar ("Do not blindly implement my observations") with four versions in real pages, and made "60Hz to 240Hz" a permanent principle. Nothing to production until he has reviewed the comparison. My choices, unconfirmed: D's numbers, the empty space under Create staying, pages arriving in a quarter of a second instead of 0.6.
+
+- 2026-12-31 (8:47 PM CT): Bogo: `/sessions/new` must fit the window "like opening a native session lobby", and the Opus Native Experience becomes a permanent principle (Part 1). Built: the lobby and the open room fit every size checked; Where and Session settings are sheets; the settings line is a control above Start. My choices, unconfirmed: settings above the button, two tiles for where and when, other people's clocks only in the time picker, the portrait leaving In person on the smallest phones. Found on the way and fixed: on tablets the side bar folded to one icon while a Session ran.
 
 - 2026-12-26 (5:03 PM CT): Bogo: "The new profile direction is significantly better. Preserve this foundation and refine it further." Three numbers, no About, text posts designed, two ways to read Posts. Supersedes the four numbers and the About sheet. My choices, unconfirmed: one view button instead of a pair, carousels in Home too, old About facts kept in Edit profile, the linked Spotify artist as a plain icon without "Self-reported".
 
