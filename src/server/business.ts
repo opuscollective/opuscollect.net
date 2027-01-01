@@ -217,6 +217,8 @@ export async function saveStudio(env: Env, user: SessionUser, body: StudioInput,
 }
 
 export async function setStudioPublished(env: Env, user: SessionUser, studio: StudioPrivate, publish: boolean) {
+  // Moderation has the last word: the owner can neither publish a studio Opus hid nor turn it back into a draft.
+  if (studio.status === 'hidden') throw new HttpError(403, 'Opus has hidden this studio after a report. Write to us from Help.');
   if (publish) {
     const { steps, ready } = await studioChecklist(env.DB, studio, user.emailVerified);
     if (!ready) throw new HttpError(400, `Saved. To publish, finish: ${steps.filter((s) => !s.done).map((s) => s.label.toLowerCase()).join('; ')}.`);

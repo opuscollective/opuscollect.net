@@ -174,6 +174,9 @@ export async function saveExtras(db: D1Database, user: SessionUser, body: { cred
   return { credits, portfolio, collaborations };
 }
 
+/** A page Opus hid after a report is not the owner's to bring back: it can be neither published nor turned into a draft. */
+const HIDDEN_PAGE = 'Opus has hidden this page after a report, so it can’t be published. Write to us from Help.';
+
 /** Settings > Profile visibility: city shown or not, on the map, in World. Publishing goes through publishProfile / unpublish. */
 export async function saveVisibility(db: D1Database, user: SessionUser, body: { locationVisibility?: unknown; showOnMap?: unknown; inWorld?: unknown; unpublish?: unknown }, opts: { counted?: boolean } = {}) {
   if (!opts.counted) await limit(db, `profile-save:${user.id}`, 60, 10 * 60_000);
