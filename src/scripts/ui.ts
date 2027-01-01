@@ -42,8 +42,13 @@ export function pinnedClearance(): number {
   return vh - top;
 }
 
+/** The server’s refusals all begin this way (feed.ts, connections.ts, sessions, Sounds, Services). */
+export const needsProfile = (text: string) => text.startsWith('Publish your profile');
+
 export function toast(text: string, o: ToastOptions = {}): void {
   if (!text) return;
+  // Refused for want of a published profile: the way to finish it stands beside the words, wherever that happened.
+  if (o.error && !o.action && needsProfile(text)) o = { ...o, action: { label: 'Finish', run: () => location.assign('/start') } };
   if (!stack) { stack = document.createElement('div'); stack.className = 'toasts'; stack.setAttribute('role', 'status'); stack.setAttribute('aria-live', 'polite'); document.body.append(stack); }
   const t = document.createElement('div');
   t.className = 'toast m-essential' + (o.error ? ' toast--error' : '');
