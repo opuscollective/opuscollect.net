@@ -12,3 +12,8 @@ export async function member(browser, BASE) {
   const r = await c.request.post('/api/auth/login', { data: CRED }); if (!r.ok()) throw new Error('login ' + r.status());
   fs.mkdirSync('/tmp/qa', { recursive: true }); await c.storageState({ path: FILE }); await c.close(); return FILE;
 }
+// A Session left running puts its bar on every screen, which changes every measurement: say so instead of measuring it.
+export async function quiet(browser, BASE, state) {
+  const c = await browser.newContext({ baseURL: BASE, storageState: state }), s = (await (await c.request.get('/api/sessions/active')).json()).session; await c.close();
+  if (s) throw new Error(`A Session is running (${s.href}): end it first.`);
+}

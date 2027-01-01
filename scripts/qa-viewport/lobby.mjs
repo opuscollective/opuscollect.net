@@ -4,7 +4,7 @@
 //   node scripts/qa-viewport/lobby.mjs [out dir for pictures] ; ONLY=<part of a size name> ; THEME=dark|light ; BASE=
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
-import { member } from './member.mjs';
+import { member, quiet } from './member.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.BASE || 'http://localhost:8792', OUT = process.argv[2], ONLY = process.env.ONLY;
 /** name, width, height, phone or tablet, text size (1 = ordinary). Zoom is a smaller window in CSS pixels, which is what it is. */
@@ -20,6 +20,7 @@ const check = (n, ok, d = '') => { ok ? passes++ : fails++; if (!ok) console.log
 if (OUT) fs.mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const state = await member(browser, BASE);
+await quiet(browser, BASE, state);
 
 const measure = () => {
   const r = (s) => { const e = document.querySelector(s); if (!e || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return { t: b.top, b: b.bottom, l: b.left, r: b.right, h: b.height, w: b.width }; };

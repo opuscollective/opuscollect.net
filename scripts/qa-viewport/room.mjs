@@ -21,8 +21,9 @@ for (const [name, w, h, m] of [['desktop', 1440, 900], ['laptop', 1366, 625], ['
     const hid = await p.evaluate(() => { const d = document.querySelector('.rm__dock')?.getBoundingClientRect(), b = document.querySelector('.rm__cta')?.getBoundingClientRect(); return d && b ? Math.max(0, Math.min(d.bottom, b.bottom) - Math.max(d.top, b.top)) : 0; });
     check(`${name}: the controls cover nothing`, hid <= 0, hid);
     if (OUT) await p.screenshot({ path: `${OUT}/room-${name}.png` });
-    const id = q.path.split('/')[2]; for (const action of ['end', 'cancel']) await c.request.post(`/api/sessions/${id}`, { data: { action } });
   } catch (e) { check(`${name} ran to the end`, false, e.message.slice(0, 200)); if (OUT) await p.screenshot({ path: `${OUT}/room-${name}-fail.png` }); }
+  const left = (await (await c.request.get('/api/sessions/active')).json()).session;
+  if (left) { const r = await c.request.post(`/api/sessions/${left.id}`, { data: { action: 'cancel' } }); check(`${name}: the Session was ended`, r.ok(), r.status()); }
   await c.close();
 }
 await browser.close(); console.log(`${passes} passed, ${fails} failed`); process.exitCode = fails ? 1 : 0;

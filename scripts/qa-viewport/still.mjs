@@ -3,7 +3,7 @@
 //   node scripts/qa-viewport/still.mjs [out dir for pictures]
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
-import { member } from './member.mjs';
+import { member, quiet } from './member.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const BASE = process.env.BASE || 'http://localhost:8792', OUT = process.argv[2];
 let passes = 0, fails = 0;
@@ -11,6 +11,7 @@ const check = (n, ok, d = '') => { ok ? passes++ : fails++; if (!ok) console.log
 if (OUT) fs.mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
 const state = await member(browser, BASE);
+await quiet(browser, BASE, state);
 
 const SEL = ['.rs__sw', '.rs__me', '.rs__people', '.rs__sum', '.rs__start'];
 const at = (p) => p.evaluate((l) => l.map((s) => { const e = [...document.querySelectorAll(s)].find((x) => x.getClientRects().length); return e ? Math.round(e.getBoundingClientRect().top * 2) / 2 : null; }), SEL);
