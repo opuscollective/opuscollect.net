@@ -15,13 +15,14 @@ import { providerOn } from '@/server/connected';
 import { linkOn } from '@/server/discord-link';
 import { cameFromDiscord } from '@/server/arrival';
 import { peekButton } from '@/lib/signin-html';
+import { GROUPS_ENABLED } from '@/lib/features';
 import '@/styles/app.css';
 export const prerender = false;
 const raw = Astro.url.searchParams.get('next') ?? '';
 const next = /^\/(?!\/)[\w\-/?=&%.]*$/.test(raw) ? raw : '';
 const setup = Astro.url.searchParams.get('setup');
 // What the person is setting up decides where they land after the account exists. It never locks the account to a type.
-const GOALS: Record<string, string> = { individual: '/start', group: '/clans/new' };
+const GOALS: Record<string, string> = GROUPS_ENABLED ? { individual: '/start', group: '/clans/new' } : { individual: '/start' };
 const goal = setup && setup in GOALS ? setup : '';
 // An invite link: "Create account & join" carries the token here and the Worker adds the membership after sign-up.
 const inviteToken = /^[\w-]{8,64}$/.test(Astro.url.searchParams.get('invite') ?? '') ? Astro.url.searchParams.get('invite')! : '';
@@ -36,7 +37,8 @@ if (Astro.locals.user) return Astro.redirect(inviteClan ? `/clans/invite/${invit
 const gated = earlyAccess(Astro.locals.runtime.env) && !(await findInvite(Astro.locals.runtime.env.DB, rememberedInvite(Astro.cookies)))?.live;
 const adminDoor = Astro.url.searchParams.get('team') === '1';
 const note = (Astro.url.searchParams.get('note') ?? '').slice(0, 200);
-const choosing = !next && !goal && !joining && !(gated && !adminDoor);
+// With Groups off there is one thing to set up, so nothing is asked (Bogo 2026-12-31).
+const choosing = GROUPS_ENABLED && !next && !goal && !joining && !(gated && !adminDoor);
 // Bot check (Cloudflare Turnstile): shown only when both keys are set on the Worker. See src/server/turnstile.ts.
 const env = Astro.locals.runtime.env;
 const turnstileKey = turnstileOn(env) ? env.TURNSTILE_SITE_KEY! : '';

@@ -45,7 +45,7 @@ function shot(s: Stage): Shot {
   if (s === 'where' || s === 'confirm') return rising(.62, .95);
   if (s === 'city' && here) { const r = Math.max(H * 1.05, W * .62), up = .56, y = H <= 700 ? .2 : .3; return { x: W / 2, y: H * y + up * r, r, pose: facing(here.lat, here.lng, up) }; }
   if (s === 'welcome') {
-    const r = Math.min(H * .26, W * .4), lng = here ? between(HOME_OF_OPUS.lng, here.lng) : HOME_OF_OPUS.lng;
+    const r = Math.min(H * .26, W * .4), lng = here ? between(here.lng, HOME_OF_OPUS.lng) : HOME_OF_OPUS.lng;
     return { x: W / 2, y: H * (W <= 640 ? .31 : .33), r, pose: facing(22, lng, 0), look: [1.5, .9, 1.2, 1.2], turn: false };
   }
   return rising(.66, 0);
@@ -86,8 +86,6 @@ const uSay = $('[data-say]', who), uOk = $('[data-u-ok]', who), file = $<HTMLInp
 const faces = ob.querySelectorAll<HTMLElement>('[data-face]');
 const face = (src: string) => faces.forEach((f) => { f.style.backgroundImage = `url("${src}")`; f.classList.add('has-photo'); });
 if (S.photo) face(S.photo);
-// Without a photo, their place on the planet is the quiet Opus mark, as everywhere on Opus.
-else $('[data-face]', me).append(home.firstElementChild!.cloneNode(true));
 let photo: Blob | null = null, typed = !!S.handle, freeName = S.handle, ask = 0, asking = 0;
 const slug = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30);
 async function check(u = userIn.value.trim(), quiet = false): Promise<boolean> {

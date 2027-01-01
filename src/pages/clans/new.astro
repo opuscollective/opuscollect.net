@@ -7,10 +7,12 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import PlaceSelect from '@/components/business/PlaceSelect.astro';
 import { GROUP_TYPES } from '@/server/clans';
+import { GROUPS_ENABLED } from '@/lib/features';
 import '@/styles/app.css';
 import '@/styles/clans.css';
 export const prerender = false;
 
+if (!GROUPS_ENABLED) return Astro.redirect('/world', 302);
 const user = Astro.locals.user;
 if (!user) return Astro.redirect('/sign-up?setup=group');
 const preset = Astro.url.searchParams.get('type');

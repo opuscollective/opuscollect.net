@@ -11,7 +11,7 @@
  */
 import { SHEET_LIMIT, stretch } from './rubber';
 import { decorate, watchLive } from './live-status';
-import { HIRE_ENABLED } from '@/lib/features';
+import { GROUPS_ENABLED, HIRE_ENABLED } from '@/lib/features';
 import { tileHtml, portraitTile, matches, isVerified, esc, type WorldFilters } from '@/lib/world';
 import { portraitRowHtml } from '@/lib/person';
 import { cityGuide, inPlace, type Shelf } from '@/lib/world-guide';
@@ -28,6 +28,7 @@ import { placeIndex, suggest, withTowns, norm, type Place, type Suggestion } fro
 import { geoTowns, geoPoint } from '@/scripts/geo-lookup';
 import { fillClocks } from '@/scripts/clock';
 import { kmBetween } from '@/lib/geo-place';
+import { COLLECTIVE, asksForCollective } from '@/lib/collective';
 import { countryName } from '@/data/places';
 import './play-preview';
 import { previewHtml, previewSkeleton, previewError, overlapHtml, nowParts, type OverlapView } from '@/lib/world-preview';
@@ -91,6 +92,7 @@ export async function initWorld(root: HTMLElement) {
   const scrim = $('[data-scrim]');
   const host = $('[data-map]');
   const guide = $('[data-guide]');
+  const collectiveRow = $('[data-collective-row]');
   // The city card (photo, name, score, numbers) is drawn with the guide, then lifted out of it (Bogo 2026-12-03:
   // between the tabs and the results it got in the way). Where the map shows, it stands on the city's own point;
   // in List, or with no map, it sits at the top of the panel in place of the hello.
@@ -165,6 +167,8 @@ export async function initWorld(root: HTMLElement) {
   let active: string | null = null;
   let map: WorldMapApi | null = null;
   let mapFailed = false;
+  /** The Opus Collective card is open on the map (the city's own card steps aside by CSS). */
+  let landmarkOpen = false;
   let camera: Camera | null = null;
   let place: { name: string; lat: number; lng: number } | null = null;
   let reach = 0; // 0 = off, else km around reachAt
@@ -180,7 +184,7 @@ export async function initWorld(root: HTMLElement) {
   // Clean addresses (/musicians, /studios, /organizations, /world/<city>) preset the kind or the city.
   if (root.dataset.city && !params.has('city')) params.set('city', root.dataset.city);
   const t = params.get('type') ?? root.dataset.defaultKind;
-  if (t === 'musician' || t === 'studio' || t === 'organization') f.kinds = [t];
+  if (t === 'musician' || t === 'studio' || (GROUPS_ENABLED && t === 'organization')) f.kinds = [t];
   f.text = params.get('q') ?? '';
   f.specialty = toSpecialty(params.get('specialty') ?? params.get('discipline')); // "discipline" kept for old links
   f.genre = params.get('genre') ?? '';
@@ -195,7 +199,7 @@ export async function initWorld(root: HTMLElement) {
   // was scrolled. Coming back with the browser's Back to the same address puts it all back without the arrival flight
   // (the page is reloaded: World is no-store, so the browser keeps no copy of it). Kept for this tab only.
   const BACK_KEY = 'opus.world.back.v1';
-  type Snap = { href: string; at: number; camera: Camera | null; scroll: Record<string, number>; rows?: Record<string, number> };
+  type Snap = { href: string; at: number; camera: Camera | null; landmark?: boolean; scroll: Record<string, number>; rows?: Record<string, number> };
   const SCROLLERS: Record<string, () => Element | null> = {
     panel: () => root.querySelector('[data-panel]'), guide: () => root.querySelector('[data-guide]'),
     results: () => root.querySelector('[data-results]'), page: () => document.scrollingElement,
@@ -217,7 +221,7 @@ export async function initWorld(root: HTMLElement) {
     // Each row of portraits keeps its own horizontal place too (by its shelf, e.g. "spec-producer").
     const rows: Record<string, number> = {};
     root.querySelectorAll<HTMLElement>('.prow[data-prow]').forEach((r) => { if (r.scrollLeft > 0) rows[r.dataset.prow!] = Math.round(r.scrollLeft); });
-    try { sessionStorage.setItem(BACK_KEY, JSON.stringify({ href: here(), at: Date.now(), camera: map?.getCamera() ?? camera, scroll, rows } satisfies Snap)); } catch { /* private mode */ }
+    try { sessionStorage.setItem(BACK_KEY, JSON.stringify({ href: here(), at: Date.now(), camera: map?.getCamera() ?? camera, landmark: landmarkOpen, scroll, rows } satisfies Snap)); } catch { /* private mode */ }
   });
   /** Put each list back where it was, once its content is drawn; stops as soon as the member scrolls themselves. */
   function restoreScroll() {
@@ -243,7 +247,7 @@ export async function initWorld(root: HTMLElement) {
     // Keep the address short: the kind is the path, and a known city on its own is /world/<city>.
     const city = place && !f.kinds.length ? ownCity(place) : undefined;
     // A member on their opening screen stays at /world: it is their home, and a reload brings the hello back.
-    const atHome = !!document.querySelector('[data-wh]') && document.documentElement.classList.contains('is-signed-in');
+    const atHome = root.hasAttribute('data-home') && document.documentElement.classList.contains('is-signed-in');
     u.pathname = city && !atHome ? `/world/${citySlug(city.name)}` : KIND_PATH[f.kinds[0] ?? ''];
     u.searchParams.delete('type'); u.searchParams.delete('view'); u.searchParams.delete('enter');
     set('q', f.text); set('specialty', f.specialty || ''); set('genre', f.genre); set('studio', f.studioType || '');
@@ -625,6 +629,8 @@ export async function initWorld(root: HTMLElement) {
       showEmpty('We couldn’t load World.', 'Check your connection and try again.', [{ label: 'Try again', primary: true, run: () => { loaded = false; loadError = false; count.textContent = 'Loading World…'; empty.hidden = true; load(); } }]);
       return;
     }
+    // The Collective in the list: where there is no map to stand on, or when it is what was asked for.
+    collectiveRow.hidden = !(f.text ? asksForCollective(f.text) : view === 'list' && !filterCount() && !f.kinds.length && (!place || place.name === COLLECTIVE.founded.city));
     const ls = visible();
     const ids = ls.map((l) => l.id).join(',');
     if (ids !== lastIds || !results.firstElementChild || results.querySelector('.wt--skeleton')) {
@@ -1055,6 +1061,7 @@ export async function initWorld(root: HTMLElement) {
   // same choice filters to members near the city, and the map picks it up when you switch back.
   function goPlace(p: { name: string; lat: number; lng: number }, openSheet = true) {
     rememberTown(p);
+    map?.landmark.close();
     place = p; inView = true; guideOff = false; reach = 0; reachAt = null; radiusOpen = false;
     // The sheet opens first, so the camera frames the city in the map that stays visible above it.
     if (openSheet && mobile.matches && view === 'map') setSheet('half');
@@ -1188,6 +1195,7 @@ export async function initWorld(root: HTMLElement) {
     const l = byId.get(id);
     if (!previewId) returnFocus = (document.activeElement as HTMLElement | null) ?? null;
     const wasOpen = !!previewId && pv.classList.contains('is-open');
+    map?.landmark.close();
     previewId = id;
     placePreview();
     // A feature hint never sits on top of a profile: put away any that is showing (it comes back another time).
@@ -1796,7 +1804,7 @@ export async function initWorld(root: HTMLElement) {
             if (view === 'map' && !mobile.matches) { root.setAttribute('data-results-open', ''); }
             if (sheetActive()) setSheet('half');
           },
-        }, { padBottom: sheetActive() ? peekPx() : 0, inset: mapInset, camera, pad: hand?.pad });
+        }, { padBottom: sheetActive() ? peekPx() : 0, inset: mapInset, camera, pad: hand?.pad, landmark: { onToggle: (on) => { landmarkOpen = on; root.toggleAttribute('data-landmark', on); if (on && previewId) closePreview(); } } });
         if ((view as View) === 'list') { m.destroy(); return; } // switched to List while the map loaded
         map = m;
         root.classList.add('is-ready');
@@ -1804,6 +1812,7 @@ export async function initWorld(root: HTMLElement) {
         if (place) map.setPlace(place);
         placeCityCard(); map.setCityPins(cityPinRows);
         if (active) map.setActive(active);
+        if (restore?.landmark) { const m0 = map; requestAnimationFrame(() => m0.landmark.open()); }
         map.setParties(partyPins);
         cityLive();
         map.setTerritory(territory);
@@ -1837,7 +1846,7 @@ export async function initWorld(root: HTMLElement) {
   function suspendMap() {
     if (!map) return;
     camera = map.getCamera();
-    map.destroy(); map = null;
+    map.destroy(); map = null; landmarkOpen = false; root.removeAttribute('data-landmark');
     root.classList.remove('is-ready');
   }
 

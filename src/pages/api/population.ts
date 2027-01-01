@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { markWelcomed } from '@/server/collective';
 import { arrived, population } from '@/server/population';
 import { HttpError, fail, json } from '@/server/util';
 
@@ -15,7 +16,7 @@ export const GET: APIRoute = async ({ locals }) => {
 export const POST: APIRoute = async ({ locals }) => {
   try {
     if (!locals.user) throw new HttpError(401, 'Please sign in first.');
-    await arrived(locals.runtime.env, locals.user.id);
+    await Promise.all([arrived(locals.runtime.env, locals.user.id), markWelcomed(locals.runtime.env.DB, locals.user.id)]);
     return json({ ok: true });
   } catch (e) { return fail(e); }
 };

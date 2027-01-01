@@ -8,6 +8,7 @@
  * The phone bell lands on #for-you (Requests).
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import { GROUPS_ENABLED } from '@/lib/features';
 import Person from '@/components/ui/Person.astro';
 import { homeData, type Jump } from '@/server/home';
 import { NEEDS_ANSWER, noticeActsHtml } from '@/lib/notice';
@@ -88,7 +89,7 @@ const mine: { k: string; t: string; href: string; n?: number }[] = [
   { k: 'network', t: 'Network', href: '/network', n: h.counts.connections },
   ...(svcOn ? [{ k: 'services', t: 'Services', href: '/services' }] : []),
   { k: 'studio', t: 'Studios', href: '/business' },
-  { k: 'groups', t: 'Groups', href: '/clans/mine' },
+  ...(GROUPS_ENABLED ? [{ k: 'groups', t: 'Groups', href: '/clans/mine' }] : []),
   { k: 'city', t: 'Cities', href: '/world/cities' },
   ...(social ? [{ k: 'saved', t: 'Saved', href: '/account/world?tab=saved' }, { k: 'following', t: 'Following', href: '/account/following' }] : []),
   { k: 'settings', t: 'Settings', href: '/account' },

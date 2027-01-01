@@ -28,5 +28,5 @@ test('the planet stands so the city is where it should be', () => {
   }
   assert.ok(Math.abs(nearTurn(0, 6.2) - (6.2 - 2 * Math.PI)) < 1e-9);
   assert.equal(between(-86, 10), -38); assert.equal(between(151, -86), between(151, -86));
-  assert.equal(between(103, -86.8), 103);
+  assert.equal(between(77, -86.8), 77);
 });

@@ -111,6 +111,15 @@ export const PRIVATE_EARLY_ACCESS = true;
  */
 export const PUBLIC_PROFILE_LINKS = false;
 
+/**
+ * GROUPS (Bogo 2026-12-31: "Temporarily remove Groups... Do not permanently delete the feature"). Off for early access:
+ * no Groups in World, search, setup, profiles or navigation, and no way to start one (`/clans`, `/organizations` and
+ * `/clans/new` lead to World, creating one through the API answers 404). Kept and untouched: every table and row, group
+ * messaging, permissions, invitations already sent, and a group's own page for the people who are in it, so nobody is
+ * ever stuck inside something they can no longer reach. They come back as Organizations; docs/opus-collective.md.
+ */
+export const GROUPS_ENABLED = false;
+
 /** Achievements a member typed about themselves (Bogo 2026-12-19: recognition is deferred, no self-awarded distinctions). The data is kept; nothing draws it. */
 export const SELF_ACHIEVEMENTS_SHOWN = false;
 

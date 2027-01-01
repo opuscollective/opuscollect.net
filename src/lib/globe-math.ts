@@ -15,5 +15,5 @@ export const nearTurn = (a: number, b: number) => b + Math.round((a - b) / (2 * 
 /** Which meridian shows both places at once; the first alone when they are too far apart. Degrees. */
 export function between(lng: number, other: number): number {
   const d = ((other - lng + 540) % 360) - 180;
-  return Math.abs(d) <= 120 ? lng + d / 2 : lng;
+  return Math.abs(d) <= 136 ? lng + d / 2 : lng;
 }

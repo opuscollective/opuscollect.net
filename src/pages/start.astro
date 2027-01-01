@@ -9,7 +9,7 @@
  * The behaviour is src/scripts/onboarding.ts, the look src/styles/onboarding.css, the planet src/scripts/world-stage.ts.
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import OpusMark from '@/components/ui/OpusMark.astro';
+import { ocSvg, plateHtml } from '@/lib/landmark';
 import PlaceSelect from '@/components/business/PlaceSelect.astro';
 import ConfirmCode from '@/components/auth/ConfirmCode.astro';
 import { SPECIALTIES, SPECIALTY_GROUPS, SPECIALTY_WORDS } from '@/data/specialties';
@@ -22,6 +22,7 @@ import '@/styles/app.css';
 import '@/styles/signin.css';
 import '@/styles/auth.css';
 import '@/styles/roll.css';
+import '@/styles/collective.css';
 import '@/styles/onboarding.css';
 export const prerender = false;
 
@@ -53,8 +54,8 @@ const state = {
       <canvas data-ob-planet></canvas>
       <div class="ob__veil"></div>
       <div class="ob__pins" data-ob-pins>
-        <span class="ob__pin ob__pin--home" data-pin-home><OpusMark size={18} /></span>
-        <span class="ob__pin ob__pin--me" data-pin-me><i class="ob__halo"></i><i class="ob__glow"></i><span class="ob__face" data-face></span></span>
+        <span class="ob__pin ob__pin--home" data-pin-home><Fragment set:html={plateHtml(12)} /></span>
+        <span class="ob__pin ob__pin--me" data-pin-me><i class="ob__halo"></i><i class="ob__glow"></i><span class="ob__face" data-face set:html={ocSvg(4)}></span></span>
       </div>
     </div>
     <div class="ob__bar">

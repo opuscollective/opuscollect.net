@@ -13,7 +13,7 @@ import { proofLine, sinceIndex } from './page-config';
 import { hasInWorld, hasTable } from './schema';
 import { narrowed } from './identity';
 import { maySee, type VisKey } from '@/lib/profile-identity';
-import { HIRE_ENABLED } from '@/lib/features';
+import { GROUPS_ENABLED, HIRE_ENABLED } from '@/lib/features';
 import { MIN_LOCALITY_GROUP } from '@/data/places';
 import type { MusicianListing, StudioListing, OrganizationListing, Listing, StudioType, StudioVerification, GeoPoint, LocationVisibility } from '@/types/directory';
 import { money } from '@/lib/booking-time';
@@ -260,12 +260,12 @@ export async function withProof(env: Env, people: MusicianListing[]): Promise<Mu
 /** Everything World lists. Pass the viewer so people they blocked, or who blocked them, are left out of lists and counts. */
 export async function directory(env: Env, viewerId?: string | null): Promise<{ listings: Listing[]; includesSample: boolean }> {
   const hide = await hiddenOwners(env, viewerId);
-  const [musicians, studios, clans] = await Promise.all([publicMusicians(env.DB, undefined, hide).then((m) => withProof(env, m)), publicStudios(env.DB, undefined, hide), publicClans(env.DB, undefined, sampleAllowed(env)).catch(() => [])]);
+  const [musicians, studios, clans] = await Promise.all([publicMusicians(env.DB, undefined, hide).then((m) => withProof(env, m)), publicStudios(env.DB, undefined, hide), GROUPS_ENABLED ? publicClans(env.DB, undefined, sampleAllowed(env)).catch(() => []) : []]);
   const real: Listing[] = [...musicians, ...studios, ...clans];
   // Sample listings are only ever added outside production, and each one is labeled "Sample".
   if (env.SHOW_SAMPLE_DATA === '1' && env.SITE_ENV !== 'production') {
     const { SAMPLE_LISTINGS } = await import('@/data/sample-world');
-    return { listings: [...real, ...SAMPLE_LISTINGS], includesSample: true };
+    return { listings: [...real, ...SAMPLE_LISTINGS.filter((l) => GROUPS_ENABLED || l.kind !== 'organization')], includesSample: true };
   }
   return { listings: real, includesSample: false };
 }

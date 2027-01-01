@@ -28,7 +28,8 @@ html:has([data-setup]) :is(body, #main) { padding: 0 !important; margin: 0; back
 .ob__pins { position: absolute; inset: 0; }
 .ob__pin { position: absolute; left: 0; top: 0; width: 0; height: 0; transform: translate(50vw, 30svh); opacity: 0; }
 .ob__pin > * { position: absolute; translate: -50% -50%; transition: opacity 500ms ease, scale 900ms var(--e); }
-.ob__pin--home { color: var(--text); }
+/* Birmingham, where Opus began: the landmark's own plate, standing over its city. */
+.ob__pin--home { --lmk: 30px; z-index: 1; } .ob__pin--home > .lmk { translate: -50% calc(-100% - 11px); }
 .ob:not([data-at='welcome']) .ob__pin--home > *, .ob:not([data-at='welcome']) .ob__dot { opacity: 0; }
 .ob__glow { width: 7px; height: 7px; border-radius: 50%; background: var(--text); box-shadow: 0 0 14px 3px color-mix(in srgb, var(--text) 40%, transparent); opacity: 0; scale: .4; }
 .ob.has-city .ob__glow { opacity: 1; scale: 1; }
