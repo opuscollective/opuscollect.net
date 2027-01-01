@@ -4,13 +4,14 @@
  * src/scripts/online.ts; styles: src/styles/online.css. A person here is the Person circle (photo, else the quiet
  * mark, never initials) with the name under it and at most one subdued line.
  */
+import { faceAttrs } from './face.ts';
 import { esc } from './html.ts';
 import { SEAL_SVG as SEAL } from './person.ts';
 import { HEADING, actionsFor, clearsWords, headingWords, joinable, statusLabel, statusShort, type Heading, type OnlineAction, type OnlinePerson, type StatusDoc } from './online.ts';
 
 const cssUrl = (u: string) => u.replace(/["\\()\s]/g, (c) => '%' + c.charCodeAt(0).toString(16));
 const bg = (u: string | null) => (u ? ` style="background-image:url(&quot;${esc(cssUrl(u))}&quot;)"` : '');
-const pic = (photo: string | null) => `<span class="person__pic${photo ? '' : ' st-blank'}"${bg(photo)} aria-hidden="true"></span>`;
+const pic = (photo: string | null, name: string) => `<span class="person__pic${photo ? '' : ' st-blank'}"${faceAttrs(name, photo)}${bg(photo)} aria-hidden="true"></span>`;
 /** Three strokes that breathe while a Session is live (still when Motion is Reduced or Off). */
 const WAVE = '<i class="on-wave" aria-hidden="true"><b></b><b></b><b></b></i>';
 
@@ -49,7 +50,7 @@ export function onlineItemHtml(p: OnlinePerson, viewer: { hosting: string | null
   const d = cardData(p, viewer);
   return `<li class="on-p" data-pid="${esc(p.pid)}" data-state="${esc(p.state)}"${joinable(p.session) ? ' data-join' : ''}>` +
     `<button class="on-p__b" type="button" data-on-person="${esc(JSON.stringify(d))}" aria-haspopup="dialog" aria-label="${esc(p.name + ', ' + d.line)}">` +
-    `<span class="on-p__pic">${pic(p.photo)}${marks(p)}</span>` +
+    `<span class="on-p__pic">${pic(p.photo, p.name)}${marks(p)}</span>` +
     `<span class="on-p__n">${esc(p.name)}</span>` +
     (p.line ? `<span class="on-p__l">${esc(p.line)}</span>` : '') +
     `</button></li>`;
@@ -62,7 +63,7 @@ export function onlineMeHtml(me: MeView, now: number): string {
   const label = me.invisible ? 'You are invisible. Change your status' : me.dnd ? 'Do Not Disturb is on. Change your status' : me.status ? 'Your status: ' + statusLabel(me.status) + ', ' + clearsWords(me.status.until, now) + '. Change it' : 'Set your status';
   return `<li class="on-p on-p--me" data-pid="me" data-state="${me.invisible ? 'invisible' : me.status ? (me.status.k === 'available' ? 'available' : 'activity') : 'online'}">` +
     `<button class="on-p__b" type="button" data-sheet-open="on-status" aria-haspopup="dialog" aria-label="${esc(label)}">` +
-    `<span class="on-p__pic">${pic(me.photo)}${me.invisible ? '<i class="on-dot on-dot--off" aria-hidden="true"></i>' : me.dnd ? '<i class="on-dot" data-mode="dnd" aria-hidden="true"></i>' : me.status ? '<i class="on-dot" aria-hidden="true"></i>' : '<i class="on-plus" aria-hidden="true"></i>'}</span>` +
+    `<span class="on-p__pic">${pic(me.photo, me.name)}${me.invisible ? '<i class="on-dot on-dot--off" aria-hidden="true"></i>' : me.dnd ? '<i class="on-dot" data-mode="dnd" aria-hidden="true"></i>' : me.status ? '<i class="on-dot" aria-hidden="true"></i>' : '<i class="on-plus" aria-hidden="true"></i>'}</span>` +
     `<span class="on-p__n">You</span>` +
     (line ? `<span class="on-p__l">${esc(line)}</span>` : '') +
     `</button></li>`;
@@ -89,7 +90,7 @@ export function onlineListItemHtml(p: OnlinePerson, viewer: { hosting: string | 
         : `<button class="btn-app btn-app--ghost btn-app--sm" type="button" ${p.sample ? 'data-on-example' : `data-message-handle="${esc(p.handle)}"`}>Message</button>`).join('');
   return `<li class="on-li" data-state="${esc(p.state)}" data-text="${esc((p.name + ' ' + d.line).toLowerCase())}">` +
     `<button class="on-li__who" type="button" data-on-person="${esc(JSON.stringify(d))}" aria-haspopup="dialog">` +
-    `<span class="on-p__pic">${pic(p.photo)}${marks(p)}</span>` +
+    `<span class="on-p__pic">${pic(p.photo, p.name)}${marks(p)}</span>` +
     `<span class="on-li__t"><b>${esc(p.name)}${p.verified ? SEAL : ''}</b><small>${esc(d.line)}${d.sub ? ' · ' + esc(d.sub) : ''}</small></span>` +
     `</button><span class="on-li__acts">${acts}</span></li>`;
 }
@@ -97,4 +98,4 @@ export function onlineListItemHtml(p: OnlinePerson, viewer: { hosting: string | 
 /** Above the conversations in Messages: only people who are here, and a press opens the conversation with them. */
 export const onlineChatHtml = (p: OnlinePerson): string =>
   `<li class="on-p" data-state="${esc(p.state)}"><button class="on-p__b" type="button" data-message-handle="${esc(p.handle)}" aria-label="${esc('Message ' + p.name + ', ' + fullLine(p))}">` +
-  `<span class="on-p__pic">${pic(p.photo)}${marks(p)}</span><span class="on-p__n">${esc(p.name.split(' ')[0])}</span></button></li>`;
+  `<span class="on-p__pic">${pic(p.photo, p.name)}${marks(p)}</span><span class="on-p__n">${esc(p.name.split(' ')[0])}</span></button></li>`;

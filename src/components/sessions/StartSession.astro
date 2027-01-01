@@ -37,7 +37,7 @@ const connect = '/sessions/connect?next=' + encodeURIComponent(p.next ?? '/sessi
       <button class="tabs__tab" type="button" role="tab" aria-selected={p.kind === 'remote' ? 'true' : 'false'} data-kind-to="remote"><Fragment set:html={ic('online')} />Online</button>
       <button class="tabs__tab" type="button" role="tab" aria-selected={p.kind === 'place' ? 'true' : 'false'} data-kind-to="place"><Fragment set:html={ic('place')} />In person</button>
     </div>}
-    <div class="rs__me"><span class="rp__p" data-hero><Fragment set:html={facePic(p.photo)} /></span></div>
+    <div class="rs__me"><span class="rp__p" data-hero><Fragment set:html={facePic(p.photo, '', false, p.name)} /></span></div>
     <h1 class="sr-only">Start a Session</h1>
     <div class="rs__id"><label class="rs__name" data-len={nameSize(p.title)}><span class="sr-only">Session name</span><span data-copy aria-hidden="true">{p.title}</span><textarea name="title" rows="1" maxlength="80" required autocapitalize="words" enterkeyhint="done" spellcheck="false">{p.title}</textarea><i set:html={ic('pencil')} /></label></div>
     {(p.seedLine || p.talkName) && <p class="rs__with">{p.seedLine && <>Working on <a class="link" href={p.seedLine.href}>{p.seedLine.title}</a></>}{(p.seedLine?.name ?? p.talkName) && <>{p.seedLine ? ' with ' : 'With '}{p.seedLine?.name ?? p.talkName}</>}</p>}

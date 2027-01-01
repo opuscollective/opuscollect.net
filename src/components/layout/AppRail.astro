@@ -190,6 +190,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
 </div>
 
 <script>
+  import { setFace } from '@/lib/face';
   import { edges } from '@/lib/stretch';
   const rail = document.querySelector<HTMLElement>('#app-rail');
   // The look Opus wears (src/server/wear-look.ts) brings its own icons and Create.
@@ -364,7 +365,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
   const drawMe = (d: Me) => {
     mine = d.me?.handle ?? ''; if (mine) document.querySelector<HTMLAnchorElement>('.rail__me')!.href = '/' + mine; markMe(); // their own address, so a second tap goes to its top
     document.querySelectorAll<HTMLElement>('[data-rail-at]').forEach((n) => { n.textContent = mine ? '@' + mine : ''; });
-    document.querySelectorAll<HTMLElement>('[data-rail-face]').forEach((f) => { f.classList.toggle('st-blank', !d.me?.photo); f.style.backgroundImage = d.me?.photo ? `url("${d.me.photo}")` : ''; });
+    document.querySelectorAll<HTMLElement>('[data-rail-face]').forEach((f) => { f.classList.toggle('st-blank', !d.me?.photo); f.style.backgroundImage = d.me?.photo ? `url("${d.me.photo}")` : ''; setFace(f, d.me?.name, d.me?.photo); });
     document.querySelectorAll<HTMLElement>('[data-rail-name]').forEach((n) => { n.textContent = d.me?.name || 'Profile'; });
     document.querySelectorAll<HTMLElement>('[data-rail-seal]').forEach((n) => { n.hidden = !d.me?.verified; });
     const dc = document.querySelector<HTMLElement>('[data-rail-dc]');
@@ -388,6 +389,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
 </script>
 
 <script>
+  import { setFace } from '@/lib/face';
   // The desktop side bar's own pieces (Bogo 2026-12-23): collapse, the names beside a collapsed bar, Create, the Search
   // panel, and Notifications standing beside the bar.
   import { actionRows, initQuickActions } from '@/scripts/quick-actions';
@@ -512,6 +514,7 @@ const cur = (on: boolean) => (on ? 'page' : undefined);
       const row = (h: Hit, recent: boolean) => {
         const a = el('a', 'rsp__row'); a.href = h.href.startsWith('/') ? h.href : '/';
         const pic = el('span', 'rsp__pic' + (h.round ? ' rsp__pic--round' : '') + (h.type === 'places' ? ' rsp__pic--pin' : h.img ? '' : ' st-blank') + (h.live ? ' is-live' : ''));
+        if (h.round && h.type !== 'places') setFace(pic, h.title, h.img);
         if (h.img) pic.style.backgroundImage = 'url("' + h.img.replace(/["\\\n]/g, '') + '")';
         if (h.type === 'places') pic.innerHTML = PIN;
         const w = el('span', 'rsp__w'), t = el('span', 'rsp__n'); t.append(el('span', 'rsp__nt', h.title));

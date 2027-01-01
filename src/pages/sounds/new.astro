@@ -189,7 +189,9 @@ const wave = '<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke
   import { keepForm } from '@/scripts/interact/drafts';
   import { dropFile, heldFile } from '@/scripts/hand-off';
   import { normKey, instrumentLabel, moodLabel } from '@/lib/sounds';
-  import { AUDIENCE, clock, needLabel, parsePeaks, playerHtml, linkPlayerHtml, sizeLabel, wavePath, type Audience } from '@/lib/demos';
+  import { AUDIENCE, clock, needLabel, parsePeaks, playerHtml, linkPlayerHtml, sizeLabel, type Audience } from '@/lib/demos';
+  import { WAVE, waveSvg } from '@/lib/wave';
+  import { setFace } from '@/lib/face';
   import { parseDemoLink, listenName, titleFromLink } from '@/lib/integrations';
   initPlayers();
 
@@ -245,7 +247,7 @@ const wave = '<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke
         show('ready');
         $('[data-meta]').textContent = sizeLabel(f.size) + ' · ' + clock(r.ms);
         const peaks = parsePeaks(r.peaks);
-        if (peaks) $('[data-wave]').innerHTML = `<svg viewBox="0 0 ${peaks.length * 3} 100" preserveAspectRatio="none"><path d="${wavePath(peaks)}"/></svg>`;
+        if (peaks) $('[data-wave]').innerHTML = waveSvg(peaks, innerWidth < 700 ? WAVE.row : WAVE.all, '');
       });
     };
     input.addEventListener('change', () => pick(input.files?.[0] ?? null));
@@ -324,11 +326,12 @@ const wave = '<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke
       P('[data-p-art]').parentElement!.classList.toggle('dpost--noart', !artUrl && !!peaks);
       P('[data-p-art]').className = 'dpost__art' + (artUrl ? '' : peaks ? ' dpost__art--wave' : ' dpost__art--none');
       P('[data-p-art]').innerHTML = artUrl ? `<img src="${artUrl}" alt="" width="320" height="320">` : peaks
-        ? `<svg viewBox="0 0 ${peaks.length * 3} 100" preserveAspectRatio="none" aria-hidden="true"><path d="${wavePath(peaks)}"/></svg>`
+        ? waveSvg(peaks, WAVE.narrow, '')
         : '<svg class="dpost__mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4M8 6.5v11M12 3.5v17M16 7.5v9M20 10.5v3"/></svg>';
       P('[data-p-title]').textContent = title.value.trim();
       P('[data-p-me]').textContent = form.dataset.me || 'You';
       const pic = P('[data-p-pic]');
+      setFace(pic, form.dataset.me, form.dataset.photo);
       if (form.dataset.photo) { pic.classList.remove('st-blank'); pic.style.backgroundImage = `url("${form.dataset.photo.replace(/"/g, '%22')}")`; }
       P('[data-p-aud]').textContent = AUDIENCE[audience()].label;
       const needs = d.getAll('needs').map(String);

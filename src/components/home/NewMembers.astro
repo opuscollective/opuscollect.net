@@ -4,6 +4,7 @@
  * arriving, and where from. Real confirmed members shown in World only, city level at most; fewer than three and
  * the strip is not drawn at all. The approved hero itself is untouched.
  */
+import { faceProps } from '@/lib/face';
 import type { PersonCard } from '@/server/people';
 interface Props { people: PersonCard[] }
 const { people } = Astro.props;
@@ -15,7 +16,7 @@ const { people } = Astro.props;
       <ul class="nm__row" role="list">
         {people.map((p) => (
           <li data-pid={p.id}><a href={p.href}>
-            <span class="nm__wrap" data-face><span class:list={['nm__face', !p.photo && 'st-blank']} style={p.photo ? `background-image:url("${p.photo}")` : undefined} aria-hidden="true"></span></span>
+            <span class="nm__wrap" data-face><span class:list={['nm__face', !p.photo && 'st-blank']} {...faceProps(p.name, p.photo)} style={p.photo ? `background-image:url("${p.photo}")` : undefined} aria-hidden="true"></span></span>
             <span class="nm__t"><b>{p.name}</b><small>{[p.specialty, p.city].filter(Boolean).join(' · ')}</small></span>
           </a></li>
         ))}

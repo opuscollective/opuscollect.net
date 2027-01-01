@@ -32,6 +32,7 @@
   } catch (e) {}
 </script>
 <script>
+  import { setFace } from '@/lib/face';
   import { liveFor } from '@/lib/session-room';
   import { confirmSheet } from '@/scripts/confirm-sheet';
   interface Active {
@@ -67,7 +68,7 @@
       $('[data-sdock-title]').textContent = s.title;
       $('[data-sdock-n]').textContent = inCall === null ? `${s.people} ${s.people === 1 ? 'person' : 'people'}` : s.call!.me ? `${inCall} in the call` : inCall ? `${inCall} in the call · you’re not` : 'Nobody in the call yet';
       const faces = (s.call?.members.length ? s.call.members : s.faces).slice(0, 3);
-      $('[data-sdock-faces]').replaceChildren(...faces.map((f) => { const i = document.createElement('i'); if (f.photo) i.style.backgroundImage = `url("${f.photo.replace(/"/g, '%22')}")`; else i.className = 'st-blank'; return i; }));
+      $('[data-sdock-faces]').replaceChildren(...faces.map((f) => { const i = document.createElement('i'); if (f.photo) i.style.backgroundImage = `url("${f.photo.replace(/"/g, '%22')}")`; else { i.className = 'st-blank'; setFace(i, f.name); } return i; }));
       $<HTMLAnchorElement>('[data-sdock-open]').href = s.href; $<HTMLAnchorElement>('[data-sdock-open]').title = `${s.role === 'host' ? 'Hosting' : 'In Session'}: ${s.title}`;
       const ret = $<HTMLAnchorElement>('[data-sdock-return]');
       ret.href = s.href; ret.textContent = s.call && !s.call.me ? 'Join call' : 'Return';

@@ -32,6 +32,8 @@
 
 <script>
   import type { HapRow } from '@/server/happening';
+  import type { SessionPerson } from '@/server/session-people';
+  import { setFace } from '@/lib/face';
   import type { LiveSummary } from '@/server/live';
   import { faceStack, hapCard, sesCard } from '@/scripts/hap-card';
   import { liveFor } from '@/lib/session-room';
@@ -133,7 +135,7 @@
     // live now or coming up. Real rows only.
     const panel = world.querySelector<HTMLElement>('[data-sessions-panel]');
     if (panel) {
-      let rows: HapRow[] = [], own: HapRow[] = [], recent: HapRow[] = [], loaded = false, built = false;
+      let rows: HapRow[] = [], own: HapRow[] = [], recent: HapRow[] = [], people: SessionPerson[] = [], loaded = false, built = false;
       // The Session the member is in right now leads the page (Bogo 2026-12-15): everything about it, and its controls.
       // The same answer the rail's "In Session" block shows (SessionDock.astro, `opus:active-session`).
       type Active = { id: string; href: string; title: string; role: 'host' | 'in'; host: { name: string }; startedAt: number; people: number; capacity: number; faces: { name: string; photo: string | null }[]; private: boolean; locked: boolean | null; waiting: number; demo: { title: string; href: string } | null;
@@ -176,6 +178,25 @@
       };
       window.addEventListener('opus:active-session', (e) => { const next = (e as CustomEvent<Active | null>).detail; const changed = JSON.stringify(next) !== JSON.stringify(active); active = next; if (changed && built) draw(); });
       const list = el('div', 'wses__body');
+      // Nothing live: one quiet object that opens a Session, never a large empty panel (Bogo 2027-01-01).
+      const rest = () => {
+        const st = el('a', 'wses__rest') as HTMLAnchorElement; st.href = '/sessions/new';
+        const ic = el('span', 'wses__rest-i'); ic.setAttribute('aria-hidden', 'true'); ic.innerHTML = '<i></i><i></i><i></i><i></i><i></i><i></i><i></i>';
+        const t = el('span', 'wses__rest-t'); t.append(el('b', '', 'The room is yours'), el('small', '', 'Nothing live right now.'));
+        st.append(ic, t, el('span', 'btn-app', 'Start session'));
+        return st;
+      };
+      const group2 = (title: string, ps: SessionPerson[]) => {
+        if (!ps.length) return [];
+        const ul = el('ul', 'wses__ppl'); ul.setAttribute('role', 'list');
+        ul.append(...ps.map((p) => {
+          const li = el('li', ''), a = el('a', 'wses__p') as HTMLAnchorElement; a.href = '/sessions/new?with=' + encodeURIComponent(p.handle); a.setAttribute('aria-label', `Start a Session with ${p.name}${p.here ? ', online now' : ''}`);
+          const f = el('span', 'wses__f' + (p.photo ? '' : ' st-blank')); setFace(f, p.name, p.photo); if (p.photo) f.style.backgroundImage = `url("${p.photo.replace(/"/g, '%22')}")`;
+          const w = el('span', 'wses__fw'); w.append(f); if (p.here) w.append(el('i', 'on-dot'));
+          a.append(w, el('b', '', p.name), el('small', '', p.line)); li.append(a); return li;
+        }));
+        return [el('h3', 'wses__h', title), ul];
+      };
       const draw = () => {
         const now = Date.now();
         // Sessions is for calls you can join or start right away (Bogo 2026-12-06): remote only. In-person ones are opened
@@ -193,15 +214,13 @@
         // Yours: an invitation first (one tap to join), then what is running, then what is ahead.
         const rank = (r: HapRow) => (r.role === 'invited' ? 0 : r.live ? 1 : 2);
         const kids = [...(active ? [activeCard(active, now)] : []), ...group('Yours', [...yours].sort((x, y) => rank(x) - rank(y) || x.at - y.at)), ...group('Live now', mine.filter((r) => r.live), true), ...group('Coming up', mine.filter((r) => !r.live)), ...group('Recent', recent)];
-        const startBtn = panel!.querySelector<HTMLElement>('.wses__start'); if (startBtn) startBtn.hidden = !kids.length && loaded;
+        const quiet = loaded && !active && ![...own, ...mine].some((r) => r.live);
+        if (quiet) kids.unshift(rest()); // nothing is live: say so once, small, and go on to what there is
+        const ppl = loaded && !active ? group2('Start with', people) : []; // the people are never further away than one press
+        kids.splice(quiet ? 1 : kids.length, 0, ...ppl);
+        const startBtn = panel!.querySelector<HTMLElement>('.wses__start'); if (startBtn) startBtn.hidden = quiet;
         if (kids.length) { list.replaceChildren(...kids); return; }
         if (!loaded) { const sk = el('div', 'sx-list'); for (let i = 0; i < 3; i++) { const b = el('div', 'skel'); b.style.height = '76px'; sk.append(b); } list.replaceChildren(sk); return; }
-        // Nothing on: one line and the one action.
-        const st = el('div', 'state state--center state--plain wses__empty');
-        const ic = el('span', 'state__ic'); ic.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9v6M9 5v14M13 8v8M17 10.5v3M21 9v6" transform="translate(-1 0)"/></svg>';
-        st.append(ic, el('h3', '', 'Nothing live right now'), el('p', '', 'Start one and invite your people.'));
-        const go = el('a', 'btn-app', 'Start session') as HTMLAnchorElement; go.href = '/sessions/new'; st.append(go);
-        list.replaceChildren(st);
       };
       const build = () => {
         const top = el('div', 'wses__top');
@@ -218,7 +237,9 @@
         if (!built) { build(); built = true; } // takes the place of the loading shape the page came with
         draw();
         const get = async (q: string) => { try { const r = await fetch('/api/live?' + q, { credentials: 'same-origin' }); return r.ok ? (await r.json() as { rows: HapRow[]; recent?: HapRow[] }) : { rows: [] }; } catch { return { rows: [] as HapRow[] }; } };
-        const [all, me] = await Promise.all([get('sessions=1'), document.documentElement.classList.contains('is-signed-in') ? get('mine=1') : Promise.resolve({ rows: [] as HapRow[], recent: [] as HapRow[] })]);
+        const signed = document.documentElement.classList.contains('is-signed-in');
+        const [all, me, ppl] = await Promise.all([get('sessions=1'), document.documentElement.classList.contains('is-signed-in') ? get('mine=1') : Promise.resolve({ rows: [] as HapRow[], recent: [] as HapRow[] }), signed ? fetch('/api/live?with=1', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() as Promise<{ people: SessionPerson[] }> : { people: [] })).catch(() => ({ people: [] as SessionPerson[] })) : { people: [] as SessionPerson[] }]);
+        people = ppl.people;
         rows = all.rows; own = me.rows; recent = ('recent' in me ? me.recent : []) ?? [];
         loaded = true; draw();
       }

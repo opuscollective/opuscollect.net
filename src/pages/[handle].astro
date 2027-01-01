@@ -542,7 +542,7 @@ const FIRST = '(function(){var h=location.hash.slice(1).toLowerCase(),o={photos:
       )}
     </div>
   </article>
-  {canPosts && !canvas && !preview && <FeedKit photo={me?.id === ownerId ? photo : null} composer={arrange} />}
+  {canPosts && !canvas && !preview && <FeedKit name={p.displayName} photo={me?.id === ownerId ? photo : null} composer={arrange} />}
   {preview && !embed && <a class="op-asv" href={`/${p.handle}`}>Viewing as a {preview === 'connections' ? 'connection' : 'visitor'} · <u>Back to your view</u></a>}
 </BaseLayout>
 

@@ -719,6 +719,12 @@ function bindComposer(sheet: HTMLDialogElement) {
 }
 
 /** Wire everything feed-shaped on this page. Safe to call again after the page changes. */
+/** Sounds somewhere that is not a feed (Search): play in place, through the same player. */
+export function listenIn(root: HTMLElement): void {
+  wirePlayer();
+  root.addEventListener('click', (e) => { if (audioClick(e.target as HTMLElement, e)) e.preventDefault(); });
+  if (w.opusPlayer) paintAudio(w.opusPlayer.state());
+}
 export function initFeed(): void {
   wireCarousels();
   wirePlayer();

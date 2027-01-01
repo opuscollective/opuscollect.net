@@ -41,7 +41,7 @@
       const profile = x.who.handle ? '/' + encodeURIComponent(x.who.handle) : '';
       // A row opens what it is about; a connection opens the person.
       const to = x.kind.startsWith('connection_') ? (profile || href) : (href || profile);
-      const inner = facePic(x.who.photo) + '<span class="nts__txt"><b>' + esc(x.who.name) + '</b> ' + esc(x.line) + '<small>' + ago(x.at) + '</small>'
+      const inner = facePic(x.who.photo, '', false, x.who.name) + '<span class="nts__txt"><b>' + esc(x.who.name) + '</b> ' + esc(x.line) + '<small>' + ago(x.at) + '</small>'
         + (x.note ? '<span class="nts__note">“' + esc(x.note) + '”</span>' : '') + '</span>';
       const main = to ? '<a class="nts__main" href="' + esc(to) + '" data-nt-go="' + esc(x.id) + '">' + inner + '</a>' : '<span class="nts__main">' + inner + '</span>';
       return '<li class="nts__row' + (x.unread ? ' is-new' : '') + (x.acts.length > 1 ? ' is-two' : '') + '">' + main + noticeActsHtml(x) + '</li>';

@@ -7,8 +7,8 @@ import Comments from './Comments.astro';
 import { facePic } from '@/lib/person';
 import { ACCEPT } from '@/lib/demos';
 import { actionIcon } from '@/lib/quick-actions';
-interface Props { photo: string | null; composer?: boolean }
-const { photo, composer = true } = Astro.props;
+interface Props { photo: string | null; name?: string; composer?: boolean }
+const { photo, name = '', composer = true } = Astro.props;
 // Whose words these are: drafts are kept on the device under the member's own id (src/scripts/interact/drafts.ts).
 const uid = (Astro.locals as { user?: { id: string } | null }).user?.id;
 const X = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
@@ -18,7 +18,7 @@ const X = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="c
     <header class="sheet__head"><h2 id="fd-new-h">New post</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close" set:html={X} /></header>
     <div class="sheet__body">
       <div class="fnew__me">
-        <Fragment set:html={facePic(photo)} />
+        <Fragment set:html={facePic(photo, '', false, name)} />
         <textarea class="fnew__text" data-new-text rows="3" placeholder="What are you making?" aria-label="Your post"></textarea>
       </div>
       <div class="fnew__pics" data-new-pics></div>

@@ -3,6 +3,7 @@
 import { AUDIENCE, ago, needLabel, playerHtml, linkPlayerHtml, type NeedKey } from '@/lib/demos';
 import { kindLabel } from '@/lib/sounds';
 import { actionIcon } from '@/lib/quick-actions';
+import { soundCover } from '@/lib/sound-cover';
 import type { DemoCard } from '@/server/demos';
 interface Props { d: DemoCard; by?: boolean; typed?: boolean }
 const { d, by = false, typed = false } = Astro.props;
@@ -14,6 +15,7 @@ const share = !by && d.audience === 'public';
 const chev = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
 ---
 <li class:list={['dmr', { 'dmr--share': share }]}>
+  <img class="dmr__art" src={soundCover(d)} alt="" width="60" height="60" loading="lazy" decoding="async" />
   <div class="dmr__t">
     <a class="dmr__name" href={d.href}>{d.title}</a>
     <p class="dmr__meta">

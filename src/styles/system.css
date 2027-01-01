@@ -404,3 +404,25 @@ label, .chip, .rowi, .menu__row, .tabs__tab, .icon-btn, summary, a, button { -we
   .sw i::after { background: CanvasText !important; }
   .sw input:checked + i { background: Highlight; forced-color-adjust: none; }
 }
+
+/* ---------- The Opus waveform (src/lib/wave.ts): one stroke everywhere; what has played is the same drawing at full strength. ---------- */
+.owave { display: block; }
+.owave path { fill: none; stroke: var(--text); stroke-width: 1.75; stroke-linecap: round; vector-effect: non-scaling-stroke; opacity: .32; }
+:is(.owave.fa__bars--on, .owave.dp__bars--on, .is-on > .owave, .ms-wave__on .owave) path { opacity: 1; }
+
+/* ---------- A member with no photograph (src/lib/face.ts): their initials on one of six graphites, read from the name. ---------- */
+.st-blank.st-blank[data-i][data-tone] { display: grid; place-items: center; container-type: inline-size; background: linear-gradient(155deg, var(--fc-a), var(--fc-b)); color: var(--fc-t); box-shadow: inset 0 0 0 .5px rgb(255 255 255 / .1); }
+.st-blank.st-blank[data-i]::before { content: attr(data-i); width: auto; max-width: none; aspect-ratio: auto; border-radius: 0; background: none; opacity: 1; font-size: 15px; font-size: 35cqi; font-weight: 500; line-height: 1; letter-spacing: .01em; text-align: center; white-space: nowrap; font-style: normal; }
+.st-blank[data-tone='0'] { --fc-a: #3c3c40; --fc-b: #242427; --fc-t: #ededf0; }
+.st-blank[data-tone='1'] { --fc-a: #56565b; --fc-b: #38383c; --fc-t: #f6f6f8; }
+.st-blank[data-tone='2'] { --fc-a: #2b2b2e; --fc-b: #19191b; --fc-t: #c9c9ce; }
+.st-blank[data-tone='3'] { --fc-a: #77777d; --fc-b: #515157; --fc-t: #ffffff; }
+.st-blank[data-tone='4'] { --fc-a: #a9a9af; --fc-b: #7f7f86; --fc-t: #141416; }
+.st-blank[data-tone='5'] { --fc-a: #47474c; --fc-b: #1f1f22; --fc-t: #dcdce0; }
+[data-theme='light'] .st-blank.st-blank[data-i] { box-shadow: inset 0 0 0 .5px rgb(0 0 0 / .08); }
+[data-theme='light'] .st-blank[data-tone='0'] { --fc-a: #e9e9ec; --fc-b: #d5d5d9; --fc-t: #3a3a3e; }
+[data-theme='light'] .st-blank[data-tone='1'] { --fc-a: #d3d3d7; --fc-b: #b9b9bf; --fc-t: #252528; }
+[data-theme='light'] .st-blank[data-tone='2'] { --fc-a: #f2f2f4; --fc-b: #e1e1e5; --fc-t: #56565b; }
+[data-theme='light'] .st-blank[data-tone='3'] { --fc-a: #84848a; --fc-b: #606066; --fc-t: #ffffff; }
+[data-theme='light'] .st-blank[data-tone='4'] { --fc-a: #3c3c40; --fc-b: #232326; --fc-t: #f1f1f3; }
+[data-theme='light'] .st-blank[data-tone='5'] { --fc-a: #dfdfe3; --fc-b: #c5c5ca; --fc-t: #2f2f33; }

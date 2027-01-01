@@ -27,6 +27,14 @@ test('different sounds of one kind differ, and kinds differ from one another', (
   assert.equal(new Set(all).size, all.length);
 });
 
+test('a list of songs reads as different records: every composition turns up, none takes over, and each stays small enough to travel in the page', () => {
+  const shape = (v: string) => v.slice(v.indexOf('</defs>')).replace(/[-\d.]+/g, '').replace(/hsl\([^)]*\)/g, '');
+  const seen = new Map<string, number>();
+  for (let i = 0; i < 200; i++) { const s = soundArt('demo', 'song-' + i); const k = shape(s); seen.set(k, (seen.get(k) ?? 0) + 1); assert.ok(soundArtUrl('demo', 'song-' + i).length < 6500, 'too long'); }
+  assert.ok(seen.size >= 8, 'only ' + seen.size);
+  assert.ok(Math.max(...seen.values()) < 60);
+});
+
 test('every picture is a complete square SVG with no broken numbers, no script and nothing fetched', () => {
   for (const [kind] of SOUND_KINDS) for (const seed of ['', 'a', 'sound-123', 'ünïcode ✓', 'x'.repeat(300)]) {
     for (const p of [undefined, null, peaks(0, () => 0), peaks(40, () => 0), peaks(2000, (i) => Math.abs(Math.sin(i / 37)))]) {
@@ -50,6 +58,7 @@ test('kinds drawn from the recording change with it; a silent or missing measure
 
 test('the colour stays inside its family and the address is an image', () => {
   for (const [kind] of SOUND_KINDS) {
+    if (kind === 'demo') { for (let i = 0; i < 40; i++) assert.ok([206, 222, 240, 262, 22].includes(artHue(kind, 's' + i))); continue; }
     const h = artHue(kind, 'x');
     assert.ok(h >= 0 && h < 360);
     for (const seed of ['a', 'b', 'c', 'd']) { const d = Math.abs(artHue(kind, seed) - h); assert.ok(Math.min(d, 360 - d) <= 28); }

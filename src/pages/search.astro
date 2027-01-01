@@ -6,6 +6,8 @@
  * Typing or picking a scope replaces the suggestions with results (src/lib/discover-search.ts, GET /api/search).
  * Still finite and real rows only: rules and ranking in src/lib/discover.ts, data in src/server/discover.ts.
  */
+import { faceProps } from '@/lib/face';
+import { facePic } from '@/lib/person';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import Ask from '@/components/discover/Ask.astro';
 import Atmosphere from '@/components/ui/Atmosphere.astro';
@@ -14,10 +16,12 @@ import { SCOPES } from '@/lib/discover-search';
 import { soundCover } from '@/lib/sound-cover';
 import { INTENTS } from '@/lib/intent';
 import { discover, type DemoItem } from '@/server/discover';
+import { isSaved } from '@/server/demos';
 import { liveNow } from '@/server/circle';
 import { FIRST_RUN, emptyAction, getIntent, nextSteps, quickActions, type Action } from '@/server/next-steps';
 import '@/styles/app.css';
 import '@/styles/discover.css';
+import '@/styles/sessions.css';
 export const prerender = false;
 
 const user = Astro.locals.user;
@@ -42,7 +46,7 @@ const X = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="c
 // The page's light is the artwork of what leads it; no artwork, no light.
 const glow = d?.lead?.item.card.art ?? null;
 // The row of circles: everyone live in a public Session first (red ring, to the Session), then newcomers, then people ranked for this member.
-type Circle = { key: string; href: string; photo: string | null; name: string; line: string; live: boolean };
+type Circle = { key: string; href: string; photo: string | null; name: string; line: string; live: boolean; /** Their handle, when a connection can be asked for from here. */ ask?: string };
 const circles: Circle[] = [];
 if (d) {
   const seen = new Set<string>();
@@ -54,16 +58,18 @@ if (d) {
   for (const p of [...d.newcomers, ...d.people.map((r) => r.item)]) {
     if (seen.has(p.key) || livePid.has(p.pid)) continue;
     seen.add(p.key);
-    circles.push({ key: p.key, href: p.href, photo: p.photo, name: p.name, line: p.specialtyLabel || p.city, live: false });
+    circles.push({ key: p.key, href: p.href, photo: p.photo, name: p.name, line: p.specialtyLabel || p.city, live: false, ask: d.tied.has(p.userId) ? undefined : p.handle });
   }
 }
 // The grid: the lead sound at size, then sounds, releases and studios taken in turn so no kind fills a whole stretch.
-type Tile = { key: string; kind: 'sound' | 'work' | 'studio'; href: string; pic: string | null; title: string; by: string; lg: boolean };
+type Tile = { key: string; kind: 'sound' | 'work' | 'studio'; href: string; pic: string | null; title: string; by: string; lg: boolean; sound?: { id: string; src: string; ms: number } };
 const tiles: Tile[] = [];
 if (d) {
-  const sound = (x: DemoItem, lg = false): Tile => ({ key: x.key, kind: 'sound', href: x.card.href, pic: soundCover(x.card), title: x.card.title, by: x.ownerName, lg });
+  const sound = (x: DemoItem, lg = false): Tile => ({ key: x.key, kind: 'sound', href: x.card.href, pic: soundCover(x.card), title: x.card.title, by: x.ownerName, lg, sound: x.card.current ? { id: x.card.id, src: x.card.current.src, ms: x.card.current.ms } : undefined });
+  // Artwork somebody made leads; artwork Opus drew for a sound that has none fills in after it, so a page is never one pattern.
+  const made = [...d.demos].sort((a, b) => Number(!!b.item.card.art) - Number(!!a.item.card.art));
   const rows: Tile[][] = [
-    d.demos.map((r) => sound(r.item)),
+    made.map((r) => sound(r.item)),
     d.works.filter((r) => r.item.cover).map(({ item: w }) => ({ key: w.key, kind: 'work' as const, href: w.href, pic: w.cover, title: w.title, by: w.artist, lg: false })),
     d.studios.filter((r) => r.item.photo).map(({ item: st }) => ({ key: st.key, kind: 'studio' as const, href: st.href, pic: st.photo, title: st.name, by: st.city, lg: false })),
   ];
@@ -72,8 +78,13 @@ if (d) {
   // With no lead sound the first picture leads, so the grid always opens on one large tile.
   if (!d.lead && tiles.length > 3) tiles[0].lg = true;
 }
+const leadSaved = d?.lead ? await isSaved(env.DB, user.id, d.lead.item.card.id).catch(() => false) : false;
+// Sessions stand in the page as they are, people and a time, between the first pictures and the rest.
+const soon = d ? [...d.live, ...d.upcoming].slice(0, 3) : [];
+const split = soon.length && tiles.length > 8 ? (tiles[0]?.lg ? 9 : 8) : tiles.length;
+const grids = [tiles.slice(0, split), tiles.slice(split)];
 // Nothing to draw at all: ONE action from the member's state; a first-run step, when there is one, is that action.
-const bare = !!d && !circles.length && !tiles.length && !d.upcoming.length;
+const bare = !!d && !circles.length && !tiles.length && !soon.length;
 const empty: { label: string; href: string } | null = !bare ? null : step ? { label: step.title, href: step.href } : await emptyAction(env, user).catch(() => null);
 // What a tile is, as one small mark in its corner: a waveform (sound), a disc (release), a door (studio).
 const mark = (d0: string) => '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d0 + '</svg>';
@@ -128,44 +139,48 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
         <ul class="dv-ppl dx-ppl" role="list" aria-label="People">
           {circles.map((c) => (
             <li data-item={c.key}><a href={c.href} class:list={{ 'is-live': c.live }} aria-label={c.live ? c.name + ', live. ' + c.line : undefined}>
-              <span class:list={['dv-ppl__ph', { 'st-blank': !c.photo }]} style={bg(c.photo)} role="img" aria-label=""></span>
+              <span class:list={['dv-ppl__ph', { 'st-blank': !c.photo }]} {...faceProps(c.name, c.photo)} style={bg(c.photo)} role="img" aria-label=""></span>
               <b>{c.name}</b>
               <small>{c.live ? 'Live' : c.line}</small>
-            </a></li>
+            </a>{c.ask && <button class="btn-app btn-app--soft btn-app--sm dx-ppl__c" type="button" data-connect={c.ask} aria-label={'Connect with ' + c.name}>Connect</button>}</li>
           ))}
         </ul>
       )}
-      {d && tiles.length > 0 && (
-        <ul class="dx-grid" role="list" aria-label="Suggested">
-          {tiles.map((t) => (
-            <li class:list={['dx-t', 'dx-t--' + t.kind, { 'dx-t--lg': t.lg }]} data-item={t.key}>
-              <a class="dx-t__a" href={t.href} aria-label={NOUN[t.kind] + ': ' + t.title + (t.by ? ', ' + t.by : '')}>
-                <span class:list={['dx-t__pic', { 'st-blank': !t.pic }]} style={bg(t.pic)}></span>
-                <span class="dx-t__k" set:html={KIND[t.kind]} />
-                <span class="dx-t__c"><b>{t.title}</b>{t.by && <small>{t.by}</small>}</span>
-              </a>
-              <button class="dv-x dv-x--on" type="button" data-hide={t.key} aria-label={'Hide ' + t.title} set:html={X} />
-            </li>
-          ))}
-        </ul>
-      )}
-      {/* Nothing with a picture to suggest, but Sessions are coming up: those, as quiet dated lines. */}
-      {d && !tiles.length && d.upcoming.length > 0 && (
-        <section class="dv-sec" aria-labelledby="dv-up">
-          <div class="sec-head"><h2 id="dv-up">Coming up</h2><a class="see-all" href="/world?show=sessions">See all</a></div>
-          <ul class="dv-ups" role="list">
-            {d.upcoming.map(({ item: s }) => (
-              <li class="dv-up" data-item={s.key}>
-                <a class="dv-up__a" href={s.href}>
-                  <time class="dv-up__when" datetime={new Date(s.at).toISOString()} data-when={s.at}>{s.when}</time>
-                  <span class="dv-up__b"><b>{s.title}</b><small>{s.hostName} · {s.remote ? 'Remote' : s.city}</small></span>
-                  <span class="dv-up__in">{inLine(s.taken, s.spots)}</span>
+      {d && grids.map((list, g) => <>
+        {list.length > 0 && (
+          <ul class="dx-grid" role="list" aria-label={g ? 'More' : 'Suggested'}>
+            {list.map((t) => (
+              <li class:list={['dx-t', 'dx-t--' + t.kind, { 'dx-t--lg': t.lg }]} data-item={t.key} data-audio={t.sound ? '' : undefined} data-src={t.sound?.src} data-title={t.sound && t.title} data-by={t.sound && t.by} data-cover={t.sound && t.pic} data-href={t.sound && t.href} data-ms={t.sound?.ms}>
+                <a class="dx-t__a" href={t.href} aria-label={NOUN[t.kind] + ': ' + t.title + (t.by ? ', ' + t.by : '')}>
+                  <span class:list={['dx-t__pic', { 'st-blank': !t.pic }]} style={bg(t.pic)}></span>
+                  <span class="dx-t__k" set:html={KIND[t.kind]} />
+                  <span class="dx-t__c"><b>{t.title}</b>{t.by && <small>{t.by}</small>}</span>
                 </a>
+                {t.sound && <button class="dx-t__play" type="button" data-fa-play data-fa-ctl aria-label={'Play ' + t.title}><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.500 5.800v12.400l10-6.200z"/></svg><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.500 5.500h3v13h-3zM13.500 5.500h3v13h-3z"/></svg></button>}
+                {t.sound && t.lg && <button class="dx-t__save" type="button" data-save={t.sound.id} aria-pressed={leadSaved ? 'true' : 'false'} aria-label={'Save ' + t.title}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.500 4h11v16l-5.500-4-5.500 4z"/></svg></button>}
+                <button class="dv-x dv-x--on" type="button" data-hide={t.key} aria-label={'Hide ' + t.title} set:html={X} />
               </li>
             ))}
           </ul>
-        </section>
-      )}
+        )}
+        {g === 0 && soon.length > 0 && (
+          <section class="dv-sec dx-ses" aria-labelledby="dv-up">
+            <div class="sec-head"><h2 id="dv-up">Sessions</h2><a class="see-all" href="/world?show=sessions">See all</a></div>
+            <ul class="dx-ses__l" role="list">
+              {soon.map(({ item: s }) => (
+                <li data-item={s.key}>
+                  <a class="dx-ses__a" href={s.href}>
+                    <span class:list={['dx-ses__p', { 'is-live': s.live }]}><Fragment set:html={facePic(s.host.photo, '', false, s.hostName)} /></span>
+                    <span class="dv-up__b"><b>{s.title}</b><small>{s.hostName} · {s.remote ? 'Remote' : s.city}</small></span>
+                    {s.live ? <span class="live-word"><i></i>Live</span> : <time class="dv-up__when dx-ses__w" datetime={new Date(s.at).toISOString()} data-when={s.at}>{s.when}</time>}
+                    <span class="dv-up__in">{inLine(s.taken, s.spots)}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </>)}
       {/* The end. Discover is finite on purpose: one quiet line, no second set of doors (the quick actions are at the top). */}
       {d && tiles.length > 6 && <p class="dv-end">You’re caught up.</p>}
       </div>
@@ -200,11 +215,15 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
 </BaseLayout>
 
 <script>
+  import { faceAttrs } from '@/lib/face';
   import { watchLive } from '@/scripts/live-status';
   import { removeWords } from '@/lib/sounds';
   import { PIN, searchOpus, type Hit, type SearchResult } from '@/scripts/search-client';
   import { actionRows } from '@/scripts/quick-actions';
+  import { listenIn } from '@/scripts/feed';
   watchLive();
+  const suggested = document.querySelector<HTMLElement>('[data-feed]');
+  if (suggested) listenIn(suggested); // a sound plays where it stands, in the player that keeps playing
 
   // ---- Search. One request per pause in typing; the newest answer wins. Nothing typed and "All" = the page itself.
   {
@@ -218,7 +237,7 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
       const TYPE: Record<string, string> = { people: 'Person', demos: 'Sound', sessions: 'Session', studios: 'Studio', services: 'Paid', works: 'Release', places: 'Location' };
       let scope = 'all', mode: 'auto' | 'manual' = 'auto', on = new Set<string>(), last: SearchResult | null = null, turn = 0, timer = 0;
       const row = (h: Hit) => '<li><a class="dv-hit' + (h.live ? ' is-live' : '') + '" href="' + esc(h.href) + '">'
-        + '<span class="dv-hit__pic' + (h.round ? ' dv-hit__pic--round' : '') + (h.type === 'places' ? ' dv-hit__pic--pin' : h.img ? '' : ' st-blank') + '"' + (h.img ? ' style="background-image:url(&quot;' + esc(cssUrl(h.img)) + '&quot;)"' : '') + '>' + (h.type === 'places' ? PIN : '') + '</span>'
+        + '<span class="dv-hit__pic' + (h.round ? ' dv-hit__pic--round' : '') + (h.type === 'places' ? ' dv-hit__pic--pin' : h.img ? '' : ' st-blank') + '"' + (h.round ? faceAttrs(h.title, h.img) : '') + (h.img ? ' style="background-image:url(&quot;' + esc(cssUrl(h.img)) + '&quot;)"' : '') + '>' + (h.type === 'places' ? PIN : '') + '</span>'
         + '<span class="dv-hit__b"><b>' + esc(h.title) + '</b><small>' + esc(h.sub) + '</small></span>'
         + '<span class="dv-hit__k' + (h.live ? ' dv-hit__k--live' : '') + '">' + (h.live ? 'Live' : scope === 'all' || h.paid ? TYPE[h.type] ?? '' : '') + '</span></a></li>';
       const shownScope = () => find.querySelectorAll('[data-scope]').forEach((b) => b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.scope === scope)));
@@ -377,12 +396,21 @@ const intents = INTENTS.filter((i) => !i.needs || acts.some((a) => a.key === 'de
       } catch { undo.disabled = false; }
       return;
     }
+    // ---- Save a sound to the library, in place.
+    const keep = t.closest<HTMLButtonElement>('[data-save]');
+    if (keep) {
+      const on = keep.getAttribute('aria-pressed') !== 'true', say = (m: string, o?: unknown) => (window as unknown as { opusToast?: (m: string, o?: unknown) => void }).opusToast?.(m, o);
+      keep.setAttribute('aria-pressed', String(on));
+      try { await post('/api/demos/' + keep.dataset.save, { action: 'save', on }); say(on ? 'Saved to your library' : 'Removed from saved'); }
+      catch (er) { keep.setAttribute('aria-pressed', String(!on)); say((er as Error).message, { error: true }); }
+      return;
+    }
     // ---- Connect, in place. The request is the same one the profile sends; the person still has to accept.
     const con = t.closest<HTMLButtonElement>('[data-connect]');
     if (con) {
       con.disabled = true;
-      try { await post('/api/connections', { to: con.dataset.connect, message: '' }); con.textContent = 'Request sent'; }
-      catch (er) { con.disabled = false; con.textContent = 'Connect'; const m = con.parentElement?.querySelector('.dv-why'); if (m) m.textContent = (er as Error).message; }
+      try { await post('/api/connections', { to: con.dataset.connect, message: '' }); con.textContent = 'Requested'; }
+      catch (er) { con.disabled = false; con.textContent = 'Connect'; (window as unknown as { opusToast?: (m: string, o?: unknown) => void }).opusToast?.((er as Error).message, { error: true }); }
     }
   });
 

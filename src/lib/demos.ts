@@ -2,6 +2,7 @@
  * Demos: names, limits and the access rules, shared by the pages, the browser scripts and the server.
  * The rules here are pure so they can be tested (tests/demos.test.ts); src/server/demos.ts applies them to every request.
  */
+import { WAVE, waveSvg } from './wave.ts';
 import { esc } from './html.ts';
 import { SOUNDS_ENABLED } from './sounds.ts';
 
@@ -181,19 +182,12 @@ export function parsePeaks(v: unknown): number[] | null {
   return a;
 }
 
-/** The waveform as one SVG path of mirrored bars. Drawn only from measured peaks; with none, the caller shows a plain line. */
-export function wavePath(peaks: number[]): string {
-  let d = '';
-  peaks.forEach((p, i) => { const h = Math.max(2, p) / 2; d += `M${i * 3 + 1} ${(50 - h).toFixed(1)}v${(h * 2).toFixed(1)}`; });
-  return d;
-}
-
 export interface PlayerView { src: string; title: string; by?: string; ms: number; peaks: number[] | null; size?: 'lg' | 'sm'; label?: string }
 /** One player. `src` is the Worker's authorised address for the file; the script in src/scripts/demo-player.ts drives it. */
 export function playerHtml(p: PlayerView): string {
-  const w = p.peaks ? p.peaks.length * 3 : 0;
+  // Two drawings, and the one that fits the width it gets is shown (demos.css): the strokes keep the same pitch in both.
   const svg = (cls: string) => p.peaks
-    ? `<svg class="dp__bars ${cls}" viewBox="0 0 ${w} 100" preserveAspectRatio="none" aria-hidden="true"><path d="${wavePath(p.peaks)}"/></svg>`
+    ? (p.size === 'sm' ? waveSvg(p.peaks, WAVE.narrow, `dp__bars dp__bars--n ${cls}`) + waveSvg(p.peaks, WAVE.row, `dp__bars ${cls}`) : waveSvg(p.peaks, WAVE.row, `dp__bars dp__bars--n ${cls}`) + waveSvg(p.peaks, WAVE.all, `dp__bars ${cls}`))
     : `<span class="dp__line ${cls}" aria-hidden="true"></span>`;
   return `<div class="dp${p.size ? ` dp--${p.size}` : ''}${p.peaks ? '' : ' dp--flat'}" data-player data-state="idle" data-src="${esc(p.src)}" data-title="${esc(p.title)}" data-by="${esc(p.by ?? '')}" data-ms="${p.ms}">
   <button class="dp__play" type="button" data-play aria-label="Play ${esc(p.label ?? p.title)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="dp__i-play" d="M8 5.500v13l11-6.500z"/><path class="dp__i-pause" d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/></svg><i class="dp__spin" aria-hidden="true"></i></button>

@@ -76,6 +76,8 @@ export interface StudioItem { key: string; at: number; href: string; name: strin
 export type OfferItem = DiscoverOffer & { personId: string; personName: string };
 
 export interface DiscoverPage {
+  /** Users the viewer is connected with or has a request open with: no Connect button for them. */
+  tied: Set<string>;
   prefs: Prefs;
   plan: Plan;
   /** The member's own city, for wording. */
@@ -196,6 +198,7 @@ export async function discover(env: Env, user: SessionUser, t = now()): Promise<
   const rankedSessions = rankSessions(sessionItems, viewer);
   const rankedOffers = rankOffers(offerItems, viewer);
   const out = {
+    tied: new Set([...connected, ...pending]),
     lead: rankedDemos[0] ?? null,
     demos: rankedDemos.slice(1),
     people: rankPeople(personItems, viewer, t).slice(0, MAX.people),

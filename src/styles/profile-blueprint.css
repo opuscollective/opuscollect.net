@@ -112,7 +112,9 @@ html .pft__on[style*='--d']:not(.is-settling) { transition: none; } html .pft__o
 .pt__m svg { width: 18px; height: 18px; } .pt--say .pt__m { color: rgb(255 255 255 / .72); filter: none; }
 .pt__f { position: absolute; z-index: 1; inset: auto 14px 13px; display: grid; gap: 2px; color: #fff; }
 .pt__f b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: var(--fw-ui); } .pt__f small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; opacity: .8; }
-.pt__w { display: block; width: 100%; height: 30px; margin-bottom: 6px; } .pt__w path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; vector-effect: non-scaling-stroke; } .pt__w--flat { height: 1px; background: currentColor; opacity: .5; }
+.pt--snd .pt__p { display: flex; flex-direction: column; background: var(--pane, var(--fill)); } .pt--snd .pt__art { position: relative; flex: none; width: 100%; aspect-ratio: 1; overflow: hidden; }
+.pt--snd .pt__f { position: static; flex: 1; min-height: 0; align-content: center; gap: 5px; padding: 0 14px; color: var(--text); }
+.pt__w { display: block; width: 100%; height: 18px; } .pt--snd .pt__w path { opacity: .5; } .pt__w path { stroke: currentColor; opacity: 1; } .pt__w--flat { height: 1px; background: currentColor; opacity: .5; }
 /* A post that is only words is set as words. */
 /* Words alone, on near-black in both themes, with one soft light. They are read, not displayed (Bogo 2026-12-31: "No
    oversized motivational text tiles"): every tile starts at the top, in nearly one size, and a short thought is only a
@@ -158,7 +160,7 @@ html .pft__on[style*='--d']:not(.is-settling) { transition: none; } html .pft__o
 .lb__play:focus-visible { outline: 2px solid #fff; outline-offset: -4px; border-radius: 10px; }
 .lb__play .i-pause, .lb__i:is([data-state='playing'], [data-state='loading']) .i-play { display: none; } .lb__i:is([data-state='playing'], [data-state='loading']) .i-pause { display: block; } .lb__i[data-state='loading'] .lb__play { opacity: .6; }
 .lb__t { display: grid; gap: 1px; min-width: 0; color: inherit; text-decoration: none; font-size: 14px; line-height: 1.35; } .lb__t > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lb__t b { font-size: 15px; font-weight: var(--fw-label); letter-spacing: -.01em; } .lb__t small { font-size: 14px; color: var(--text-3); } .lb__t .lb__say { color: var(--text-2); }
-.lb__w { position: relative; height: 32px; color: var(--text); cursor: pointer; touch-action: pan-y; } .lb__w svg { position: absolute; inset: 0; width: 100%; height: 100%; } .lb__w path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; vector-effect: non-scaling-stroke; } .lb__w > :not(.is-on) { opacity: .34; } .lb__w .is-on { clip-path: inset(0 100% 0 0); }
+.lb__w { position: relative; height: 32px; color: var(--text); cursor: pointer; touch-action: pan-y; } .lb__w svg { position: absolute; inset: 0; width: 100%; height: 100%; } .lb__w > .is-on { position: absolute; inset: 0; clip-path: inset(0 100% 0 0); } .lb__w > i:not(.is-on) { opacity: .34; } .lb__w > i.is-on { inset: calc(50% - 1px) 0 auto; }
 .lb__w i { position: absolute; inset: calc(50% - 1px) 0 auto; height: 2px; border-radius: 1px; background: currentColor; } .lb__w:focus-visible { outline: var(--focus-ring); outline-offset: 3px; border-radius: 4px; }
 .lb__time { font-size: 13px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .lb__more summary { width: 40px; height: 40px; box-shadow: none; }
@@ -183,7 +185,7 @@ html .pft__on[style*='--d']:not(.is-settling) { transition: none; } html .pft__o
   .pg3--work, .lb[data-view='grid'] .lb__l { gap: 1.5px; } .pg3--work .pt__t, .lb[data-view='grid'] .lb__t { margin-bottom: 14px; } .pg3--work .pt__p, .lb[data-view='grid'] .lb__art img { border-radius: 0; }
   .pt__t, .lb[data-view='grid'] .lb__t { padding: 7px 8px 0 10px; font-size: 13px; line-height: 1.32; } .pt__t .hl__t, .lb__t b { font-size: 14px; } .pt__t small, .lb__t small { font-size: 13px; }
   .pt__m { top: 7px; right: 7px; gap: 4px; } .pt__m svg { width: 16px; height: 16px; }
-  .pt__f { inset: auto 9px 8px; } .pt__f b { font-size: 13px; } .pt__w { height: 22px; margin-bottom: 4px; }
+  .pt__f { inset: auto 9px 8px; } .pt__f b { font-size: 13px; } .pt__w { height: 13px; } .pt--snd .pt__f { padding: 0 9px; gap: 2px; }
   .pt__ctl { inset: auto 5px 5px; gap: 5px; } .pg3--work .pt__ctl { padding: 5px; } .pt__ctl > * { min-height: 32px; padding: 0 9px; }
   .cq li { grid-template-columns: 48px minmax(0, 1fr); } .cq :is(img, i) { width: 48px; height: 48px; } .cq__a { grid-column: 1 / -1; } .cq__a .btn-app { flex: 1; min-height: 40px; }
   .lb__bar { margin: 4px 0; padding-inline: var(--gutter) 6px; } .lb__view button { width: 44px; height: 44px; }
