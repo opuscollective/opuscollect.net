@@ -14,6 +14,7 @@ import { getMyProfile, mediaUrl } from '@/server/profiles';
 import { workKind } from '@/lib/mediums';
 import { GROUP_SECTIONS, getPageConfig } from '@/server/page-config';
 import { profileReleases } from '@/server/releases';
+import { GROUPS_ENABLED } from '@/lib/features';
 import '@/styles/app.css';
 import '@/styles/events.css';
 import '@/styles/music.css';
@@ -28,6 +29,8 @@ if (!clan || (clan.status !== 'published' && !admin)) {
   // Empty 404: Astro renders the site's own 404 page (header, footer, both themes).
   return new Response(null, { status: 404, statusText: 'Not found' });
 }
+// Groups are off (GROUPS_ENABLED): a group's page stays for the people who run it, are in it or were invited to it.
+if (!GROUPS_ENABLED && !admin && !(viewer && await db.prepare("SELECT 1 AS x FROM clan_members WHERE clan_id = ? AND user_id = ? AND status IN ('active', 'invited')").bind(clan.id, viewer.id).first())) return Astro.redirect('/world', 302);
 if (clan.handle !== Astro.params.handle) return Astro.redirect(clan.href, 301);
 
 const [members, works, events] = await Promise.all([roster(db, clan, admin), clanWorks(db, clan.id), listHostedEvents(db, clan.id)]);

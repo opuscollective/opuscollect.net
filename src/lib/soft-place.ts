@@ -13,7 +13,7 @@ const PLACES: RegExp[] = [
   /^\/r\/[\w-]+$/, /^\/p\/[\w-]+$/, /^\/works(\/(mine|explore|[\w-]+))?$/,
   /^\/events(\/mine)?$/, /^\/studios$/, /^\/me$/,
   // World: the map and the directory, a city, and its other addresses for one kind of listing.
-  /^\/world(\/[\w-]+)?$/, /^\/musicians$/, /^\/clans$/,
+  /^\/world(\/[\w-]+)?$/, /^\/musicians$/, /^\/collective$/,
 ];
 const NOT = /^\/(sounds|demos)\/new$|^\/works\/(add|new|spotify)$|^\/world\/happening$/;
 

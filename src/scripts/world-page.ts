@@ -10,16 +10,14 @@
  * Profiles open in a preview (panel, drawer or bottom sheet) without leaving the page.
  */
 import { SHEET_LIMIT, stretch } from './rubber';
-import { decorate, watchLive } from './live-status';
-import { HIRE_ENABLED } from '@/lib/features';
+import { decorate, onlineAmong, watchLive } from './live-status';
+import { GROUPS_ENABLED, HIRE_ENABLED } from '@/lib/features';
 import { tileHtml, portraitTile, matches, isVerified, esc, type WorldFilters } from '@/lib/world';
 import { portraitRowHtml } from '@/lib/person';
 import { cityGuide, inPlace, type Shelf } from '@/lib/world-guide';
-import { score, AREA_KM } from '@/lib/territory';
-import { SCORE_ENABLED } from '@/lib/features';
-import { cityPopulation, populationAround } from '@/scripts/territory';
-import type { TerritoryPin } from './world-map';
-import { cityGuideHeader, compact } from '@/lib/city-guide-html';
+import { cityGuideHeader, nowLine, popWords } from '@/lib/city-guide-html';
+import { POP_SHORT, num, type Population } from '@/lib/population';
+import { cityIn, opusPopulation } from '@/scripts/population';
 import { guideFor } from '@/data/city-guides';
 import { initFollowButtons, followState } from '@/scripts/city-follow';
 import { motion, glide } from '@/lib/motion';
@@ -28,6 +26,7 @@ import { placeIndex, suggest, withTowns, norm, type Place, type Suggestion } fro
 import { geoTowns, geoPoint } from '@/scripts/geo-lookup';
 import { fillClocks } from '@/scripts/clock';
 import { kmBetween } from '@/lib/geo-place';
+import { COLLECTIVE, asksForCollective } from '@/lib/collective';
 import { countryName } from '@/data/places';
 import './play-preview';
 import { previewHtml, previewSkeleton, previewError, overlapHtml, nowParts, type OverlapView } from '@/lib/world-preview';
@@ -91,6 +90,7 @@ export async function initWorld(root: HTMLElement) {
   const scrim = $('[data-scrim]');
   const host = $('[data-map]');
   const guide = $('[data-guide]');
+  const collectiveRow = $('[data-collective-row]');
   // The city card (photo, name, score, numbers) is drawn with the guide, then lifted out of it (Bogo 2026-12-03:
   // between the tabs and the results it got in the way). Where the map shows, it stands on the city's own point;
   // in List, or with no map, it sits at the top of the panel in place of the hello.
@@ -151,7 +151,7 @@ export async function initWorld(root: HTMLElement) {
   /** Phones and tablets (the phone shell, 960px and under) draw people as portraits; desktop keeps its tiles. */
   const phone = matchMedia('(max-width: 960px)');
   installImageFallbacks(root);
-  watchLive(() => decorate(root));
+  watchLive(() => { decorate(root); drawNow(); });
 
   let ALL: Listing[] = [];
   let PLACES: Place[] = [];
@@ -165,6 +165,8 @@ export async function initWorld(root: HTMLElement) {
   let active: string | null = null;
   let map: WorldMapApi | null = null;
   let mapFailed = false;
+  /** The Opus Collective card is open on the map (the city's own card steps aside by CSS). */
+  let landmarkOpen = false;
   let camera: Camera | null = null;
   let place: { name: string; lat: number; lng: number } | null = null;
   let reach = 0; // 0 = off, else km around reachAt
@@ -180,7 +182,7 @@ export async function initWorld(root: HTMLElement) {
   // Clean addresses (/musicians, /studios, /organizations, /world/<city>) preset the kind or the city.
   if (root.dataset.city && !params.has('city')) params.set('city', root.dataset.city);
   const t = params.get('type') ?? root.dataset.defaultKind;
-  if (t === 'musician' || t === 'studio' || t === 'organization') f.kinds = [t];
+  if (t === 'musician' || t === 'studio' || (GROUPS_ENABLED && t === 'organization')) f.kinds = [t];
   f.text = params.get('q') ?? '';
   f.specialty = toSpecialty(params.get('specialty') ?? params.get('discipline')); // "discipline" kept for old links
   f.genre = params.get('genre') ?? '';
@@ -195,7 +197,7 @@ export async function initWorld(root: HTMLElement) {
   // was scrolled. Coming back with the browser's Back to the same address puts it all back without the arrival flight
   // (the page is reloaded: World is no-store, so the browser keeps no copy of it). Kept for this tab only.
   const BACK_KEY = 'opus.world.back.v1';
-  type Snap = { href: string; at: number; camera: Camera | null; scroll: Record<string, number>; rows?: Record<string, number> };
+  type Snap = { href: string; at: number; camera: Camera | null; landmark?: boolean; view?: View; scroll: Record<string, number>; rows?: Record<string, number> };
   const SCROLLERS: Record<string, () => Element | null> = {
     panel: () => root.querySelector('[data-panel]'), guide: () => root.querySelector('[data-guide]'),
     results: () => root.querySelector('[data-results]'), page: () => document.scrollingElement,
@@ -217,7 +219,7 @@ export async function initWorld(root: HTMLElement) {
     // Each row of portraits keeps its own horizontal place too (by its shelf, e.g. "spec-producer").
     const rows: Record<string, number> = {};
     root.querySelectorAll<HTMLElement>('.prow[data-prow]').forEach((r) => { if (r.scrollLeft > 0) rows[r.dataset.prow!] = Math.round(r.scrollLeft); });
-    try { sessionStorage.setItem(BACK_KEY, JSON.stringify({ href: here(), at: Date.now(), camera: map?.getCamera() ?? camera, scroll, rows } satisfies Snap)); } catch { /* private mode */ }
+    try { sessionStorage.setItem(BACK_KEY, JSON.stringify({ href: here(), at: Date.now(), camera: map?.getCamera() ?? camera, landmark: landmarkOpen, view, scroll, rows } satisfies Snap)); } catch { /* private mode */ }
   });
   /** Put each list back where it was, once its content is drawn; stops as soon as the member scrolls themselves. */
   function restoreScroll() {
@@ -243,7 +245,7 @@ export async function initWorld(root: HTMLElement) {
     // Keep the address short: the kind is the path, and a known city on its own is /world/<city>.
     const city = place && !f.kinds.length ? ownCity(place) : undefined;
     // A member on their opening screen stays at /world: it is their home, and a reload brings the hello back.
-    const atHome = !!document.querySelector('[data-wh]') && document.documentElement.classList.contains('is-signed-in');
+    const atHome = root.hasAttribute('data-home') && document.documentElement.classList.contains('is-signed-in');
     u.pathname = city && !atHome ? `/world/${citySlug(city.name)}` : KIND_PATH[f.kinds[0] ?? ''];
     u.searchParams.delete('type'); u.searchParams.delete('view'); u.searchParams.delete('enter');
     set('q', f.text); set('specialty', f.specialty || ''); set('genre', f.genre); set('studio', f.studioType || '');
@@ -300,8 +302,8 @@ export async function initWorld(root: HTMLElement) {
   // A member's home (/world) opens centred, as one column: the hello, the search, then the directory (Bogo 2026-11-29).
   // The map is one tap away in the view switch, and a view they pick here is remembered for home on its own.
   // Phones open on the content (people, studios, sessions); the map is one tap away, full screen, and is never the
-  // opening view unless a link asked for it (Bogo 2026-12-12: "mobile World should make that world feel within reach").
-  let view: View = fit((['map', 'split', 'list'] as const).find((v) => v === askedView) ?? (mobile.matches ? 'list' : readPref()[device()]));
+  // opening view unless a link asked for it, or Back returns to it (Bogo 2026-12-12: "mobile World should make that world feel within reach").
+  let view: View = fit((['map', 'split', 'list'] as const).find((v) => v === askedView) ?? (mobile.matches ? restore?.view ?? 'list' : readPref()[device()]));
 
   function setView(v: View, save = true) {
     v = fit(v);
@@ -625,6 +627,8 @@ export async function initWorld(root: HTMLElement) {
       showEmpty('We couldn’t load World.', 'Check your connection and try again.', [{ label: 'Try again', primary: true, run: () => { loaded = false; loadError = false; count.textContent = 'Loading World…'; empty.hidden = true; load(); } }]);
       return;
     }
+    // The Collective in the list: where there is no map to stand on, or when it is what was asked for.
+    collectiveRow.hidden = !(f.text ? asksForCollective(f.text) : view === 'list' && !filterCount() && !f.kinds.length && (!place || (place.name === COLLECTIVE.founded.city && kmBetween(place, COLLECTIVE.founded) < 60)));
     const ls = visible();
     const ids = ls.map((l) => l.id).join(',');
     if (ids !== lastIds || !results.firstElementChild || results.querySelector('.wt--skeleton')) {
@@ -650,7 +654,10 @@ export async function initWorld(root: HTMLElement) {
     const where = inReach() ? `within ${miles()} mi${reachAt!.name !== 'here' ? ` of ${reachAt!.name}` : ''}` : inArea() ? (place ? `near ${place.name}` : 'in this area') : nearPlace() ? `near ${place!.name}` : 'worldwide';
     count.textContent = ALL.length === 0 ? '' : ls.length ? `${tally(ls)} ${where}` : '';
 
-    if (ALL.length === 0) {
+    if (!collectiveRow.hidden && !ls.length && f.text) {
+      // What was asked for is the row above: nothing here says that nothing was found.
+      count.textContent = '';
+    } else if (ALL.length === 0) {
       showEmpty('World is just opening.', 'Members appear here as soon as they publish a profile.', [{ label: 'Create your profile', primary: true, run: () => (location.href = '/sign-up') }]);
     } else if (!ls.length) {
       const anywhere = matching();
@@ -748,7 +755,7 @@ export async function initWorld(root: HTMLElement) {
       guideSig = sig;
       guideShelves = g.shelves;
       const region = ed?.region ?? (known ? [known.city.region, known.city.countryName].filter(Boolean).join(', ') : '');
-      guide.innerHTML = cityGuideHeader(g, { at: place!, region, entry: ed, followId: known?.id })
+      guide.innerHTML = cityGuideHeader(g, { at: place!, region, entry: ed, followId: known?.id, invite: document.documentElement.classList.contains('is-signed-in') })
         + (known ? `<section class="wg__shelf wg__events" data-guide-events="${esc(known.id)}" aria-labelledby="wg-ev" hidden><div class="wg__shead"><h3 id="wg-ev">What’s Happening</h3><a class="wg__all" href="/future?tab=our">All events</a></div><div class="wg-ev" role="list"></div></section>` : '')
         + g.shelves.map((sh, i) => {
           // Phones and tablets: a person shelf is a row of portraits (Bogo 2026-12-14); "See all" only when more than fit.
@@ -772,7 +779,8 @@ export async function initWorld(root: HTMLElement) {
         x.addEventListener('click', () => { cityShut = true; placeCityCard(); });
         cityHead.append(x);
       }
-      void fillScore(sig, place!);
+      cityPids = inPlace(ALL, place!).filter((l) => l.kind === 'musician').map((l) => l.id); cityStudios = g.studios; drawNow();
+      void fillPopulation(sig, place!, known?.id);
       guide.querySelectorAll<HTMLElement>('[data-guide-row]').forEach(swipeRow);
       if (known) loadHappening(known.id);
       void loadCityPins(known?.slug ?? null, place!, sig);
@@ -781,41 +789,21 @@ export async function initWorld(root: HTMLElement) {
     placeCityCard();
     return true;
   }
-  // ---------- Opus score ----------
-  /** The people a city's score counts: published professionals within AREA_KM. Preview samples count only when nobody real is there, and say so. */
-  function scoreMembers(p: { lat: number; lng: number }) {
-    const here = inPlace(ALL, { name: '', ...p }, AREA_KM).filter((l) => l.kind === 'musician');
-    const real = here.filter((l) => !l.isSample).length;
-    return real ? { n: real, sample: false } : { n: here.length, sample: here.length > 0 };
+  // ---------- Opus Population ----------
+  /** Who the card's quiet line counts as online: the people listed here whose dot this viewer already sees. */
+  let cityPids: string[] = [], cityStudios = 0;
+  function drawNow() {
+    const el = cityHead?.querySelector<HTMLElement>('[data-now]');
+    if (el) el.textContent = nowLine({ online: onlineAmong(cityPids), studios: cityStudios });
   }
-  /** The city card's Population: the city itself, inside its own boundary (`cityPeople`), never a sum of the towns around it. */
-  async function fillScore(sig: string, p: { id?: string; kind?: string; name: string; lat: number; lng: number }) {
-    // A suburb or borough from Opus's own list has no reliable match among the towns (no names there): say nothing.
-    const pop = p.kind === 'locality' ? null : await cityPopulation(p.lat, p.lng, !!p.id?.startsWith('g.'));
-    const box = cityHead?.querySelector<HTMLElement>('[data-score-popbox]');
-    if (!pop || !box || sig !== guideSig) return;
-    const el = box.querySelector<HTMLElement>('[data-score-pop]')!;
-    el.textContent = compact(pop);
-    box.title = `${pop.toLocaleString('en-US')} people live in ${p.name} itself, not counting the towns around it. Source: GeoNames and national statistics.`;
-    box.hidden = false;
-  }
-  /** The map's territory: one glow per city with people, by score level. Cities are the points members are listed under. */
-  let territory: TerritoryPin[] = [];
-  async function loadTerritory() {
-    const pts = new Map<string, { lat: number; lng: number; n: number }>();
-    for (const l of ALL) {
-      if (l.kind !== 'musician' || l.onMap === false || !hasPoint(l)) continue;
-      const c = l.metro ?? l.location, k = `${c.lat.toFixed(2)},${c.lng.toFixed(2)}`;
-      const o = pts.get(k); if (o) o.n++; else pts.set(k, { lat: c.lat, lng: c.lng, n: 1 });
-    }
-    const top = [...pts.values()].sort((a, b) => b.n - a.n).slice(0, 300);
-    const out: TerritoryPin[] = [];
-    await Promise.all(top.map(async (c) => {
-      const pop = await populationAround(c.lat, c.lng);
-      const sc = pop ? score(scoreMembers(c).n, pop) : null;
-      if (sc && sc.members) out.push({ lat: c.lat, lng: c.lng, level: sc.level });
-    }));
-    territory = out; map?.setTerritory(territory);
+  async function fillPopulation(sig: string, p: { id?: string; lat: number; lng: number }, id?: string) {
+    const all = await opusPopulation();
+    const box = cityHead?.querySelector<HTMLElement>('[data-pop]');
+    if (!box || sig !== guideSig) return;
+    if (!all) { box.hidden = true; return; }
+    const w = popWords(cityIn(all, { id: id ?? p.id, lat: p.lat, lng: p.lng })?.n ?? 0);
+    box.querySelector('[data-pop-n]')!.textContent = w.n; box.querySelector('[data-pop-l]')!.textContent = w.label; box.querySelector('[data-pop-s]')!.textContent = w.short;
+    box.classList.toggle('is-none', !w.n);
   }
 
   /** Every shelf is one row that runs past the edge (Bogo 2026-11-30). Touch and trackpads swipe it; a mouse gets two quiet arrows. */
@@ -976,6 +964,10 @@ export async function initWorld(root: HTMLElement) {
   const KIND_LABEL: Record<Suggestion['type'], string> = { place: 'Place', specialty: 'Specialty', genre: 'Genre', listing: 'Profile' };
   function closeSuggest() { sug.hidden = true; q.setAttribute('aria-expanded', 'false'); q.removeAttribute('aria-activedescendant'); sugIndex = -1; }
   const townDetail = (t: { region: string; country: string }) => [t.region, countryName(t.country)].filter(Boolean).join(', ');
+  // The same number the city's card says, and none at all until it is known.
+  let pops: Population | null = null;
+  const popLine = (c: { lat: number; lng: number }) => { const x = cityIn(pops, c); return x ? `${POP_SHORT} ${num(x.n)}` : ''; };
+  q.addEventListener('focus', () => { void opusPopulation().then((v) => { pops = v; }); });
   function openSuggest() {
     const typed = q.value;
     drawSuggest(loaded ? suggest(typed, ALL, PLACES) : []);
@@ -992,7 +984,7 @@ export async function initWorld(root: HTMLElement) {
     sugItems = items;
     if (!sugItems.length) { closeSuggest(); return; }
     sug.innerHTML = sugItems.map((s, i) => {
-      const detail = s.type === 'place' ? `${s.detail}${s.count ? ` · ${s.count} on Opus` : ''}` : s.type === 'listing' ? s.detail : `${s.count} on Opus`;
+      const detail = s.type === 'place' ? [s.detail, popLine(s)].filter(Boolean).join(' · ') : s.type === 'listing' ? s.detail : `${s.count} on Opus`;
       return `<li id="w-sg-${i}" role="option" aria-selected="false" data-i="${i}"><span class="wp__sg-ic">${ICON[s.type]}</span><span class="wp__sg-tx"><b>${esc(s.label)}</b><small>${esc(detail)}</small></span><em${s.type === 'place' ? ` data-clock="time" data-at="${s.lat},${s.lng}"` : ''}>${KIND_LABEL[s.type]}</em></li>`;
     }).join('');
     void fillClocks(sug);
@@ -1055,6 +1047,7 @@ export async function initWorld(root: HTMLElement) {
   // same choice filters to members near the city, and the map picks it up when you switch back.
   function goPlace(p: { name: string; lat: number; lng: number }, openSheet = true) {
     rememberTown(p);
+    map?.landmark.close();
     place = p; inView = true; guideOff = false; reach = 0; reachAt = null; radiusOpen = false;
     // The sheet opens first, so the camera frames the city in the map that stays visible above it.
     if (openSheet && mobile.matches && view === 'map') setSheet('half');
@@ -1188,6 +1181,7 @@ export async function initWorld(root: HTMLElement) {
     const l = byId.get(id);
     if (!previewId) returnFocus = (document.activeElement as HTMLElement | null) ?? null;
     const wasOpen = !!previewId && pv.classList.contains('is-open');
+    map?.landmark.close();
     previewId = id;
     placePreview();
     // A feature hint never sits on top of a profile: put away any that is showing (it comes back another time).
@@ -1796,7 +1790,7 @@ export async function initWorld(root: HTMLElement) {
             if (view === 'map' && !mobile.matches) { root.setAttribute('data-results-open', ''); }
             if (sheetActive()) setSheet('half');
           },
-        }, { padBottom: sheetActive() ? peekPx() : 0, inset: mapInset, camera, pad: hand?.pad });
+        }, { padBottom: sheetActive() ? peekPx() : 0, inset: mapInset, camera, pad: hand?.pad, landmark: { onToggle: (on) => { landmarkOpen = on; root.toggleAttribute('data-landmark', on); if (on && previewId) closePreview(); } } });
         if ((view as View) === 'list') { m.destroy(); return; } // switched to List while the map loaded
         map = m;
         root.classList.add('is-ready');
@@ -1804,9 +1798,9 @@ export async function initWorld(root: HTMLElement) {
         if (place) map.setPlace(place);
         placeCityCard(); map.setCityPins(cityPinRows);
         if (active) map.setActive(active);
+        if (restore?.landmark) { const m0 = map; requestAnimationFrame(() => m0.landmark.open()); }
         map.setParties(partyPins);
         cityLive();
-        map.setTerritory(territory);
         render(false);
         // If the visitor already answered while the map loaded, don't make them wait for the handoff frame to fade.
         if (hand) { if (flyOnBoot) void settleHandoff(m); else await settleHandoff(m); }
@@ -1832,12 +1826,12 @@ export async function initWorld(root: HTMLElement) {
     return booting;
   }
   // Left without a reload (src/scripts/soft-nav.ts): the map and its drawing context are given back.
-  addEventListener('opus:going', () => { try { map?.destroy(); } catch { /* already gone */ } map = null; }, { once: true });
+  addEventListener('opus:going', () => { if (map) camera = map.getCamera(); /* where Back returns to */ try { map?.destroy(); } catch { /* already gone */ } map = null; }, { once: true });
   /** List view: remember the camera, then free the map entirely. */
   function suspendMap() {
     if (!map) return;
     camera = map.getCamera();
-    map.destroy(); map = null;
+    map.destroy(); map = null; landmarkOpen = false; root.removeAttribute('data-landmark');
     root.classList.remove('is-ready');
   }
 
@@ -1863,7 +1857,6 @@ export async function initWorld(root: HTMLElement) {
       $('[data-stats]').hidden = ALL.length === 0;
       $('[data-sample-note]').hidden = !d.includesSample;
       loadError = false;
-      if (SCORE_ENABLED) void loadTerritory();
     } catch (err) {
       console.error('Could not load World', err);
       loadError = true;

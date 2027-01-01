@@ -36,10 +36,17 @@ export function status(form: HTMLFormElement, msg: string, kind: 'ok' | 'error' 
   if (!box) return;
   box.className = `form-status notice notice--${kind}`;
   box.textContent = msg;
+  if (kind === 'error' && msg.startsWith('Publish your profile')) {
+    const a = document.createElement('a');
+    a.className = 'link'; a.href = '/start'; a.textContent = 'Finish your profile';
+    box.append(' ', a);
+  }
   box.setAttribute('role', kind === 'error' ? 'alert' : 'status');
 }
 
 export function bindForm(form: HTMLFormElement, opts: FormOptions) {
+  if (form.dataset.wired !== undefined) return; // a page script that runs twice must not send twice
+  form.dataset.wired = '';
   const btn = form.querySelector<HTMLButtonElement>('button[type="submit"]');
   const label = btn?.textContent ?? '';
   let busy = false;
@@ -80,11 +87,12 @@ export function bindForm(form: HTMLFormElement, opts: FormOptions) {
       await opts.onSuccess(data);
       ok = true;
     } catch {
-      status(form, 'We couldn’t reach Opus. Check your connection and try again.', 'error');
+      status(form, 'Couldn’t reach Opus. Check your connection.', 'error');
       if (btn) { btn.style.minWidth = btn.offsetWidth + 'px'; btn.textContent = 'Try again'; btn.setAttribute('data-failed', ''); }
     } finally {
       nav?.removeEventListener('navigate', leaving);
       if (!going) { busy = false; btn?.removeAttribute('data-busy'); btn?.removeAttribute('aria-busy'); if (ok && opts.done) inline(btn, opts.done); }
     }
   });
+  if (form.dataset.early !== undefined) { delete form.dataset.early; form.requestSubmit(); } // sent before this was here (AuthFrame.astro)
 }

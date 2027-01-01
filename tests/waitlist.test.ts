@@ -37,8 +37,10 @@ test('the answer is the same shape for a new and a listed address at the handler
   try {
     const bad1 = await post({ WAITLIST }, { name: 'X', email: 'nope', consent: true });
     await post({ WAITLIST }, { name: 'X', email: 'w@test.local', consent: true });
-    const bad2 = await post({ WAITLIST }, { name: '', email: 'w@test.local', consent: true });
+    const bad2 = await post({ WAITLIST }, { email: 'w@test.local', consent: false });
+    const noName = await post({ WAITLIST }, { email: 'n@test.local', consent: true }); // a name is welcome, never needed (2026-12-25)
     assert.equal(bad1.status, 400);
     assert.equal(bad2.status, 400);
+    assert.equal(noName.status, 200);
   } finally { globalThis.fetch = realFetch; }
 });

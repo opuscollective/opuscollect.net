@@ -48,6 +48,7 @@ export async function sendMail(env: Env, m: Mail): Promise<EmailResult> {
   }
   if (env.RESEND_API_KEY) {
     const r = await fetch('https://api.resend.com/emails', {
+      signal: AbortSignal.timeout(10_000),
       method: 'POST',
       headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
       body: JSON.stringify({ from, to: [m.to], subject: m.subject, html, text }),

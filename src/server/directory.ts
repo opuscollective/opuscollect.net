@@ -13,7 +13,7 @@ import { proofLine, sinceIndex } from './page-config';
 import { hasInWorld, hasTable } from './schema';
 import { narrowed } from './identity';
 import { maySee, type VisKey } from '@/lib/profile-identity';
-import { HIRE_ENABLED } from '@/lib/features';
+import { GROUPS_ENABLED, HIRE_ENABLED } from '@/lib/features';
 import { MIN_LOCALITY_GROUP } from '@/data/places';
 import type { MusicianListing, StudioListing, OrganizationListing, Listing, StudioType, StudioVerification, GeoPoint, LocationVisibility } from '@/types/directory';
 import { money } from '@/lib/booking-time';
@@ -37,7 +37,8 @@ const PLACE_SELECT = `pl.kind AS p_kind, pl.name AS p_name, pl.region AS p_regio
  */
 export function publicPlace(r: PlaceCols, showOnMap: boolean): { location: GeoPoint; metro?: { name: string; lat: number; lng: number }; onMap: boolean } {
   const vis = r.location_visibility ?? 'city';
-  if (vis === 'hidden') return { location: { city: '', country: '', lat: 0, lng: 0, precision: 'hidden' }, onMap: false };
+  // Someone who never said where they are reads exactly like someone who keeps it to themselves.
+  if (vis === 'hidden' || !r.p_name) return { location: { city: '', country: '', lat: 0, lng: 0, precision: 'hidden' }, onMap: false };
   if (vis === 'region') {
     return { location: { city: '', region: r.m_region ?? undefined, country: r.p_country, countryName: r.p_country_name, lat: 0, lng: 0, precision: 'region' }, onMap: false };
   }
@@ -101,14 +102,14 @@ interface Row extends PlaceCols {
 
 const firstAchievement = (s: string) => { try { const a = JSON.parse(s) as unknown[]; return typeof a[0] === 'string' ? a[0].slice(0, 120) : undefined; } catch { return undefined; } };
 
-/** Published musicians. Pass onlyId to load one (the counts that protect small suburbs still use everyone). */
+/** Published musicians, wherever they are (no city is an answer too). Pass onlyId to load one (the counts that protect small suburbs still use everyone). */
 export async function publicMusicians(db: D1Database, onlyId?: string, hide?: Set<string>): Promise<MusicianListing[]> {
   // Members who turned off "Show me in World" keep their page but are not listed, mapped or counted.
   const listed = (await hasInWorld(db)) ? 'AND in_world = 1' : '';
   const confirmed = await confirmedOwner(db, 'profiles.owner_user_id');
   const { results } = await db.prepare(`
     WITH pub AS (
-      SELECT * FROM profiles WHERE status = 'published' AND kind = 'musician' AND place_id IS NOT NULL ${listed} ${confirmed}
+      SELECT * FROM profiles WHERE status = 'published' AND kind = 'musician' ${listed} ${confirmed}
     ),
     counts AS (SELECT place_id, COUNT(*) AS n FROM pub WHERE location_visibility = 'city' GROUP BY place_id)
     SELECT pub.id, pub.owner_user_id, pub.handle, pub.display_name, pub.primary_specialty, pub.verification, pub.photo_key, pub.updated_at, pub.show_on_map,
@@ -126,8 +127,8 @@ export async function publicMusicians(db: D1Database, onlyId?: string, hide?: Se
       (SELECT group_concat(genre, '|') FROM profile_genres g WHERE g.profile_id = pub.id) AS genres,
       ${PLACE_SELECT}
     FROM pub
-    JOIN places pl ON pl.id = pub.place_id
-    JOIN places m ON m.id = pl.metro_id
+    LEFT JOIN places pl ON pl.id = pub.place_id
+    LEFT JOIN places m ON m.id = pl.metro_id
     LEFT JOIN counts ON counts.place_id = pub.place_id
     ${onlyId ? 'WHERE pub.id = ?1' : ''}
     ORDER BY pub.updated_at DESC
@@ -260,12 +261,12 @@ export async function withProof(env: Env, people: MusicianListing[]): Promise<Mu
 /** Everything World lists. Pass the viewer so people they blocked, or who blocked them, are left out of lists and counts. */
 export async function directory(env: Env, viewerId?: string | null): Promise<{ listings: Listing[]; includesSample: boolean }> {
   const hide = await hiddenOwners(env, viewerId);
-  const [musicians, studios, clans] = await Promise.all([publicMusicians(env.DB, undefined, hide).then((m) => withProof(env, m)), publicStudios(env.DB, undefined, hide), publicClans(env.DB, undefined, sampleAllowed(env)).catch(() => [])]);
+  const [musicians, studios, clans] = await Promise.all([publicMusicians(env.DB, undefined, hide).then((m) => withProof(env, m)), publicStudios(env.DB, undefined, hide), GROUPS_ENABLED ? publicClans(env.DB, undefined, sampleAllowed(env)).catch(() => []) : []]);
   const real: Listing[] = [...musicians, ...studios, ...clans];
   // Sample listings are only ever added outside production, and each one is labeled "Sample".
   if (env.SHOW_SAMPLE_DATA === '1' && env.SITE_ENV !== 'production') {
     const { SAMPLE_LISTINGS } = await import('@/data/sample-world');
-    return { listings: [...real, ...SAMPLE_LISTINGS], includesSample: true };
+    return { listings: [...real, ...SAMPLE_LISTINGS.filter((l) => GROUPS_ENABLED || l.kind !== 'organization')], includesSample: true };
   }
   return { listings: real, includesSample: false };
 }

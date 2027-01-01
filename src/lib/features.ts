@@ -31,13 +31,6 @@ export const EMAIL_CONFIRM_REQUIRED = true;
 export const EMAIL_SENDING = false;
 
 /**
- * The Opus score (the share of a city that is on Opus, its bar, its milestone line and the glow on the map) is OFF
- * (Bogo 2026-12-04: "abandon the Opus score for now", it wasn't playing a part). The rules and tests stay in
- * src/lib/territory.ts; the city card shows People, Studios and Population only.
- */
-export const SCORE_ENABLED = false;
-
-/**
  * Happening is OFF (Bogo 2026-12-04: not enough events yet to build it on; "we build that up whenever stuff starts
  * to pop up"). The side bar item, World's links and the screen are not drawn and /world/happening goes to World.
  * The component, the feed and /api/happening stay, and the map's event and session pins still read that feed.
@@ -110,6 +103,15 @@ export const PRIVATE_EARLY_ACCESS = true;
  * Rules: src/lib/private-access.ts `publicProfileRequest`; enforced in src/server/private-gate.ts.
  */
 export const PUBLIC_PROFILE_LINKS = false;
+
+/**
+ * GROUPS (Bogo 2026-12-31: "Temporarily remove Groups... Do not permanently delete the feature"). Off for early access:
+ * no Groups in World, search, setup, profiles or navigation, and no way to start one (`/clans`, `/organizations` and
+ * `/clans/new` lead to World, creating one through the API answers 404). Kept and untouched: every table and row, group
+ * messaging, permissions, invitations already sent, and a group's own page for the people who are in it, so nobody is
+ * ever stuck inside something they can no longer reach. They come back as Organizations; docs/opus-collective.md.
+ */
+export const GROUPS_ENABLED = false;
 
 /** Achievements a member typed about themselves (Bogo 2026-12-19: recognition is deferred, no self-awarded distinctions). The data is kept; nothing draws it. */
 export const SELF_ACHIEVEMENTS_SHOWN = false;

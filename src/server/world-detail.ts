@@ -4,7 +4,7 @@
  * queries as /api/world, so a preview can never reveal more than the directory does.
  * Never selects private fields (studio address, email, owner).
  */
-import { SELF_ACHIEVEMENTS_SHOWN } from '@/lib/features';
+import { GROUPS_ENABLED, SELF_ACHIEVEMENTS_SHOWN } from '@/lib/features';
 import { SOCIALS } from '@/data/socials';
 import { connectionCount } from './messages';
 import type { Listing, LocationVisibility } from '@/types/directory';
@@ -135,7 +135,7 @@ async function realDetail(env: Env, l: Listing, viewerId?: string | null): Promi
       tagline: page.tagline || undefined,
       song: song[0] ? { id: song[0].id, title: song[0].title, url: song[0].url, artwork: song[0].artwork || null, ups: song[0].ups } : undefined,
       workedWith: seen.size && can('collaborators') ? { n: seen.size, people: [...seen.values()].slice(0, 6) } : undefined,
-      groups: can('orgs') ? groups.slice(0, 4).map((g) => ({ name: g.clan.name, href: g.clan.href, photo: g.clan.photo ?? null })) : undefined,
+      groups: GROUPS_ENABLED && can('orgs') ? groups.slice(0, 4).map((g) => ({ name: g.clan.name, href: g.clan.href, photo: g.clan.photo ?? null })) : undefined,
       // The count is the member's to show: with Connections kept to themselves nobody else is sent it.
       connections: can('connections') ? await connectionCount(db, r.owner_user_id).catch(() => undefined) : undefined,
       // Their own card: nobody connects with themselves. The owner edits, or opens the page everyone else sees.
@@ -147,6 +147,7 @@ async function realDetail(env: Env, l: Listing, viewerId?: string | null): Promi
     };
   }
   if (l.kind === 'organization') {
+    if (!GROUPS_ENABLED) return null;
     // Clan: its accepted members and their roles. Open spots and invitations never leave the server.
     const members = await roster(db, { id: l.id, ownerUserId: r.owner_user_id }).catch(() => []);
     return {
@@ -218,7 +219,7 @@ export async function worldDetail(env: Env, id: string, viewerId?: string | null
     if (env.SHOW_SAMPLE_DATA !== '1' || env.SITE_ENV === 'production') return null;
     const { SAMPLE_LISTINGS } = await import('@/data/sample-world');
     const l = SAMPLE_LISTINGS.find((x) => x.id === id);
-    return l ? { listing: l, detail: sampleDetail(l) } : null;
+    return l && (GROUPS_ENABLED || l.kind !== 'organization') ? { listing: l, detail: sampleDetail(l) } : null;
   }
   const hide = await hiddenOwners(env, viewerId);
   const [m, s, c] = await Promise.all([publicMusicians(env.DB, id, hide), publicStudios(env.DB, id, hide), publicClans(env.DB, id, sampleAllowed(env)).catch(() => [])]);

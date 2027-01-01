@@ -1,27 +1,16 @@
 ---
 /**
- * The member's hello at the top of World on /world (Bogo 2026-11-29, final of three tries that evening: CENTRED,
- * "the centered directory and everything"). Home opens as one centred column (World's List view, see `atHomeView`
- * in world-page.ts): the mark, a hello by time of day with their name, "See what's happening in <city>" (opens the
- * Happening pop-up), then World's own search bar, larger, which sticks to the top while scrolling: ONE search for
- * everything, never a second bar. Then what's on (`[data-wh-on]`), people to meet (`[data-wh-people]`), the city and
- * the directory. The map is one tap away in the view switch (Split or Map), and that choice is remembered for home.
- * Shown to signed-in members only (html.is-signed-in).
+ * The people rows of a member's own World: New in <city> (with Wave) and People to meet. Real members only.
+ * The hello that used to open the panel is gone (Bogo 2026-12-31): World is search first, and the rows below
+ * sit under the one search bar.
  */
-import OpusMark from '../ui/OpusMark.astro';
 ---
-<div class="wh" data-wh>
-  <span class="wh__mark"><OpusMark size={26} /></span>
-  <h2 class="wh__hi" data-wh-hi>&nbsp;</h2>
-  <button type="button" class="wh__go" data-open-happening data-wh-go>See what’s happening</button>
-</div>
+
 
 <script>
-  import type { HapRow } from '@/server/happening';
-  import { hapCard, personCard } from '@/scripts/hap-card';
+  import { personCard } from '@/scripts/hap-card';
   import { decorate, watchLive } from '@/scripts/live-status';
   import type { PersonCard } from '@/server/people';
-  import { welcomeBack } from '@/lib/greeting';
   import { portraitHtml } from '@/lib/person';
   import { esc } from '@/lib/html';
   import { glide } from '@/lib/motion';
@@ -76,11 +65,7 @@ import OpusMark from '../ui/OpusMark.astro';
     row.addEventListener('scroll', sync, { passive: true }); new ResizeObserver(sync).observe(row);
     void prev; void next; sync();
   }
-  const wh = document.querySelector<HTMLElement>('[data-wh]');
-  if (wh && document.cookie.split('; ').includes('opus_in=1')) {
-    const on = document.querySelector<HTMLElement>('[data-wh-on]');
-    // The row steps aside while the member is searching.
-    document.querySelector<HTMLInputElement>('[data-world] [data-q]')?.addEventListener('input', (e) => on?.classList.toggle('is-searching', !!(e.currentTarget as HTMLInputElement).value.trim()));
+  if (document.querySelector('[data-world][data-home]') && document.cookie.split('; ').includes('opus_in=1')) {
     // People to meet: real members, each with the real reason they are suggested (same city, mutuals, a shared genre).
     fetch('/api/suggestions', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((d: { city?: string; fresh?: PersonCard[]; people?: PersonCard[] } | null) => {
       // New in your city: members who joined in the last 30 days, with their main specialty only.
@@ -113,39 +98,13 @@ import OpusMark from '../ui/OpusMark.astro';
       dispatchEvent(new Event('opus:prow-ready'));
     });
     watchLive(() => decorate(document.querySelector('[data-world]') ?? document));
-    const hi = wh.querySelector<HTMLElement>('[data-wh-hi]')!;
-    hi.textContent = welcomeBack();
-    fetch('/api/travel', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((t: { signedIn?: boolean; name?: string; home?: { name: string | null } | null; away?: { name: string | null } | null } | null) => {
-      if (!t?.signedIn) return;
-      hi.textContent = welcomeBack(t.name);
-      const city = t.away?.name ?? t.home?.name;
-      if (city) wh.querySelector('[data-wh-go]')!.textContent = `See what’s happening in ${city}`;
-    });
-    fetch('/api/happening', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((f: { city: { name: string } | null; local: HapRow[]; global: HapRow[] } | null) => {
-      if (!f) return;
-      const t = Date.now(), soon = (r: HapRow) => r.when === 'new' || !!r.live || r.at > t - 3 * 3_600_000;
-      const local = f.local.filter(soon);
-      // Never a half-empty row: one wide card, or two, or four.
-      let rows = (local.length ? local : f.global.filter(soon)).slice(0, 4);
-      if (rows.length === 3) rows = rows.slice(0, 2);
-      if (!rows.length || !on) return;
-      on.querySelector('[data-wh-label]')!.textContent = local.length && f.city ? f.city.name : 'Global';
-      const row = on.querySelector<HTMLElement>('[data-wh-row]')!;
-      row.dataset.n = String(rows.length); row.replaceChildren(...rows.map((r) => hapCard(r, t))); decorate(on);
-      on.hidden = false;
-    });
   }
 </script>
 
 <style is:global>
-  .wh, .wh__on { display: none; }
-  .is-signed-in .wh { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 34px 16px 12px; color: var(--text); }
-  .wh__mark { color: var(--text); }
-  .wh__hi { margin: 14px 0 0; font-size: clamp(28px, 2.6vw, 38px); font-weight: var(--fw-title); letter-spacing: -0.035em; line-height: 1.08; }
-  .wh__go { margin-top: 8px; padding: 0; border: 0; background: none; font: inherit; font-size: 16px; color: var(--text-3); cursor: pointer; text-align: center; text-decoration: none; font-weight: var(--fw-ui); }
-  .wh__go:hover { color: var(--text); }
-  .wh__go:focus-visible, .wh__label button:focus-visible { outline: var(--focus-ring); outline-offset: 3px; border-radius: 6px; }
-  /* One search for everything: World's own bar, larger under the hello. */
+  .wh__on { display: none; }
+  .wh__label button:focus-visible { outline: var(--focus-ring); outline-offset: 3px; border-radius: 6px; }
+  /* One search for everything, the first thing in the panel. */
   .is-signed-in .world[data-home] .wp__search { height: 52px; padding: 0 6px 0 16px; border-radius: 14px; gap: 12px; }
   .is-signed-in .world[data-home] .wp__search input { font-size: 16px; }
   .is-signed-in .world[data-home] .wp__head { gap: 10px; padding: 10px 16px 8px; }
@@ -166,8 +125,8 @@ import OpusMark from '../ui/OpusMark.astro';
   .wh__row[data-n='1'] .hapc__body { padding: 14px 18px; gap: 4px; }
   .wh__row[data-n='1'] .hapc__body b { font-size: 17px; }
 
-  /* Beside the map (the default, Bogo 2026-11-29): the hello is centred in the panel's own width, the whole panel
-     scrolls as one from the hello down, and the one search bar stays at the top. The map side is untouched. */
+  /* Beside the map (the default, Bogo 2026-11-29): the whole panel
+     scrolls as one, and the one search bar stays at the top. The map side is untouched. */
   @media (min-width: 961px) {
     .is-signed-in .world[data-home][data-view='split'] .world__panel { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
     .is-signed-in .world[data-home][data-view='split'] :is(.wp__results, .wg) { flex: none; overflow: visible; }
@@ -177,12 +136,8 @@ import OpusMark from '../ui/OpusMark.astro';
     .is-signed-in .world[data-home][data-view='split'] .wp__head > [hidden] { display: none; }
     .is-signed-in .world[data-home][data-view='split'] .wp__search { position: sticky; top: 10px; z-index: 5; flex: none; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-strong), 0 10px 26px -14px rgb(0 0 0 / 0.3); }
 
-    /* List view, if the member picks it: one calm centred column. The hello, then the one search bar, which stays at the top as
+    /* List view, if the member picks it: one calm centred column. The one search bar stays at the top as
        the page scrolls down through what's on, people to meet, the city and the directory. */
-    .is-signed-in .world[data-home][data-view='list'] .wh { align-items: center; text-align: center; padding: clamp(56px, 16vh, 150px) 24px 6px; }
-    .is-signed-in .world[data-home][data-view='list'] .wh__mark svg { width: 34px; height: auto; }
-    .is-signed-in .world[data-home][data-view='list'] .wh__hi { font-size: clamp(34px, 4.2vw, 46px); margin-top: 18px; }
-    .is-signed-in .world[data-home][data-view='list'] .wh__go { font-size: 17px; margin-top: 10px; }
     /* One search bar: the head dissolves into the column so the search alone stays at the top while the rest scrolls. */
     .is-signed-in .world[data-home][data-view='list'] .wp__head { display: contents; }
     .is-signed-in .world[data-home][data-view='list'] .wp__head > * { width: min(760px, 100% - 64px); margin-inline: auto; margin-top: 12px; }
@@ -197,10 +152,7 @@ import OpusMark from '../ui/OpusMark.astro';
     .is-signed-in .world[data-home][data-view='list'] :is(.wg, .wp__results, .wp__bar, .wp__empty, .wp__foot) { width: min(980px, 100% - 64px); }
     .is-signed-in .world[data-home][data-view='list'] .wg { margin-top: 28px; }
   }
-  /* Phones are already one column: the hello is simply centred. */
-  @media (max-width: 960px) {
-    .is-signed-in .world[data-home] .wh { align-items: center; text-align: center; padding: 34px 16px 8px; }
-  }
+
 
   /* ---------- People rows: big circles you swipe through (Bogo 2026-11-29) ----------
      Not four squeezed into the panel: each circle is large enough to read the picture, the row runs past the edge,

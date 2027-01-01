@@ -3,6 +3,7 @@ import { FIRST_STEPS_ID, firstSteps, type FirstStep } from '@/lib/first-steps';
 import { cleanSeen } from '@/lib/guide';
 import { DEMOS_ENABLED } from '@/lib/demos';
 import { isMusicSpecialty } from '@/data/specialties';
+import { artistLinkOn } from './connected';
 import { demosOn, getIntent } from './next-steps';
 import type { SessionUser } from './session';
 
@@ -27,5 +28,5 @@ export async function firstStepsFor(env: Env, user: SessionUser, t = Date.now())
        AND (s.host_user_id = ?1 OR EXISTS (SELECT 1 FROM open_session_joins j WHERE j.session_id = s.id AND j.user_id = ?1 AND j.status = 'accepted'))`, user.id, t),
     getIntent(env, user.id),
   ]);
-  return firstSteps({ live: true, music: isMusicSpecialty(p.spec), sounds, city: p.city ?? '', works, soundCount, photos, accepted, asked, sessions }, intent?.key);
+  return firstSteps({ live: true, music: isMusicSpecialty(p.spec), releases: artistLinkOn(env), sounds, city: p.city ?? '', works, soundCount, photos, accepted, asked, sessions }, intent?.key);
 }

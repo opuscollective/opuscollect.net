@@ -1,0 +1,160 @@
+/* Joining Opus (pages/start.astro): the planet of sign-in, carried on. The material (fields, buttons, type) is `.auk` in
+   auth.css; this is the place. Everything a stage asks for stands in the first screen, and nothing is boxed. */
+html:has([data-setup]) { --rail-w: 0px !important; background: #0d0d0f; }
+html[data-theme='light']:has([data-setup]) { background: #f1f1f3; }
+html:has([data-setup]) :is(.rail, .mtop, .hdr, .sb-shade, .skip-rail) { display: none !important; }
+html:has([data-setup]) body::before, html:has([data-setup]) body::after { content: none !important; }
+html:has([data-setup]) :is(body, #main) { padding: 0 !important; margin: 0; background: none; }
+
+.ob { --title: 2.75rem; --face: 116px; --top: clamp(64px, 13svh, 148px); position: relative; isolation: isolate; min-height: 100vh; min-height: 100svh; overflow: hidden; overflow: clip; background: var(--sky); box-sizing: border-box; padding: var(--top) max(24px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom) + 16px) max(24px, env(safe-area-inset-left)); }
+.ob__body { position: relative; z-index: 2; width: 100%; max-width: 392px; margin: 0 auto; text-align: center; }
+.ob__s { display: flex; flex-direction: column; align-items: stretch; margin: 0; }
+:is(.auk, #_ #_) .ob__s .au__t { text-align: center; margin-inline: -56px; }
+.ob__s :focus-visible { outline-offset: 3px; }
+.ob__s h1:focus { outline: none; }
+.ob__s .au__lead { overflow-wrap: anywhere; }
+
+/* ── The planet ── */
+.ob__sky { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.ob__sky canvas { position: absolute; left: 0; display: block; opacity: 0; transition: opacity 700ms ease; }
+.ob__sky canvas.is-on { opacity: 1; }
+.ob__still { --d: max(1140px, 152vw); position: absolute; width: var(--d); aspect-ratio: 1; left: 50%; margin-left: calc(var(--d) / -2); top: 66svh; transition: opacity 700ms ease; }
+.ob__still i { position: absolute; left: 0; top: -16%; width: 100%; height: 56%; background: url(/images/earth/auth-low-dark.webp) center / 100% 100% no-repeat; }
+[data-theme='light'] .ob__still i { background-image: url(/images/earth/auth-low-light.webp); }
+.ob__still:has(+ .is-on) { opacity: 0; }
+/* Words over the planet: the sky comes up from below when the planet is close. */
+.ob__veil { position: absolute; inset: 0; opacity: 0; transition: opacity 900ms ease; background: linear-gradient(180deg, transparent 30%, color-mix(in srgb, var(--veil) 62%, transparent) 50%, var(--veil) 92%); --veil: #0d0d0f; }
+[data-theme='light'] .ob__veil { --veil: #ededf0; }
+.ob[data-at='city'] .ob__veil { opacity: 1; }
+.ob__pins { position: absolute; inset: 0; }
+.ob__pin { position: absolute; left: 0; top: 0; width: 0; height: 0; transform: translate(50vw, 30svh); opacity: 0; }
+.ob__pin > * { position: absolute; translate: -50% -50%; transition: opacity 500ms ease, scale 900ms var(--e); }
+/* Birmingham, where Opus began: the landmark's own plate, standing over its city. */
+.ob__pin--home { --lmk: 30px; z-index: 1; } .ob__pin--home > .lmk { translate: -50% calc(-100% - 11px); }
+.ob:not([data-at='welcome']) .ob__pin--home > *, .ob:not([data-at='welcome']) .ob__dot { opacity: 0; }
+.ob__glow { width: 7px; height: 7px; border-radius: 50%; background: var(--text); box-shadow: 0 0 14px 3px color-mix(in srgb, var(--text) 40%, transparent); opacity: 0; scale: .4; }
+.ob.has-city .ob__glow { opacity: 1; scale: 1; }
+/* The city's own light, spreading out from under their picture. White in both themes: it is light. */
+.ob__halo { width: min(560px, 96vw); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 255, 255, .42), rgba(255, 255, 255, .16) 34%, rgba(255, 255, 255, .04) 66%, transparent); opacity: 0; scale: .2; }
+[data-theme='light'] .ob__halo { background: radial-gradient(closest-side, #fff, rgba(255, 255, 255, .7) 34%, rgba(255, 255, 255, .2) 66%, transparent); }
+.ob.is-lit .ob__halo { opacity: 1; scale: 1; transition-duration: 900ms, 1500ms; }
+.ob__pin .ob__face { --face: 84px; opacity: 0; scale: .7; }
+.ob[data-at='city'].is-lit .ob__pin .ob__face { opacity: 1; scale: 1; }
+/* No canvas (no WebGL, data saving): the city still has their picture over its name. */
+.ob.is-flat[data-at='city'] .ob__pin--me { opacity: 1; }
+.ob.is-flat[data-at='city'] .ob__still { opacity: .5; }
+.ob__dot { width: 3px; height: 3px; border-radius: 50%; background: var(--text); box-shadow: 0 0 6px 1px color-mix(in srgb, var(--text) 45%, transparent); }
+
+/* ── The two quiet ways: back, and out ── */
+.ob__bar { position: absolute; z-index: 4; inset: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) auto max(12px, env(safe-area-inset-left)); display: flex; justify-content: space-between; pointer-events: none; }
+:is(.auk, #_ #_) .ob__b { pointer-events: auto; display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0; border: 0; border-radius: 22px; background: none; color: var(--text-2); font: inherit; font-size: .9375rem; text-decoration: none; cursor: pointer; }
+:is(.auk, #_ #_) .ob__b--w { margin-left: auto; padding-inline: 12px; }
+@media (hover: hover) { :is(.auk, #_ #_) .ob__b:hover { color: var(--text); } }
+.ob__b:focus-visible { outline: var(--focus-ring); }
+
+/* ── Who ── */
+.ob__face { display: grid; place-items: center; box-sizing: border-box; width: var(--face); height: var(--face); border-radius: 50%; overflow: hidden; background: color-mix(in srgb, var(--pane-solid) 92%, var(--text)) center / cover no-repeat; color: var(--text-3); box-shadow: var(--rim); }
+.ob__face svg { width: 46%; height: auto; }
+.ob__face.has-photo > * { display: none; }
+.ob__photo { position: relative; align-self: center; margin: 30px 0 4px; cursor: pointer; border-radius: 50%; }
+.ob__photo input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 0; }
+.ob__photo:focus-within { outline: var(--focus-ring); outline-offset: 4px; }
+.ob__plus { position: absolute; right: 2px; bottom: 2px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--go); color: var(--go-on); box-shadow: 0 0 0 4px var(--pane-solid); pointer-events: none; transition: transform var(--hov) var(--e); }
+@media (hover: hover) { .ob__photo:hover .ob__plus { transform: scale(1.06); } }
+.ob__fields { display: grid; gap: var(--gap); margin-top: 24px; }
+.ob__fields .field, .ob__find { position: relative; margin: 0; }
+:is(.auk, #_ #_) .ob__at .input.input { padding-inline: calc(var(--pad) + 18px) 52px; }
+.ob__at::before { content: '@'; position: absolute; z-index: 1; left: var(--pad); top: 0; line-height: var(--h); font-size: 1.0625rem; color: var(--text-3); }
+.ob__ok { position: absolute; right: 20px; top: 50%; width: 18px; height: 18px; margin-top: -9px; }
+.ob__ok.is-ok { background: var(--text); -webkit-mask: var(--tick) center / contain no-repeat; mask: var(--tick) center / contain no-repeat; --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.500 10 17.500 19.500 7'/%3E%3C/svg%3E"); }
+.ob__ok.is-on { border-radius: 50%; background: conic-gradient(from 90deg, transparent 12%, var(--text-3)); -webkit-mask: radial-gradient(closest-side, transparent 78%, #000 83%); mask: radial-gradient(closest-side, transparent 78%, #000 83%); animation: spin .8s linear infinite; }
+/* One line that is always there, so nothing moves when it has something to say. */
+.ob__say { margin: 0; min-height: 38px; box-sizing: border-box; padding: 7px 4px 12px; font-size: .8125rem; line-height: 1.45; color: var(--text-2); text-wrap: balance; }
+.ob__say.is-bad { color: var(--danger); }
+.ob__say button { position: relative; padding: 0; border: 0; background: none; font: inherit; font-weight: 500; color: var(--text); cursor: pointer; }
+.ob__say button::after { content: ''; position: absolute; inset: -13px -10px; }
+:is(.auk, #_ #_) .ob__s .btn-app:not(.au__go) { width: 100%; }
+
+/* ── What ── */
+.ob__find { margin-top: 26px; }
+.ob__mine { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 16px 0 0; padding: 0; list-style: none; }
+.ob__mine li { display: inline-flex; align-items: center; min-height: 40px; border-radius: 20px; background: var(--glass); box-shadow: var(--rim); }
+.ob__mine li:first-child { background: var(--go); box-shadow: var(--go-rim); color: var(--go-on); }
+.ob__mine button { min-height: 44px; margin-block: -2px; border: 0; background: none; color: inherit; font: inherit; font-size: .9375rem; cursor: pointer; border-radius: 20px; }
+.ob__mine [data-lead] { padding: 0 2px 0 16px; } .ob__mine small { margin-left: 7px; font-size: .75rem; opacity: .62; }
+.ob__mine [data-off] { display: grid; place-items: center; width: 36px; padding: 0; opacity: .62; }
+.ob__roles { margin-top: 18px; display: grid; justify-items: center; }
+.ob__chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.ob__chip { position: relative; min-height: 42px; padding: 0 17px; border: 0; border-radius: 21px; background: var(--glass); box-shadow: var(--rim); color: var(--text); font: inherit; font-size: .9375rem; letter-spacing: -.01em; cursor: pointer; transition: transform var(--press) var(--e), background-color var(--hov) ease; }
+.ob__chip[hidden], .ob__chip[aria-pressed='true'] { display: none !important; } /* chosen: it stands above */
+.ob__chip:active { transform: scale(.97); }
+@media (hover: hover) { .ob__chip:hover { background: var(--glass-hover); } }
+.ob__roles > .au__link { margin-top: 6px; }
+.ob__all { width: 100%; max-height: max(150px, min(38svh, calc(100svh - var(--top) - 470px))); overflow-y: auto; overscroll-behavior: contain; padding: 4px 2px 20px; box-sizing: border-box; -webkit-mask: linear-gradient(#000 calc(100% - 28px), transparent); mask: linear-gradient(#000 calc(100% - 28px), transparent); scrollbar-width: thin; }
+.ob__all h2 { margin: 18px 0 10px; font-size: .8125rem; font-weight: 450; color: var(--text-3); }
+.ob__all section:first-of-type h2 { margin-top: 4px; }
+.ob__none { margin: 12px 0; font-size: .875rem; color: var(--text-2); }
+.ob__s[data-s='what'].is-all .ob__near { display: none; }
+
+/* ── Where ── */
+.ob__ways { display: grid; gap: var(--gap); margin-top: 32px; }
+:is(.auk, #_ #_) .ob__ways .btn-app { gap: 9px; }
+.ob__ways .ob__say { margin-block: -8px -14px; } .ob__ways .ob__say:empty { min-height: 12px; }
+.ob .au__link { justify-self: center; align-self: center; justify-content: center; border: 0; background: none; cursor: pointer; }
+.ob__city { display: grid; margin-top: 28px; }
+.ob__city .cf { text-align: left; }
+.ob .cf__list { top: calc(100% + 8px); max-height: min(300px, 38svh); padding: 6px; border: 0; border-radius: 22px; background: var(--pane-solid); box-shadow: var(--rim), 0 28px 60px -24px rgba(0, 0, 0, .6); }
+.ob .cf__list li { padding: 11px 14px; border-radius: 16px; align-items: center; }
+.ob .cf__list li b { font-weight: 450; } .ob .cf__list li small { font-size: .8125rem; }
+.ob .cf__list li[aria-selected='true'], .ob .cf__list li:hover { background: var(--soft); }
+.ob__here { display: grid; margin-top: 30px; }
+.ob__cn { margin: 0; font-size: var(--cn, 1.75rem); font-weight: 400; letter-spacing: -.032em; line-height: 1.12; text-wrap: balance; }
+.ob__cr { margin: 5px 0 0; font-size: 1rem; color: var(--text-2); }
+.ob__vis { display: flex; align-items: center; gap: 16px; margin: 22px 0 24px; padding: 0 var(--pad); text-align: left; cursor: pointer; }
+.ob__vis > span:first-child { flex: 1 1 auto; } .ob__vis b { display: block; font-size: .9375rem; font-weight: 450; }
+.ob__vis small { display: block; margin-top: 2px; font-size: .8125rem; line-height: 1.4; color: var(--text-2); }
+.ob__vis .sw i { background: var(--idle); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 18%, transparent); } .ob__vis .sw input:checked + i { background: var(--text); } .ob__vis .sw input:checked + i::after { background: var(--pane-solid); }
+.ob__vis .sw input:focus-visible + i { outline: var(--focus-ring); outline-offset: 2px; }
+.ob__fine { margin: 2px 0 0; font-size: .8125rem; color: var(--text-3); text-wrap: balance; }
+.ob:not(.has-city) .ob__fine { display: none; }
+
+/* ── The city grows by one, and the world with it ── */
+.ob[data-at='city'] { --top: calc(30svh + 62px); }
+.ob[data-at='city'] .ob__body, .ob[data-at='welcome'] .ob__body { max-width: 440px; }
+.ob__s--city { --cn: 2rem; align-items: center; }
+.ob__n { margin: 26px 0 0; font-size: clamp(4rem, 11svh, 6.25rem); font-weight: 300; letter-spacing: -.045em; line-height: 1; }
+.ob__n .roll__d { height: 1em; }
+.ob__nl { margin: 10px 0 0; font-size: .9375rem; color: var(--text-2); }
+.ob__t2 { margin: 26px 0 0; font-size: 1.1875rem; font-weight: 450; letter-spacing: -.02em; }
+.ob__l2 { margin: 5px 0 0; font-size: 1rem; line-height: 1.45; color: var(--text-2); text-wrap: balance; }
+.ob__acts { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: var(--gap); width: 100%; max-width: 392px; margin-top: 28px; }
+.ob[data-at='welcome'] { --top: 64svh; }
+.ob__s--hi .ob__n { order: -2; margin: 0; font-size: clamp(3.25rem, 8svh, 5rem); } .ob__s--hi .ob__nl { order: -1; margin: 8px 0 22px; }
+.ob__s--hi { --title: clamp(1.75rem, 4svh, 2.25rem); align-items: center; }
+.ob__s--hi .ob__go { max-width: 320px; margin-top: 24px; }
+.ob.is-flat[data-at='welcome'] { --top: 34svh; }
+
+@media (max-width: 640px) {
+  :is(.auk, #_ #_) .ob__s .au__t { margin-inline: -12px; }
+  .ob { --title: 2.25rem; --top: clamp(60px, 11svh, 112px); }
+  .ob[data-at='city'] .ob__body, .ob[data-at='welcome'] .ob__body { max-width: 392px; }
+  .ob__t2 { margin-top: 22px; } .ob__n { margin-top: 20px; } .ob__acts { margin-top: 24px; }
+  .ob[data-at='welcome'] { --top: 58svh; }
+}
+@media (max-height: 700px) {
+  .ob { --title: 1.875rem; --face: 92px; --top: 56px; } .ob__photo { margin-top: 18px; } .ob__fields { margin-top: 16px; } .ob__find, .ob__ways { margin-top: 20px; }
+  .ob[data-at='city'] { --top: calc(20svh + 48px); } .ob__pin .ob__face { --face: 72px; } .ob__n { margin-top: 12px; } .ob__t2 { margin-top: 14px; } .ob__acts { margin-top: 16px; }
+  .ob[data-at='welcome'] { --top: 50svh; } .ob__s--hi .ob__nl { margin-bottom: 12px; } .ob__s--hi .ob__go { margin-top: 14px; }
+}
+@media (max-height: 480px) { .ob, .ob[data-at] { --top: 16px; --face: 64px; } .ob__pins { display: none; } }
+/* A keyboard is up on a phone: the question steps up out of its way. */
+@media (max-width: 640px) { .ob:has([data-city]:not([hidden]) .cf__text:focus) { --top: 56px; } }
+
+/* One stage gives way to the next: what was asked lifts away, what comes rises a little. Reduced: a fade. Off: neither. */
+html[data-motion='fluid'] .ob__s.is-in > * { animation: au-in 520ms var(--e) backwards; }
+html[data-motion='fluid'] .ob__s.is-in > :nth-child(2) { animation-delay: 50ms; } html[data-motion='fluid'] .ob__s.is-in > :nth-child(3) { animation-delay: 90ms; } html[data-motion='fluid'] .ob__s.is-in > :nth-child(n+4) { animation-delay: 130ms; }
+html[data-motion='fluid'] .ob__s.is-out { opacity: 0; transform: translateY(-8px); transition: opacity 160ms ease, transform 160ms ease; }
+html[data-motion='reduced'] .ob__s.is-in { animation: au-fade 200ms ease; }
+html[data-motion='off'] .ob :is(.ob__sky *, .ob__pin *) { transition: none !important; }
+.ob.is-leaving .ob__body, .ob.is-leaving .ob__bar { opacity: 0; transition: opacity 220ms ease; }
+@media (prefers-reduced-transparency: reduce) { .ob__chip, .ob__mine li:not(:first-child) { background: var(--pane-solid); } }

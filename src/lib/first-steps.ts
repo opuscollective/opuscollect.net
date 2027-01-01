@@ -11,6 +11,8 @@ export interface FirstFacts {
   live: boolean;
   /** Makes music (isMusicSpecialty): their work is releases and sounds. Anyone else's is their portfolio. */
   music: boolean;
+  /** Their releases can be brought in from Spotify on this build. */
+  releases?: boolean;
   /** Sounds are available on this build. */
   sounds: boolean;
   city: string;
@@ -28,7 +30,7 @@ const LEADS: Record<string, FirstKey[]> = { create: ['people', 'session'], finis
 export function firstSteps(f: FirstFacts, intent = ''): FirstStep[] {
   if (!f.live) return [];
   const make: FirstStep[] = f.music
-    ? [{ key: 'work', title: 'Add a work you’re on', href: '/works/add', done: f.works > 0 },
+    ? [f.releases ? { key: 'work', title: 'Bring in your releases', href: '/works/spotify', done: f.works > 0 } : { key: 'work', title: 'Add a work you’re on', href: '/works/add', done: f.works > 0 },
       ...(f.sounds ? [{ key: 'sound' as const, title: 'Upload a sound', href: '/sounds/new', done: f.soundCount > 0 }] : [])]
     : [{ key: 'portfolio', title: 'Add to your portfolio', href: '/account/photos', done: f.photos > 0 || f.works > 0 }];
   const open: FirstStep[] = [

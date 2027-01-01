@@ -40,7 +40,7 @@ async function sources(db: D1Database) {
   const [own, invites, ext, parties] = await Promise.all([sessionsReady(db), invitesReady(db), externalReady(db), partiesReady(db)]);
   return {
     metro: metroOwn(invites),
-    own: own ? `FROM open_sessions s JOIN places pl ON pl.id = s.place_id
+    own: own ? `FROM open_sessions s LEFT JOIN places pl ON pl.id = s.place_id
       JOIN profiles p ON p.owner_user_id = s.host_user_id AND p.kind = 'musician' AND p.status = 'published'
       WHERE s.status = 'open' AND s.start_at <= ?1 AND s.start_at > ?1 - 86400000 AND COALESCE(s.end_at, s.start_at + ${FOUR_H}) >= ?1${invites ? " AND s.visibility = 'public'" : ''}` : null,
     ext: ext ? `FROM external_sessions x WHERE x.status = 'live' AND x.updated_at > ?1 - ${STALE_MS}` : null,

@@ -1,0 +1,10 @@
+/* /lab/sign-in only: the control strip. Thumb-sized, one row that swipes, out of the way of the page above it. */
+.lb { position: fixed; z-index: 50; inset: auto 0 0; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line-faint); color: var(--text); display: grid; gap: 6px; }
+.lb__r { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.lb__r::-webkit-scrollbar { display: none; }
+.lb a { flex: none; display: grid; place-items: center; min-height: 40px; padding: 0 14px; border-radius: 20px; background: var(--fill); color: var(--text-2); font-size: 13px; text-decoration: none; white-space: nowrap; }
+.lb a[aria-current] { background: var(--text); color: var(--bg); }
+.lb a:focus-visible { outline: var(--focus-ring); outline-offset: -3px; }
+@media (min-width: 900px) { .lb { inset: auto auto 16px 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); border: 0; border-radius: 28px; background: color-mix(in srgb, var(--fill-2) 60%, var(--bg)); padding: 8px; } .lb a { min-height: 36px; background: none; } .lb__r { justify-content: center; } }
+html[data-bar="0"] .lb { display: none; }
+html:not([data-bar="0"]) .au--world .au__grid { padding-bottom: 130px; }

@@ -47,6 +47,8 @@ export function rememberInvite(cookies: AstroCookies, code: string, secure: bool
 }
 export const rememberedInvite = (cookies: AstroCookies) => cookies.get(COOKIE)?.value ?? '';
 
+export const INVITE_NEEDED = 'Opus is open by invitation right now. Use the link you were sent, or ask for an invitation.';
+
 /**
  * The gate, called before any account is created (email sign-up and Continue with Discord). Returns the code to
  * spend, or null when no invitation is needed. Throws 403 with a message that is safe to show.
@@ -55,7 +57,7 @@ export async function gate(env: Env, cookies: AstroCookies, email: string, given
   if (!earlyAccess(env)) return null;
   if (isAdminEmail(env, email)) return null;
   const inv = (await findInvite(env.DB, given)) ?? (await findInvite(env.DB, rememberedInvite(cookies)));
-  if (!inv) throw new HttpError(403, 'Opus is open by invitation right now. Use the link you were sent, or ask for an invitation.', 'invite');
+  if (!inv) throw new HttpError(403, INVITE_NEEDED, 'invite');
   if (!inv.live) throw new HttpError(403, 'That invitation has already been used or has ended. Ask the person who sent it for a new one.', 'invite');
   return inv.code;
 }
@@ -132,8 +134,11 @@ export async function createInvite(env: Env, user: SessionUser, body: { note?: u
   const code = newCode();
   // "Discord: … (id)" is how the bot's own invitations are found again (doorFor in discord-ecosystem.ts): nobody types one.
   const note = str(body.note, 80).replace(/^(discord\s*:\s*)+/i, '');
-  await db.prepare('INSERT INTO access_invites (code, note, max_uses, created_by, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)')
-    .bind(code, note, uses, user.id, now(), now() + days * 86_400_000).run();
+  // Counted again as it is written, in the same statement: several presses at once can't go past the limit.
+  const w = await db.prepare(`INSERT INTO access_invites (code, note, max_uses, created_by, created_at, expires_at) SELECT ?1, ?2, ?3, ?4, ?5, ?6
+    WHERE ?7 = 1 OR (SELECT COALESCE(SUM(CASE WHEN revoked_at IS NULL THEN max_uses ELSE uses END), 0) FROM access_invites WHERE created_by = ?4) + ?3 <= ?8`)
+    .bind(code, note, uses, user.id, now(), now() + days * 86_400_000, admin ? 1 : 0, MEMBER_INVITES).run();
+  if (!w.meta.changes) throw new HttpError(403, 'You have no invitations left right now.');
   await audit(db, user.id, 'invite.created', { code, uses });
   await track(env, user.id, 'invite_made');
   return { code, path: `/invite/${code}` };

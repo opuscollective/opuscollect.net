@@ -19,6 +19,7 @@ import type { Topology, GeometryCollection } from 'topojson-specification';
 import { hasPoint, type Listing } from '@/types/directory';
 import { sunAt, sunlight, dayAmount } from '@/lib/sun';
 import { GLOBE_LABELS, globeLabelEl } from '@/data/globe-labels';
+import { mountLandmark, type LandmarkOpts } from './world-landmark';
 import { aggregate, levelForZoom, nextZoom, placePoints, type Aggregate, type GeoLevel } from '@/lib/world-geo';
 
 const OFM = 'https://tiles.openfreemap.org';
@@ -186,9 +187,11 @@ export interface WorldMapApi {
   setParties(list: PartyPin[]): void;
   /** Live sessions, one pin per city with its count (never one per session). A pin asks the page to open that city's list. */
   setLive(list: LivePin[], onOpen: (cityId: string) => void): void;
-  /** Territory: a soft glow under each city with members, fuller the higher its Opus score level (src/lib/territory.ts). */
-  setTerritory(list: TerritoryPin[]): void;
+  /** The Opus Collective landmark's card (src/scripts/world-landmark.ts). The landmark itself is always on the map. */
+  landmark: { open(focus?: boolean): void; close(focus?: boolean): void; isOpen(): boolean };
   zoomOut(): void;
+  /** Straight to a point at a given distance (the playground). */
+  zoomTo(lat: number, lng: number, zoom: number): void;
   /** Frames everything within `km` of a point (the driving-distance pills). */
   frameRadius(lat: number, lng: number, km: number): void;
   /** Back to the whole globe. */
@@ -211,7 +214,6 @@ export interface WorldMapApi {
 /** `n` live sessions in one city. */
 export interface LivePin { id: string; name: string; lat: number; lng: number; n: number }
 /** A city's standing on the map: `level` is the count of score milestones it has passed. */
-export interface TerritoryPin { lat: number; lng: number; level: number }
 export interface PartyPin { id: string; href: string; title: string; host: string; live: boolean; label: string; lat: number; lng: number }
 
 export interface MapCallbacks {
@@ -225,7 +227,7 @@ export async function mountWorldMap(
   el: HTMLElement,
   initial: Listing[],
   cb: MapCallbacks,
-  opts: { padBottom?: number; inset?: () => { left: number; bottom: number }; camera?: Camera | null; pad?: { top: number; bottom: number; left?: number; right?: number } } = {},
+  opts: { padBottom?: number; inset?: () => { left: number; bottom: number }; camera?: Camera | null; pad?: { top: number; bottom: number; left?: number; right?: number }; landmark?: LandmarkOpts } = {},
 ): Promise<WorldMapApi> {
   // Phones get the 2048 px Earth: a 4096 px canvas is near the limit some phone browsers allow.
   const earthP = earthCanvas(el.clientWidth < 700 ? 2048 : 4096).catch((err) => { console.warn('Earth imagery unavailable; showing the plain map.', err); return null; });
@@ -275,7 +277,7 @@ export async function mountWorldMap(
       return {
         type: 'FeatureCollection',
         features: placePoints(data).map((p) => ({
-          type: 'Feature', properties: { id: p.id, kind: p.kind, approx: p.approx, n: 1 }, geometry: { type: 'Point', coordinates: [p.lng, p.lat] },
+          type: 'Feature', properties: { id: p.id, kind: p.kind, approx: p.approx, n: p.kind === 'musician' ? 1 : 0 }, geometry: { type: 'Point', coordinates: [p.lng, p.lat] },
         })),
       };
     }
@@ -307,7 +309,7 @@ export async function mountWorldMap(
       const c = map.getCenter();
       const reach = map.getZoom() < 2.2 ? 0.42 : 0.2; // cosine of the furthest angle from the centre that still shows
       // Member markers always win; then names in order (continents, oceans, cities), each only where there is room.
-      const taken = [...map.getContainer().querySelectorAll<HTMLElement>('.maplibregl-marker:not(.gl-label), .wm-place span')].map((m) => m.getBoundingClientRect());
+      const taken = [...map.getContainer().querySelectorAll<HTMLElement>('.maplibregl-marker:not(.gl-label):not(.lm), .wm-place span, .lm__m')].map((m) => m.getBoundingClientRect());
       for (const { l, inner } of names) {
         const cos = Math.sin(l.lat * R) * Math.sin(c.lat * R) + Math.cos(l.lat * R) * Math.cos(c.lat * R) * Math.cos((l.lng - c.lng) * R);
         const r = inner.getBoundingClientRect();
@@ -342,19 +344,6 @@ export async function mountWorldMap(
   // Invisible layer so querySourceFeatures has something to read; markers are HTML for full styling control.
   map.addLayer({ id: 'listings-hit', type: 'circle', source: 'listings', paint: { 'circle-radius': 0, 'circle-opacity': 0 } });
 
-  // Territory: drawn by the map itself (not HTML), so a thousand cities cost one layer. It starts faint and fills
-  // as a city passes score milestones; the glow is the same accent as the ring around the city in view.
-  const accent = () => getComputedStyle(document.documentElement).getPropertyValue('--c-accent').trim() || '#a9c7ec';
-  map.addSource('territory', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-  map.addLayer({ id: 'territory', type: 'circle', source: 'territory', paint: {
-    'circle-color': accent(), 'circle-blur': 0.55, 'circle-pitch-alignment': 'map',
-    // Fullest seen from far away, where the map is the story; close in it steps back behind the streets.
-    'circle-opacity': ['interpolate', ['linear'], ['zoom'], 5, ['min', 0.6, ['+', 0.18, ['*', 0.045, ['get', 'level']]]], 10, ['min', 0.3, ['+', 0.09, ['*', 0.022, ['get', 'level']]]]],
-    'circle-radius': ['interpolate', ['exponential', 1.5], ['zoom'], 1, ['+', 6, ['get', 'level']], 5, ['+', 20, ['*', 3, ['get', 'level']]], 8, 56, 11, 96, 14, 180],
-  } });
-  const onTerritoryTheme = () => { if (map.getLayer('territory')) map.setPaintProperty('territory', 'circle-color', accent()); };
-  window.addEventListener('opus:theme', onTerritoryTheme);
-
   // ---- MapMarker: HTML markers for listings, groups and clusters ----
   const markers = new Map<string, maplibregl.Marker>();
   let onScreen = new Map<string, maplibregl.Marker>();
@@ -369,11 +358,11 @@ export async function mountWorldMap(
     btn.type = 'button';
     const at = (f.geometry as GeoJSON.Point).coordinates as [number, number];
     if (p.cluster) {
-      const n = Number(p.n ?? p.point_count);
+      const n = Number(p.n || p.point_count);
       btn.className = 'wm wm--cluster';
       btn.style.setProperty('--s', size(n));
       btn.innerHTML = '<span>' + n + '</span>';
-      btn.setAttribute('aria-label', n + ' members here. Zoom in');
+      btn.setAttribute('aria-label', n + ' here. Zoom in');
       btn.addEventListener('click', async (e) => {
         e.stopPropagation(); stop();
         const src = map.getSource('listings') as GeoJSONSource;
@@ -508,7 +497,9 @@ export async function mountWorldMap(
     });
   }
   map.on('zoomend', () => { if (liveList.length) drawLive(); });
+  const landmark = mountLandmark(map, { inset: opts.inset, ...opts.landmark });
   return {
+    landmark,
     setData(ls) { data = ls; refreshData(); },
     flyToCity(lat, lng) {
       stop();
@@ -546,10 +537,6 @@ export async function mountWorldMap(
         const same = list.slice(0, i).filter((q) => q.lat === p.lat && q.lng === p.lng).length;
         return new maplibregl.Marker({ element: a, anchor: 'bottom', offset: [same * 14, -same * 30] }).setLngLat([p.lng, p.lat]).addTo(map);
       });
-    },
-    setTerritory(list) {
-      (map.getSource('territory') as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: list.map((c) => (
-        { type: 'Feature', geometry: { type: 'Point', coordinates: [c.lng, c.lat] }, properties: { level: c.level } })) });
     },
     setLive(list, onOpen) {
       liveList = [...list].sort((x, y) => y.n - x.n).slice(0, 400);
@@ -593,6 +580,7 @@ export async function mountWorldMap(
       const dLat = km / 111, dLng = km / (111 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)));
       map.fitBounds([[lng - dLng, lat - dLat], [lng + dLng, lat + dLat]], { padding: base(), duration: dur(900), essential: true });
     },
+    zoomTo(lat, lng, zoom) { stop(); map.flyTo({ center: [lng, lat], zoom, padding: base(), duration: dur(1100), essential: true }); },
     zoomOut() { stop(); map.easeTo({ zoom: Math.max(homeZoom(), map.getZoom() - 3), duration: dur(800) }); },
     getCenter: () => { const c = map.getCenter(); return { lat: c.lat, lng: c.lng }; },
     getBounds: () => map.getBounds(),
@@ -611,6 +599,6 @@ export async function mountWorldMap(
       if (worldwide && !reduce) spinning = true; // the moveend handler starts the spin
     },
     ready: () => firstIdle,
-    destroy() { clearInterval(sunTimer); window.removeEventListener('opus:theme', onTheme); window.removeEventListener('opus:theme', onTerritoryTheme); window.removeEventListener('opus:motion', onMotionChange); stop(); cancelAnimationFrame(raf); place?.remove(); for (const m of partyMarkers) m.remove(); for (const m of liveMarkers) m.remove(); for (const m of onScreen.values()) m.remove(); map.remove(); },
+    destroy() { landmark.destroy(); clearInterval(sunTimer); window.removeEventListener('opus:theme', onTheme); window.removeEventListener('opus:motion', onMotionChange); stop(); cancelAnimationFrame(raf); place?.remove(); for (const m of partyMarkers) m.remove(); for (const m of liveMarkers) m.remove(); for (const m of onScreen.values()) m.remove(); map.remove(); },
   };
 }

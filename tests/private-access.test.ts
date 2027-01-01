@@ -95,12 +95,18 @@ test('design previews open on preview builds only, never on production', async (
   assert.equal(labOpen('/lab/motion', 'GET', 'production'), false);
   assert.equal(labOpen('/lab/motion', 'GET', undefined), false);
   assert.equal(labOpen('/lab/motion', 'POST', 'preview'), false);
+  assert.equal(labOpen('/lab/join', 'GET', 'preview'), true);
+  assert.equal(labOpen('/lab/join', 'GET', 'production'), false);
+  assert.equal(labOpen('/data/geo/bi.txt', 'GET', 'preview'), true);
+  assert.equal(labOpen('/data/geo/bi.txt', 'GET', 'production'), false);
   assert.equal(labOpen('/lab/other', 'GET', 'preview'), false);
   assert.equal(labOpen('/lab/player', 'GET', 'preview'), true);
   assert.equal(labOpen('/lab/player', 'GET', 'production'), false);
   assert.equal(labOpen('/lab/player', 'POST', 'preview'), false);
   assert.equal(labOpen('/lab/materials', 'GET', 'preview'), true);
   assert.equal(labOpen('/lab/materials', 'GET', 'production'), false);
+  assert.equal(labOpen('/lab/sign-in', 'GET', 'preview'), true);
+  assert.equal(labOpen('/lab/sign-in', 'GET', 'production'), false);
   for (const x of ['/lab/interactions', '/lab/interactions/stage']) { assert.equal(labOpen(x, 'GET', 'preview'), true); assert.equal(labOpen(x, 'GET', 'production'), false); assert.equal(labOpen(x, 'POST', 'preview'), false); }
   assert.equal(labOpen('/lab/motion/../../account', 'GET', 'preview'), false);
   // The playground's example pictures open with it, on the same builds, and nothing beside them does.
