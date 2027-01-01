@@ -120,6 +120,10 @@ export function factsHtml(v: RoomView): string {
   return `<dl class="rm__facts">${rows.map(([k, x]) => `<div><dt>${k}</dt><dd>${x}</dd></div>`).join('')}</dl>`;
 }
 
+/** A face on the start screen, pressed to invite. Drawn by the server and the browser alike, so the row is complete at first paint. */
+export const inviteeHtml = (p: { name: string; photo: string | null; on?: boolean }, on: boolean) => `<button class="rs-p" type="button" aria-pressed="${on}" aria-label="${on ? 'Invited: ' : 'Invite '}${esc(p.name)}"><span class="rs-p__f${p.on ? ' is-on' : ''}">${facePic(p.photo)}<i>${ic('check')}</i></span><small>${esc(first(p.name))}</small></button>`;
+/** How large a Session's name can stand in the space kept for it: 1 on one line, then 2 and 3 on two smaller ones. */
+export const nameSize = (t: string): 1 | 2 | 3 => (t.trim().length <= 24 ? 1 : t.trim().length <= 56 ? 2 : 3);
 /** − 5 + for a number of people. */
 export const stepperHtml = (n: number, min: number, max: number) => `<div class="rm-step" role="group" aria-label="People"><button type="button" data-by="-1" aria-label="Fewer"${n <= min ? ' disabled' : ''}>${ic('minus')}</button><output aria-live="polite">${n}</output><button type="button" data-by="1" aria-label="More"${n >= max ? ' disabled' : ''}>${ic('plus')}</button></div>`;
 /** Everything inside `.rm__room`. `at` = now, so the server and the browser say the same minute. */

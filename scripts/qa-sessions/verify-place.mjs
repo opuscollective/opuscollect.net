@@ -18,13 +18,16 @@ async function page(who, m, tz = 'America/Chicago') {
   return p;
 }
 const wait = (p, ms = 500) => p.waitForTimeout(ms);
-const day = (p) => p.innerText('.wn__b:visible');
+/** What the line says, read from its name for a screen reader: a narrow tile leaves the length out of sight. */
+const day = (p) => p.getAttribute('.wn__b:visible', 'aria-label');
 
 async function form(m) {
   const n = m ? 'phone' : 'desktop', p = await page('bogo-fixture', m), title = `QA Place ${n}`;
   await p.goto(B + '/sessions/new?kind=place'); await wait(p, 1200);
   const name = p.locator('form.rs textarea[name=title]').first();
   await p.evaluate((t) => { const i = document.querySelector('form.rs textarea[name=title]'); i.value = t; i.dispatchEvent(new Event('input', { bubbles: true })); }, title);
+  const where = async () => { await p.click('[data-where-open]'); await wait(p, 500); };
+  await where();
   const names = () => p.$$eval('[data-res] li b', (l) => l.map((x) => x.textContent.trim()));
   check(`${n}: the city's studios are offered`, (await names()).some((x) => x.startsWith('Verse Room')) && !(await names()).some((x) => /Hidden|Region|Draft/.test(x)), await names());
   await p.fill('[data-studio-find]', 'hidden test'); await wait(p, 900);
@@ -36,18 +39,22 @@ async function form(m) {
   check(`${n}: preview opens`, await p.isVisible('dialog.sp')); await p.keyboard.press('Escape'); await wait(p);
   check(`${n}: the draft is kept`, (await name.inputValue()) === title && (await p.inputValue('[data-studio-find]')) === 'atlanta');
   await p.locator('[data-res] li', { hasText: 'Peachtree' }).locator('[data-pick]').click(); await wait(p, 700);
-  check(`${n}: choosing never says booked`, /Not booked/.test(await p.innerText('[data-studio]')), await p.innerText('[data-studio]'));
-  const z = await p.innerText('[data-wn-zones]:visible');
-  check(`${n}: studio time and your time are both said`, /Atlanta time/.test(z) && /Your time/.test(z), z);
+  check(`${n}: choosing closes the sheet and names the studio on the lobby`, !(await p.isVisible('[data-where]')) && /Peachtree/.test(await p.innerText('[data-where-open]')), await p.innerText('[data-where-open]'));
+  const said = await p.innerText('[data-note]');
+  check(`${n}: choosing never says booked, and says whose time it is`, /Not booked/.test(said) && /Atlanta time/.test(said), said);
+  await where(); check(`${n}: nor does the card`, /Not booked/.test(await p.innerText('[data-studio]')), await p.innerText('[data-studio]')); await p.locator('[data-where-x]:visible').last().click(); await wait(p, 400);
   await p.shot('studio');
   // The picker.
   await p.click('.wn__b:visible'); await wait(p, 600);
   const d = p.locator('dialog.wn-d');
   check(`${n}: ${m ? 'a sheet' : 'a popover'}`, (await d.evaluate((e) => e.classList.contains('wn-d--pop'))) === !m);
+  const z = await d.locator('[data-z]').innerText();
+  check(`${n}: studio time and your time are both said`, /Atlanta time/.test(z) && /Your time/.test(z), z);
   const box = await d.boundingBox(), vp = p.viewportSize();
   check(`${n}: it fits the window`, box.x >= 0 && box.y >= 0 && box.x + box.width <= vp.width + 1 && box.y + box.height <= vp.height + 1, box);
+  const chosen = () => p.inputValue('[data-wn-day]'), before = await chosen(), next = new Date(Date.parse(before + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10);
   await d.locator('[data-day][data-on]').focus(); await p.keyboard.press('ArrowRight'); await p.keyboard.press('Enter'); await wait(p, 200);
-  check(`${n}: arrow keys and Enter choose a day`, /Tomorrow/.test(await day(p)), await day(p));
+  check(`${n}: arrow keys and Enter choose a day`, (await chosen()) === next, [before, await chosen()]);
   await d.locator('[data-in=start]').fill('11pm'); await p.keyboard.press('Enter'); await wait(p, 300);
   check(`${n}: a typed time is understood`, /11:00/.test(await day(p)) && /PM/.test(await day(p)), await day(p));
   await d.locator('[data-len="custom"]').click(); await d.locator('[data-in=end]').fill('2:30 am'); await p.keyboard.press('Enter'); await wait(p, 300);
@@ -68,9 +75,10 @@ async function form(m) {
   await p.locator('dialog[open] .sheet__head button').first().click(); await wait(p, 500);
   // Someone in London is asked.
   await p.locator('form.rs button', { hasText: 'Pia' }).first().click(); await wait(p, 400);
-  const z2 = await p.innerText('[data-wn-zones]:visible');
+  await p.click('.wn__b:visible'); await wait(p, 600);
+  const z2 = await p.innerText('dialog.wn-d [data-z]');
   check(`${n}: an invited person's own time`, /Pia/.test(z2) && /London/.test(z2), z2);
-  await p.shot('zones');
+  await p.shot('zones'); await p.locator('dialog.wn-d [data-done]:visible').first().click(); await wait(p, 400);
   const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); check(`${n}: no sideways scroll`, over <= 0, over);
   const [res] = await Promise.all([p.waitForResponse((r) => r.url().endsWith('/api/sessions') && r.request().method() === 'POST'), p.locator('form.rs button[type=submit]').first().click()]);
   const made = await res.json(); check(`${n}: it opens`, res.ok() && !!made.id, made); await wait(p, 1200);
@@ -88,6 +96,7 @@ async function form(m) {
 async function own() {
   const p = await page('bogo-fixture', false);
   await p.goto(B + '/sessions/new?kind=place'); await wait(p, 1000);
+  await p.click('[data-where-open]'); await wait(p, 500);
   await p.fill('[data-studio-find]', 'My garage'); await wait(p, 900);
   check('own place: an address can be given', await p.isVisible('[data-address]')); await p.shot('own');
   const post = async (x) => { const r = await p.api('/api/sessions', { title: 'QA Own', where: 'place', placeId: 'us-al-birmingham', studio: 'My garage', address: '1 Test Street', date: new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10), time: '22:00', endTime: '01:00', visibility: 'public', spots: 4, ...x }); return [r.status(), await r.json()]; };

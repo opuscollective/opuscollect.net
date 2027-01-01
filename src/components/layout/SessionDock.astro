@@ -165,7 +165,8 @@
   /* Phones and tablets: a bar standing on the tab bar. Everything pinned to the bottom stands on both. */
   @media (max-width: 960px) {
     html.is-signed-in.has-sdock:not(.sdock-min) { --tabs-h: 114px; }
-    html.is-signed-in.has-sdock .rail { height: calc(58px + env(safe-area-inset-bottom)); }
+    /* Phones only: on a tablet the column keeps its own height (it used to fold to one icon while a Session ran). */
+    @media (max-width: 640px) { html.is-signed-in.has-sdock .rail { height: calc(58px + env(safe-area-inset-bottom)); } }
     /* Sessions already opens on the active Session card: no second copy of it in the bar. */
     html.is-signed-in.has-sdock:has(.world[data-sessions]) { --tabs-h: 58px; }
     html:has(.world[data-sessions]) .sdock { display: none !important; }
