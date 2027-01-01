@@ -585,6 +585,8 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 
 # Part 2 — Reference and decision history
 
+- 2027-01-01: early-access audit (Bogo's posting brief, section 09). An invited artist confirmed their email, left setup through the desktop side bar and never published. Setup (`/start`) now has no bar at any width and one quiet "Finish later"; an unpublished member's Home opens on "Finish your profile" (phones drew nothing before); every "Publish your profile" refusal carries a way to `/start` (`needsProfile` in `ui.ts`, `status` in `form.ts`). My choices, unconfirmed: the wording, keeping "Finish later". Check: `scripts/qa-onboarding/unfinished.mjs`.
+
 - 2026-12-26 (5:03 PM CT): Bogo: "The new profile direction is significantly better. Preserve this foundation and refine it further." Three numbers, no About, text posts designed, two ways to read Posts. Supersedes the four numbers and the About sheet. My choices, unconfirmed: one view button instead of a pair, carousels in Home too, old About facts kept in Edit profile, the linked Spotify artist as a plain icon without "Self-reported".
 
 - 2026-12-26 (3:23 PM CT): Bogo's profile overhaul brief: one universal blueprint, four permanent tabs, works of every medium, public follower counts; deploy once verified. Supersedes the locked architecture of 2026-12-21 and private follower counts. Migration 0054. Independent review, 11 findings, all fixed.

@@ -313,7 +313,11 @@ dialog.fpv[open] { display: grid; place-items: center; }
 .fd-tabs--one .fd-tabs__t { cursor: default; padding: 0 4px; }
 .fd-tabs--one .fd-tabs__t::before { content: none !important; }
 .fd-tabs__back { display: grid; place-items: center; width: 44px; height: 50px; margin-left: -12px; color: var(--text-2); }
-.fd-new--link { text-decoration: none; }
+/* Someone who left setup: the one thing to do next, at every width (.fd-new is not drawn on phones). */
+.fd-finish { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 16px 0 8px; padding: 20px; border-radius: var(--r-panel); background: var(--pane, var(--fill)); }
+.fd-finish h2 { margin: 0 0 4px; font-size: var(--fs-sec); font-weight: var(--fw-title); }
+.fd-finish p { margin: 0; color: var(--text-2); font-size: var(--fs-sub); }
+.fd-finish .btn-app { flex: none; }
 .fd-sec h2 { display: flex; align-items: center; gap: 8px; }
 .fd-row__live { font-weight: var(--fw-ui); }
 /* The round button and toasts stand clear of the player when it is up. */

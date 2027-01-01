@@ -122,6 +122,7 @@ const asked = live ? !!(await Astro.locals.runtime.env.WAITLIST.get('intent:' + 
             <div data-status class="form-status"></div>
             <button class="btn-app btn-app--lg btn-app--block" type="submit" data-go>Go live in World</button>
             <p class="au__fine" data-fine>Your page goes public when you press this. You can unpublish any time.</p>
+            <p class="au__fine"><a class="au__quiet" href={MEMBER_LANDING}>Finish later</a></p>
           </form>
         </>
       )}
@@ -366,8 +367,12 @@ const asked = live ? !!(await Astro.locals.runtime.env.WAITLIST.get('intent:' + 
 </script>
 
 <style>
-  /* Setup is a focused flow: on phones the tab bar steps aside until the page is live, so Go live is never under it. */
-  @media (max-width: 960px) { :global(html:has([data-basics], [data-confirm], [data-publish]) .rail) { display: none !important; } }
+  /* Setup is a focused flow: the bar steps aside until the page is live, at every width. An invited artist once left
+     through the side bar and never came back to publish (2026-12-28). "Finish later" is the way out. */
+  :global(html:has([data-basics], [data-confirm], [data-publish]) .rail) { display: none !important; }
+  @media (min-width: 961px) { :global(html:has([data-basics], [data-confirm], [data-publish])) { --rail-w: 0px !important; } }
+  /* No bar to scroll under here, so the page's top edge doesn't fade the step row. */
+  :global(html:has(.st__steps) body::before) { content: none !important; }
   .st__steps { counter-reset: st; display: flex; gap: 8px 22px; flex-wrap: wrap; margin: 0 0 28px; padding: 0; list-style: none; font-size: var(--fs-sub); color: var(--text-3); }
   .st__steps li { counter-increment: st; display: inline-flex; align-items: center; gap: 8px; min-height: 28px; }
   .st__steps li[hidden] { display: none; }

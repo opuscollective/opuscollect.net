@@ -100,7 +100,7 @@ const PEN = actionIcon('post');
         )}
         {tab !== 'saved' && (canPost
           ? <button class="fd-new" type="button" data-sheet-open="fd-new" aria-haspopup="dialog"><Fragment set:html={facePic(photo)} /><span class="fd-new__t">What are you making?</span><span class="fd-new__go">Post</span></button>
-          : <a class="fd-new fd-new--link" href="/start"><Fragment set:html={facePic(photo)} /><span class="fd-new__t">Publish your profile to post.</span><span class="fd-new__go">Finish</span></a>)}
+          : <div class="fd-finish"><div><h2>Finish your profile</h2><p>Then you can post, follow, connect and message.</p></div><a class="btn-app" href="/start">Finish</a></div>)}
 
         {tab === 'saved'
           ? <div class="fd-list" data-feed-list data-tab="saved" data-src="/api/feed?saved=1" data-next={first.next ?? undefined} data-loaded set:html={failed ? ERR : html || EMPTY.saved} />
