@@ -67,6 +67,13 @@ Each destination has one job. Nothing gets a top-level place for being planned; 
 - **Progress is a count of real things.** No percentages of completeness, streaks, invented urgency or reminders; optional says so. `src/lib/first-steps.ts` (Your Opus) is the example: put away for good through `/api/guide`, gone when done.
 - Every finished moment has one restrained confirmation and one natural next action. The Session recap is explored, not built: `docs/session-recap.md`. The audit: `docs/ux-audit-2026-12-25.md`.
 
+## The Opus Native Experience (Bogo 2026-12-31, permanent; part of "done" for every screen; the standard: `docs/native-experience.md`)
+- His words: "a premium native application running inside the browser, not a traditional website"; "Never solve overflow by blindly applying overflow: hidden"; "Performance is a design requirement."
+- **Name the kind of screen first.** Focused (Session start and room, sign-in, setup steps, recording, playback, confirmations) fits the window with no page scrolling. Content (feed, profiles, Search, libraries) scrolls naturally and is restored exactly on return. Workspace (World, Messages) keeps its shell still while its regions scroll.
+- **Compose from `--stage-h`** (`tokens.css`: the window less every bar and the keyboard), never `100vh` or a bar's height by hand. Short on height: give up space, then pictures, then decoration; never words, targets or the main action. `min-height`, never `height`; very large text may scroll.
+- **Hold still**: anything that can appear (error, hint, draft, longer name) has its place from first paint. More options go in a sheet, never under the button.
+- **Check the eleven questions on the rendered screen**, including a short laptop, a phone held sideways and 200% zoom. Scripts: `scripts/qa-viewport/`. The audit and the order to refine existing screens in are in the doc.
+
 ## The maturation standard (Bogo 2026-12-12: "elevate how Opus feels"; thread "Mature Opus into a finished app")
 Bogo: polish is not small adjustments. Opus must read as a finished, established consumer app, native to each device. "Minimalism is intentionality", not small type, empty space or everything in a box. Brand identity is unchanged (black and white, system font, wordmark, real content only); layouts, components and composition may be reconsidered.
 - **Type has presence.** One page title per page: `.pg-title` (or `.app__title`), 32px on phones up to 44px on desktop, weight 700 (`--fw-display`). Section headings `--fs-head` (24, 600). Body is `--fs-body` (16); secondary `--fs-sub` (14); captions `--fs-meta` (13). Nothing under 13px except the 11px tab-bar labels. No tracked-caps label above a title or as a section heading (use a real heading in sentence case); caps are for tiny status tags only.
@@ -584,6 +591,8 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - Do not start a native app or imitate system surfaces inside the website.
 
 # Part 2 — Reference and decision history
+
+- 2026-12-31 (8:47 PM CT): Bogo: `/sessions/new` must fit the window "like opening a native session lobby", and the Opus Native Experience becomes a permanent principle (Part 1). Built: the lobby and the open room fit every size checked; Where and Session settings are sheets; the settings line is a control above Start. My choices, unconfirmed: settings above the button, two tiles for where and when, other people's clocks only in the time picker, the portrait leaving In person on the smallest phones. Found on the way and fixed: on tablets the side bar folded to one icon while a Session ran.
 
 - 2026-12-26 (5:03 PM CT): Bogo: "The new profile direction is significantly better. Preserve this foundation and refine it further." Three numbers, no About, text posts designed, two ways to read Posts. Supersedes the four numbers and the About sheet. My choices, unconfirmed: one view button instead of a pair, carousels in Home too, old About facts kept in Edit profile, the linked Spotify artist as a plain icon without "Self-reported".
 
