@@ -1,0 +1,49 @@
+---
+/**
+ * Settings > Alerts (Bogo 2027-01-01): what the member hears about their connections, by default. One person can differ
+ * (the bell on their profile and on their card). Coming online is never a default: it is chosen for a person.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { ALERT_KINDS, ALERT_WORDS, isNow, wants } from '@/lib/alerts';
+import { alertPrefs, alertsReady } from '@/server/alerts';
+import '@/styles/app.css';
+import '@/styles/alerts.css';
+export const prerender = false;
+
+const user = Astro.locals.user, env = Astro.locals.runtime.env;
+if (!user) return Astro.redirect('/sign-in?next=/account/alerts');
+if (!(await alertsReady(env.DB))) return Astro.redirect('/account#st-prefs');
+const { own } = await alertPrefs(env, user);
+const groups = [
+  { title: 'While you’re on Opus', note: 'A small alert that goes away by itself and isn’t kept. Do Not Disturb stops these.', kinds: ALERT_KINDS.filter((k) => isNow(k) && k !== 'online') },
+  { title: 'In Notifications', note: 'Waits in your list. It never appears over what you’re doing.', kinds: ALERT_KINDS.filter((k) => !isNow(k)) },
+];
+---
+<BaseLayout title="Alerts" noindex>
+  <section class="app">
+    <div class="pg pg--read al-s" data-al-own>
+      <header class="pg-head"><div><h1 class="pg-title">Alerts</h1><p class="pg-sub">About all your connections. The bell on someone’s profile changes it for them alone.</p></div></header>
+      {groups.map((g) => (
+        <section>
+          <h2>{g.title}</h2>
+          <ul class="rows" role="list">
+            {g.kinds.map((k) => <li><label class="rowi"><span class="rowi__t"><b>{ALERT_WORDS[k].label}</b></span><span class="sw"><input type="checkbox" data-al-kind={k} checked={wants(k, null, own)} /><i aria-hidden="true"></i></span></label></li>)}
+          </ul>
+          <p>{g.note}</p>
+        </section>
+      ))}
+      <section>
+        <h2>When someone comes online</h2>
+        <p>Chosen person by person. Open a connection’s profile, press “···”, then Alerts.</p>
+        <p><a class="btn-app btn-app--ghost btn-app--sm" href="/network">Your connections</a></p>
+      </section>
+    </div>
+  </section>
+</BaseLayout>
+<script>
+  import { saveAlerts } from '@/scripts/alert-prefs';
+  document.querySelector('[data-al-own]')?.addEventListener('change', async (e) => {
+    const b = e.target as HTMLInputElement;
+    if (b.dataset.alKind && !(await saveAlerts({ [b.dataset.alKind]: b.checked }))) b.checked = !b.checked;
+  });
+</script>

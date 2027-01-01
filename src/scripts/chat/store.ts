@@ -127,7 +127,7 @@ function create() {
       else if (m.t === 'remove') { const ids = new Set(m.ids as number[]); st.global = st.global.filter((x) => !ids.has(x.id)); emit('global', { kind: 'cut' }); }
       else if (m.t === 'ack') settle(String(m.cid));
       else if (m.t === 'error') { settle(String(m.cid), String(m.error || 'Couldn’t send.'), Number(m.retryAfter) || undefined); if (m.code === 'timeout' || m.code === 'banned') void loadMe(); }
-      else if (m.t === 'nudge') { if (m.kind === 'dm') emit('dm', { id: String(m.conversation ?? '') }); else if (m.kind === 'group') emit('grp', { id: String(m.clan ?? '') }); refreshCounts(); }
+      else if (m.t === 'nudge') { if (m.kind === 'alert') { window.dispatchEvent(new CustomEvent('opus:alert', { detail: m.alert })); return; } if (m.kind === 'dm') emit('dm', { id: String(m.conversation ?? '') }); else if (m.kind === 'group') emit('grp', { id: String(m.clan ?? '') }); refreshCounts(); }
     });
     sock.addEventListener('close', (e) => {
       clearInterval(ping);

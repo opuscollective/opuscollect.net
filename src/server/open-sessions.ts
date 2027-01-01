@@ -182,7 +182,7 @@ export async function createSession(env: Env, user: SessionUser, body: Record<st
     const at = await seat;
     return at ? (await pullIntoRoom(env, id, user.id, false, at).catch(() => 'no')) === 'moved' : false;
   };
-  const [moved] = await Promise.all([setUp(), ...handles.map((h) => invite(env, id, user.id, h, t, title, later).catch(() => undefined))]);
+  const [moved, ...asked] = await Promise.all([setUp(), ...handles.map((h) => invite(env, id, user.id, h, t, title, later).catch(() => undefined))]);
   // One live remote session per host (Bogo 2026-12-03): starting a new one ends the one still running, and its room goes.
   if (rightNow && more) {
     const { results: running } = await env.DB.prepare(`UPDATE open_sessions SET end_at = ?2, updated_at = ?2 WHERE host_user_id = ?1 AND status = 'open' AND remote = 1 AND (start_at < ?2 OR (start_at = ?2 AND id < ?3)) AND (end_at IS NULL OR end_at > ?2) AND id != ?3 RETURNING id`).bind(user.id, t, id).all<{ id: string }>();
@@ -190,6 +190,9 @@ export async function createSession(env: Env, user: SessionUser, body: Record<st
   }
   later(audit(env.DB, user.id, 'open_session.create', { id }));
   later(track(env, user.id, 'session_started'));
+  // Connections who want to know. A private Session is never announced to anyone.
+  if (!priv) later(import('./alerts').then((m) => m.announce(env, user.id, startAt <= t ? 'session' : 'scheduled',
+    { ref: id, title, href: '/sessions/' + id, session: { id, title, people: 1, capacity: spots + 1 }, except: asked.filter((x): x is string => !!x) }, t)));
   if (jobs.length) await Promise.all(jobs);
   return { id, href: '/sessions/' + id, moved, again: false };
 }
@@ -210,7 +213,8 @@ async function invite(env: Env, sessionId: string, hostId: string, handle: strin
   const n = (await db.prepare('SELECT COUNT(*) AS n FROM open_session_invites WHERE session_id = ?').bind(sessionId).first<{ n: number }>())?.n ?? 0;
   if (n >= MAX_INVITES) throw new HttpError(400, `Up to ${MAX_INVITES} invites at a time.`);
   await db.prepare('INSERT OR IGNORE INTO open_session_invites (session_id, user_id, created_at) VALUES (?, ?, ?)').bind(sessionId, p.id, t).run();
-  const told = notify(env, p.id, 'session_invite', hostId, sessionId, { title }, { mail: true });
+  const told = Promise.all([notify(env, p.id, 'session_invite', hostId, sessionId, { title }, { mail: true }), getSession(db, sessionId, t)
+    .then((s) => s && import('./alerts').then((m) => m.alertInvite(env, p.id, hostId, { id: s.id, title: s.title, people: 1 + s.taken, capacity: s.startAt <= t ? s.spots + 1 : 0 }, t)))]).catch((e) => console.error('invite', e));
   if (later) later(told); else await told;
   return p.id;
 }

@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { announce } from '@/server/alerts';
 import { deleteRelease, getReleaseForOwner, saveRelease, setReleaseStatus } from '@/server/releases';
 import { HttpError, fail, json, readJson } from '@/server/util';
 
@@ -20,7 +21,11 @@ export const POST: APIRoute = async ({ locals, request, params }) => {
     const body = await readJson<Record<string, unknown>>(request);
     switch (body.action) {
       case 'save': return json({ release: await saveRelease(env, locals.user, id, body) });
-      case 'publish': await setReleaseStatus(env, locals.user, id, true); return json({ ok: true });
+      case 'publish': {
+        const r = await setReleaseStatus(env, locals.user, id, true);
+        if (r.fresh) locals.runtime.ctx.waitUntil(announce(env, locals.user.id, 'release', { ref: id, title: r.title, href: '/r/' + id }));
+        return json({ ok: true });
+      }
       case 'unpublish': await setReleaseStatus(env, locals.user, id, false); return json({ ok: true });
       case 'delete': await deleteRelease(env, locals.user, id); return json({ ok: true });
       default: throw new HttpError(400, 'Unknown action.');

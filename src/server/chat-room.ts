@@ -77,7 +77,7 @@ export class GlobalChat extends DurableObject<Env> {
     }
     if (url.pathname === '/nudge') {
       // Private events (a new DM, a connection request) go only to that member's own sockets.
-      const uids = Array.isArray(body.uids) ? body.uids.filter((u: unknown): u is string => typeof u === 'string').slice(0, 20) : [];
+      const uids = Array.isArray(body.uids) ? body.uids.filter((u: unknown): u is string => typeof u === 'string').slice(0, 400) : [];
       for (const uid of uids) for (const ws of this.ctx.getWebSockets(`u:${uid}`)) safeSend(ws, enc({ t: 'nudge', ...(body.event as object ?? {}) }));
       return Response.json({ ok: true });
     }

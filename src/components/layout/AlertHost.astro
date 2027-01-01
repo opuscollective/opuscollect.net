@@ -1,0 +1,26 @@
+---
+/**
+ * Where alerts about connections appear (src/scripts/alerts.ts), and the sheet that chooses them for one person. Any
+ * `[data-sheet-open="al-prefs"][data-alerts-for="<handle>"]` opens it. In the shell, so it holds nothing of anyone until asked.
+ */
+import { ALERT_KINDS, ALERT_WORDS } from '@/lib/alerts';
+import '@/styles/alerts.css';
+---
+<div class="als" data-alerts role="status" aria-live="polite"></div>
+<dialog class="sheet al-p" id="al-prefs" aria-labelledby="al-p-h">
+  <header class="sheet__head"><h2 id="al-p-h" data-al-title>Alerts</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button></header>
+  <div class="sheet__body">
+    <p class="al-p__say">Tell me when they do any of this. They aren’t told.</p>
+    <ul class="rows" role="list" data-al-person aria-busy="true">
+      {ALERT_KINDS.map((k) => (
+        <li><label class="rowi"><span class="rowi__t"><b>{ALERT_WORDS[k].label}</b><small>{ALERT_WORDS[k].hint}</small></span><span class="sw"><input type="checkbox" data-al-kind={k} disabled /><i aria-hidden="true"></i></span></label></li>
+      ))}
+    </ul>
+    <p class="al-p__foot"><button class="btn-app btn-app--ghost btn-app--sm" type="button" data-al-reset hidden>Use my defaults</button><a href="/account/alerts">All alerts</a></p>
+  </div>
+</dialog>
+<script>
+  import { startAlerts } from '@/scripts/alerts';
+  import { startAlertPrefs } from '@/scripts/alert-prefs';
+  startAlerts(); startAlertPrefs();
+</script>

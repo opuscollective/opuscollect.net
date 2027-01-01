@@ -20,7 +20,7 @@ const side = [['Sessions', [['Late Night Recording', 'Live · Dre Halston', 0], 
   <div class="pg fd" data-feed>
     <h1 class="sr-only">Home</h1>
     <div class="fd__main">
-      <OnlineRow now={{ me, people, total: people.length }} t={t} example />
+      <OnlineRow now={{ me, people, total: people.length, away: [], unknown: false }} t={t} example />
       <div class="fd-tabs">
         <div class="fd-tabs__l" role="tablist" aria-label="Feed">
           {TABS.map(([k, label], i) => <button class="fd-tabs__t" type="button" role="tab" aria-selected={i ? 'false' : 'true'} tabindex={i ? -1 : 0} data-feed-tab={k}>{label}</button>)}

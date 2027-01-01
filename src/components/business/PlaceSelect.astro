@@ -24,7 +24,7 @@ const current = cityFor(selected);
   .cf__list { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px); max-height: 280px; overflow-y: auto; margin: 0; padding: 4px; list-style: none;
     border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 18px 40px -20px rgba(0, 0, 0, .45); }
   .cf__list li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 10px; border-radius: 8px; color: var(--text); cursor: pointer; }
-  .cf__list li b { font-weight: 500; }
+  .cf__list li b { font-weight: var(--fw-label); }
   .cf__list li small { color: var(--text-3); font-size: 12px; text-align: right; }
   .cf__list li[aria-selected='true'], .cf__list li:hover { background: var(--surface-hover); }
   .cf__list .cf__none { color: var(--text-3); cursor: default; justify-content: flex-start; }

@@ -1,0 +1,24 @@
+/* Live Sessions in the feed (src/lib/live-row.ts): people first, red only for live, the same quiet surface as any group. */
+.lvr { padding: 20px 0 22px; border-bottom: 1px solid var(--line-faint); }
+.lvr__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.lvr__head h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--fs-sec); font-weight: var(--fw-title); }
+.lvr__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--now); }
+.lvr__l { display: flex; gap: 10px; margin: 0 calc(var(--lvr-x, 0px) * -1); padding: 0 var(--lvr-x, 0px); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: var(--lvr-x, 0px); scrollbar-width: none; list-style: none; }
+.lvr__l::-webkit-scrollbar { display: none; }
+.lvr__c { position: relative; flex: 0 0 244px; display: flex; flex-direction: column; min-width: 0; padding: 16px; border-radius: var(--r-panel); background: var(--pane, var(--fill)); scroll-snap-align: start; }
+.lvr__c p { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lvr__top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.lvr__f { display: flex; align-items: center; }
+.lvr__f .person__pic { display: block; width: 40px; height: 40px; }
+.lvr__f .person__pic + .person__pic { margin-left: -10px; -webkit-mask: radial-gradient(circle at -10px 50%, #0000 21.5px, #000 22px); mask: radial-gradient(circle at -10px 50%, #0000 21.5px, #000 22px); }
+.lvr__f i { margin-left: 6px; color: var(--text-2); font-size: var(--fs-meta); font-style: normal; }
+.lvr__n { color: var(--text-2); font-size: var(--fs-meta); font-variant-numeric: tabular-nums; }
+.lvr__t { overflow: hidden; color: var(--text); font-size: var(--fs-body); font-weight: var(--fw-title); line-height: 1.3; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+/* The whole card is its door; the button stands above it. */
+.lvr__t::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.lvr__t:focus-visible { outline: 0; } .lvr__c:has(.lvr__t:focus-visible) { outline: var(--focus-ring); outline-offset: -2px; }
+.lvr__h { color: var(--text); font-size: var(--fs-sub); }
+.lvr__k { color: var(--text-2); font-size: var(--fs-meta); }
+.lvr__go { position: relative; z-index: 1; margin-top: 14px; }
+.lvr__go[data-quiet] { color: var(--text-2); }
+@media (max-width: 960px) { .lvr__c { flex-basis: min(264px, 74vw); } .lvr__go { min-height: 44px; } }

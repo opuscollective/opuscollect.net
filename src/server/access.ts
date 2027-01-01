@@ -47,6 +47,8 @@ export function rememberInvite(cookies: AstroCookies, code: string, secure: bool
 }
 export const rememberedInvite = (cookies: AstroCookies) => cookies.get(COOKIE)?.value ?? '';
 
+export const INVITE_NEEDED = 'Opus is open by invitation right now. Use the link you were sent, or ask for an invitation.';
+
 /**
  * The gate, called before any account is created (email sign-up and Continue with Discord). Returns the code to
  * spend, or null when no invitation is needed. Throws 403 with a message that is safe to show.
@@ -55,7 +57,7 @@ export async function gate(env: Env, cookies: AstroCookies, email: string, given
   if (!earlyAccess(env)) return null;
   if (isAdminEmail(env, email)) return null;
   const inv = (await findInvite(env.DB, given)) ?? (await findInvite(env.DB, rememberedInvite(cookies)));
-  if (!inv) throw new HttpError(403, 'Opus is open by invitation right now. Use the link you were sent, or ask for an invitation.', 'invite');
+  if (!inv) throw new HttpError(403, INVITE_NEEDED, 'invite');
   if (!inv.live) throw new HttpError(403, 'That invitation has already been used or has ended. Ask the person who sent it for a new one.', 'invite');
   return inv.code;
 }

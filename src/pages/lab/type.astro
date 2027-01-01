@@ -1,0 +1,57 @@
+---
+/**
+ * Type, four weights of it (Bogo 2026-12-31: Current, Refined, Confident, and "I want your independent assessment").
+ * The same words in the product's own components; "Wear it" puts one on this preview, in this browser, on every page.
+ * ?t=dark|light &d=current|refined|confident|opus. Preview and local builds only.
+ */
+import '@/styles/global.css';
+import '@/styles/app.css';
+import '@/styles/lab/refine.css';
+import { TYPE_LOOKS, decode, look, lookAttrs } from '@/lib/look';
+export const prerender = false;
+const env = (Astro.locals as { runtime?: { env?: { SITE_ENV?: string } } }).runtime?.env;
+if (env?.SITE_ENV !== 'preview' && env?.SITE_ENV !== 'development') return new Response(null, { status: 404, statusText: 'Not found' });
+const q = Astro.url.searchParams, theme = q.get('t') === 'light' ? 'light' : 'dark', other = theme === 'dark' ? 'light' : 'dark';
+const DIRS = [
+  ['opus', 'Recommended', 'Between B and C: names and titles hold the page, reading text stays calm.'],
+  ['current', 'A Current', 'What production wears today.'],
+  ['refined', 'B Refined', 'One step firmer everywhere, the same quiet voice.'],
+  ['confident', 'C Confident', 'The strongest hierarchy. Dense lists start to feel heavy.'],
+] as const;
+const d = DIRS.find((x) => x[0] === q.get('d')) ?? DIRS[0], code = TYPE_LOOKS[d[0]], l = decode(code) ?? look('c');
+const GO = [['/account/world?online=many', 'Home'], ['/me', 'Profile'], ['/world?show=sessions', 'Sessions'], ['/messages?sample=5', 'Messages'], ['/lab/sign-in', 'Sign-in']];
+---
+<!doctype html>
+<html lang="en" data-theme={theme} data-theme-pref={theme} data-motion="fluid" data-look={l.id} {...lookAttrs(l)}>
+  <head>
+    <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" /><meta name="robots" content="noindex" />
+    <title>Type · Opus</title>
+    <link rel="stylesheet" href={'/lab/identity/look.css?c=' + code} />
+  </head>
+  <body class="rf">
+    <header class="rf__bar">
+      <div class="rf__top"><h1>Type</h1><div class="rf__acts"><a class="btn-app btn-app--ghost btn-app--sm" href={`?t=${other}&d=${d[0]}`}>{other === 'light' ? 'Light' : 'Dark'}</a><button class="btn-app btn-app--sm" type="button" data-wear={code}>Wear it</button></div></div>
+      <nav class="rf__pick" aria-label="Direction">{DIRS.map((x) => <a href={`?t=${theme}&d=${x[0]}`} aria-current={x[0] === d[0] ? 'true' : undefined}>{x[1]}</a>)}</nav>
+      <p class="rf__say" role="status" data-say>{d[2]}</p>
+    </header>
+    <main class="rf__body">
+      <section class="tysp">
+        <h2 class="pg-title">Late Night Recording</h2>
+        <div class="tabs" role="tablist">{['Posts', 'Works', 'Library'].map((x, i) => <button class="tabs__tab" type="button" role="tab" aria-selected={i === 1 ? 'true' : 'false'}>{x}</button>)}</div>
+        <div class="sec-head"><h2>People to meet</h2><a class="see-all" href="#">See all</a></div>
+        <article class="tysp__post"><img src="/images/placeholders/producer.jpg" alt="" /><div><b>Dre Halston</b> <small>Example · 2h</small><p>Finished the second verse tonight. Looking for a vocalist who can carry the hook without fighting the drums.</p></div></article>
+        <article class="tysp__post"><img src="/images/placeholders/vocalist.jpg" alt="" /><div><b>Maya Okafor</b> <small>Example · 5h</small><p>Send it over.</p></div></article>
+        <div class="field"><label for="ty-i">Session name</label><input class="input" id="ty-i" value="Dre’s Session" /></div>
+        <div class="tysp__go"><button class="btn-app" type="button">Start session</button><button class="btn-app btn-app--ghost" type="button">Invite</button></div>
+        <ul class="rows" role="list">{[['Notifications', 'Requests and invitations'], ['Accessibility', 'Motion and contrast']].map((r) => <li><span class="rowi"><span class="rowi__t"><b>{r[0]}</b><small>{r[1]}</small></span></span></li>)}</ul>
+      </section>
+      <section><div class="sec-head"><h2>On real pages</h2></div><p class="rf__say">Press Wear it, then open one. Home, Profile, Sessions and Messages ask you to sign in.</p><div class="tysp__go" style="margin-top:14px">{GO.map((g) => <a class="btn-app btn-app--ghost btn-app--sm" href={g[0]}>{g[1]}</a>)}</div></section>
+    </main>
+    <script>
+      document.querySelector<HTMLElement>('[data-wear]')!.addEventListener('click', (e) => {
+        document.cookie = 'opus_look=' + (e.currentTarget as HTMLElement).dataset.wear + '; path=/; max-age=1209600; samesite=lax';
+        document.querySelector('[data-say]')!.textContent = 'This browser wears it now, on every page of the preview.';
+      });
+    </script>
+  </body>
+</html>

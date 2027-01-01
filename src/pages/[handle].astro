@@ -21,6 +21,7 @@ import { relationship, DEFAULT_INTRO, INTRO_MAX } from '@/server/connections';
 import { NO_OVERLAP, overlap } from '@/server/overlap';
 import { identityFor, readIdentity, viewerOf } from '@/server/identity';
 import { peopleCounts } from '@/server/profile-people';
+import { alertsReady } from '@/server/alerts';
 import { onlineNow } from '@/server/online';
 import { statusLabel } from '@/lib/online';
 import { audienceOf, bannerStyle, plural, readerLocale, type SectionKey, type Viewer, type VisKey } from '@/lib/profile-identity';
@@ -275,6 +276,7 @@ const topStatuses = ownAvail ? (Object.keys(AVAIL_STATUS) as (keyof typeof AVAIL
 // With no banner the page stands in the light of their work, unless they switched it off.
 const stageLight = more.look.light === 'none' ? null : ownCover ?? ownPhoto;
 // What is true right now: a Session, else the status they set for their connections (src/server/online.ts).
+const alertsOn = rel?.state === 'connected' && (await alertsReady(env.DB));
 const said = viewer && !live && p.status === 'published' && (ownerReal ? preview !== 'all' : rel?.state === 'connected') ? await onlineNow(env, viewer).catch(() => null) : null;
 const saidMe = ownerReal && said && !said.me.invisible ? said.me.status : null;
 const saidThem = said && !ownerReal ? said.people.find((x) => x.pid === p.id) ?? null : null;
@@ -397,6 +399,7 @@ const FIRST = '(function(){var h=location.hash.slice(1).toLowerCase(),o={photos:
                 ) : (
                   <>
                     {rel?.state === 'received' && <button type="button" class="mp__more-plain" data-message-handle={p.handle}>Message</button>}
+                    {rel?.state === 'connected' && alertsOn && <button type="button" class="mp__more-plain" data-sheet-open="al-prefs" data-alerts-for={p.handle} data-name={p.displayName} aria-haspopup="dialog">Alerts</button>}
                     {rel?.state === 'connected' && <a class="mp__more-link" href={'/sessions/new?with=' + encodeURIComponent(p.handle)}>Invite to a session</a>}
                     {canRequest && <button type="button" class="mp__more-plain" data-sheet-open="rq-sheet" aria-haspopup="dialog">Request a session</button>}
                     {offers.length > 0 && <a class="mp__more-link" href={offers.length === 1 ? '/services/' + offers[0]!.id : '/services?by=' + encodeURIComponent(p.handle)}>Services</a>}
