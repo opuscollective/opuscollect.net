@@ -118,6 +118,11 @@ export function shortAgo(at: number, t: number): string {
 /** A count as it is shown: nothing at zero, "1.2K" past a thousand. */
 export const countLabel = (n: number): string => (n <= 0 ? '' : n < 1000 ? String(n) : n < 10_000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'K' : n < 1_000_000 ? Math.round(n / 1000) + 'K' : (n / 1_000_000).toFixed(1).replace(/\.0$/, '') + 'M');
 
+/** A moment a comment points at, kept inside the sound (whole milliseconds); null when it points nowhere real. */
+export function momentIn(v: unknown, soundMs: number): number | null {
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= soundMs && soundMs > 0 ? Math.round(v) : null;
+}
+
 /** Comment text: plain, line breaks kept, control characters dropped. */
 export const cleanText = (v: unknown, max: number): string =>
   (typeof v === 'string' ? v : '').slice(0, max * 2).replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, max);

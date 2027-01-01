@@ -1,0 +1,79 @@
+---
+/**
+ * Three directions for an Opus post, in the real shell (Bogo 2026-12-31: "What are you creating?"). docs/post-directions.md.
+ *   ?x=a|b|c  Editorial, Gallery, Opus Original   ?v=home|profile   ?p=<post>&i=<picture>  opened   ?t=light
+ *   ?n=1|2|3|words  how much there is to show     ?pr=1  also what Opus cannot do yet   ?bare=1  without the strip
+ * Preview and local only. Nothing here reads or writes a member's data: every request to /api is answered in the page.
+ * His Christmas Eve post is real, word for word; everyone else is an example, and the strip says so.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import ProfileTop from '@/components/profile/ProfileTop.astro';
+import ProfileTabs from '@/components/profile/ProfileTabs.astro';
+import { EXAMPLES } from '@/data/lab/profile-top';
+import { PICK, decode, encode, look, lookAttrs } from '@/lib/look';
+import '@/styles/app.css';
+import '@/styles/profile-blueprint.css';
+import '@/styles/lab/posts.css';
+export const prerender = false;
+const env = (Astro.locals as { runtime?: { env?: { SITE_ENV?: string } } }).runtime?.env;
+if (env?.SITE_ENV !== 'preview' && env?.SITE_ENV !== 'development') return new Response(null, { status: 404, statusText: 'Not found' });
+const q = Astro.url.searchParams, l = decode(PICK) ?? look('c'), bare = q.get('bare') === '1', e = EXAMPLES.own!;
+const boot = JSON.stringify({ id: l.id, attrs: lookAttrs(l), t: q.get('t') === 'light' ? 'light' : 'dark' });
+const MANY = [['full', 'Busy'], ['3', 'Three posts'], ['2', 'Two'], ['1', 'One'], ['words', 'No photographs or releases']];
+---
+<BaseLayout title="Posts" noindex assistant={false} messages={false} hideFooter>
+  <Fragment slot="head">
+    <link rel="stylesheet" href={'/lab/identity/look.css?c=' + encode(l)} />
+    <script is:inline define:vars={{ boot }}>
+      (function () {
+        var b = JSON.parse(boot), d = document.documentElement;
+        d.classList.add('is-signed-in'); d.dataset.theme = b.t; d.dataset.themePref = b.t; d.dataset.look = b.id;
+        for (var k in b.attrs) d.setAttribute(k, b.attrs[k]);
+        var me = { name: 'Bogo', photo: '/images/bogo-lookaway.jpg', verified: true, handle: 'bogo' }, real = window.fetch;
+        window.fetch = function (input, init) {
+          var u = new URL(typeof input === 'string' ? input : input.url || String(input), location.href);
+          if (u.origin !== location.origin || u.pathname.indexOf('/api/') !== 0) return real.call(window, input, init);
+          var body = u.pathname === '/api/messages/unread' ? { signedIn: true, dm: 0, group: 0, requests: 0, sessions: 0, notifications: 0, inbox: true, me: me, discord: 'bogo', services: false } : { ok: true };
+          return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } }));
+        };
+        // Home and your own picture move this playground. Any other link says where it would lead.
+        addEventListener('click', function (e) {
+          var a = e.target.closest && e.target.closest('a[href]'); if (!a || a.getAttribute('href').charAt(0) === '#') return;
+          var h = a.getAttribute('href'), v = h === '/account/world' ? 'home' : h === '/me' || h === '/bogo' || a.hasAttribute('data-rail-me') ? 'profile' : '';
+          e.preventDefault(); e.stopImmediatePropagation();
+          var go = v && document.querySelector('[data-set="v:' + v + '"]');
+          if (go) go.click(); else if (window.opusToast) window.opusToast('In Opus this opens ' + (a.getAttribute('aria-label') || (a.querySelector('b') || a).textContent.trim()));
+        }, true);
+      })();
+    </script>
+  </Fragment>
+  <div class="room" data-room aria-hidden="true"><i></i><i></i></div>
+  <section class="app px" data-posts data-x="a" data-v="home">
+    {!bare && <nav class="plab" aria-label="Playground">
+      <div>{[['a', 'Editorial'], ['b', 'Gallery'], ['c', 'Opus Original']].map(([k, n]) => <button type="button" data-set={'x:' + k}>{k!.toUpperCase()}<span> {n}</span></button>)}</div>
+      <div>{[['home', 'Home'], ['profile', 'Profile']].map(([k, n]) => <button type="button" data-set={'v:' + k}>{n}</button>)}</div>
+      <details><summary>Options</summary><div>
+        <p>How much is there</p>{MANY.map(([k, n]) => <button type="button" data-set={'n:' + k}>{n}</button>)}
+        <button type="button" data-set="mix:1">C with B’s gallery on the profile</button>
+        <p>Theme</p><button type="button" data-set="t:dark">Dark</button><button type="button" data-set="t:light">Light</button>
+        <p>Not in Opus today</p><button type="button" data-set="pr:1">Show proposed: video uploads, long writing, comments on a moment</button>
+        <p>Your Christmas Eve post</p><button type="button" data-own>Use your own photos, on this device only</button><input type="file" accept="image/*" multiple hidden data-own-file />
+      </div></details>
+      <p>Example people, work and numbers. Your Christmas Eve words are real.</p>
+    </nav>}
+    <div class="px__home" data-home><div class="tabs" role="tablist" aria-label="Feed"><button class="tabs__tab" role="tab" type="button" aria-selected="true" data-tab-f="foryou">For You</button><button class="tabs__tab" role="tab" type="button" aria-selected="false" data-tab-f="following">Following</button></div></div>
+    <div class="px__prof mp pf" data-profile hidden><div class="op">
+      <ProfileTop {...e} place={{ label: e.place, href: '/world' }}><button slot="act" class="btn-app btn-app--soft" type="button">Edit profile</button></ProfileTop>
+      <ProfileTabs />
+      <div class="px__ways"><div role="group" aria-label="View"><button type="button" data-way="own" aria-label="Arranged"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 5h6.500v8H4.500zM14 5h5.500v5H14zM14 13h5.500v6H14zM4.500 16H11v3H4.500z"/></svg></button><button type="button" data-way="read" aria-label="One after another"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.500 4.500h13v9h-13zM5.500 17h13M5.500 20h8"/></svg></button></div><button type="button" data-arrange>Arrange</button></div>
+    </div></div>
+    <div class="px__d" data-draw></div>
+  </section>
+  <div class="ov" data-op tabindex="-1" aria-label="Post" role="dialog" aria-modal="true" hidden></div>
+</BaseLayout>
+<script>
+  import '@/scripts/lab/posts-lab';
+  import { initStage } from '@/scripts/profile-stage';
+  initStage();
+  dispatchEvent(new CustomEvent('opus:me', { detail: { me: { name: 'Bogo', photo: '/images/bogo-lookaway.jpg', verified: true, handle: 'bogo' }, discord: 'bogo' } }));
+</script>

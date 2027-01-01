@@ -675,6 +675,14 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - Example people are previews only: `?people=none|1|50|many` (`src/data/lab/world.ts`).
 - Checks: `scripts/qa-world/scope.mjs`, `privacy.mjs`, `scripts/qa-collective/`. Chromium only.
 
+## Posts: the foundation kept, the opened post from B (Bogo 2026-12-31; PREVIEW ONLY until he approves; full detail `docs/post-viewer.md`)
+- His decision on the three directions: none is approved as a whole. "Preserve the existing production foundation and refine it"; no "automatically generated oversized headlines", "masonry Home feed" or "oversized motivational text tiles". From B he kept the opened-post viewer, the conversation beside it, the symmetrical waveform, and media apart from conversation. `/lab/posts` and `docs/post-directions.md` are reference only: do not bring A, B or C back whole.
+- **One identity row** (`identityHtml`, `feed-html.ts`): add to a name there and nowhere else. Content uses the full width; no picture column. Order: like, comment, repost, share, save.
+- **Opening is on purpose** (`post-viewer.ts`, 961px and up): the real article moves into the dialog and back, never a copy. Playing, scrubbing, turning pictures and answering never open it. Phones use the post's page, the comments sheet and the picture alone.
+- **Comments at a moment** in a post's sound: `post_comments.at_ms`, migration **0059**, hidden without it. A moment is attached only when pressed.
+- My choices, unconfirmed: what phones open; moments only on top-level comments; the dark stage in the light theme.
+- `.ln` and `.op` are taken by `motion.css` and the profile: never reuse a short class name without a search.
+
 ## Native integration (Bogo 2026-12-25; long-term roadmap, NOTHING BUILT; `docs/native-integration.md`)
 - Dynamic Island, Live Activities, widgets, push, calendar and deep links will read **one activity lifecycle** (requested, upcoming, active, ending, completed, canceled), derived from start, end, status and now, with one adapter per kind. Never a separate system per feature.
 - **Rule for new work now**: anything with a time has a start, an end where known, a zone, a status and a permanent address, announces itself through `notify()`, and appears in the calendar feed.
@@ -690,6 +698,7 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 
 - 2026-12-31 (7:30 PM CT): Bogo asked for an independent assessment of the side bar ("Do not blindly implement my observations") with four versions in real pages, and made "60Hz to 240Hz" a permanent principle. Nothing to production until he has reviewed the comparison. My choices, unconfirmed: D's numbers, the empty space under Create staying, pages arriving in a quarter of a second instead of 0.6.
 
+- 2026-12-31 (8:12 PM CT): Bogo's refinement brief: none of the three post directions approved whole; the production feed and grid are refined and B's opened post, sidebar and waveform kept, with timed comments to explore. Built on a preview (Part 1, "Posts"). Migration 0059.
 - 2026-12-31 (8:47 PM CT): Bogo: `/sessions/new` must fit the window "like opening a native session lobby", and the Opus Native Experience becomes a permanent principle (Part 1). Built: the lobby and the open room fit every size checked; Where and Session settings are sheets; the settings line is a control above Start. My choices, unconfirmed: settings above the button, two tiles for where and when, other people's clocks only in the time picker, the portrait leaving In person on the smallest phones. Found on the way and fixed: on tablets the side bar folded to one icon while a Session ran.
 
 - 2026-12-31 (4:37 AM CT): Bogo's typography, polish and social presence brief before inviting the first artists by hand; "Do not push to production yet." Built on a preview (Part 1, "Typography and people on Home"), stacked on the sign-in work (PR 122).
