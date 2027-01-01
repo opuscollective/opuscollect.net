@@ -100,6 +100,8 @@ const PEN = actionIcon('post');
         )}
         {tab !== 'saved' && (canPost
           ? <button class="fd-new" type="button" data-sheet-open="fd-new" aria-haspopup="dialog"><Fragment set:html={facePic(photo)} /><span class="fd-new__t">What are you making?</span><span class="fd-new__go">Post</span></button>
+          : me?.status === 'hidden'
+          ? <div class="fd-finish"><div><h2>Your page is hidden</h2><p>Opus hid it after a report. Write to us and a person will read it.</p></div><a class="btn-app" href="/account/help">Get help</a></div>
           : <div class="fd-finish"><div><h2>Finish your profile</h2><p>Then you can post, follow, connect and message.</p></div><a class="btn-app" href="/start">Finish</a></div>)}
 
         {tab === 'saved'
