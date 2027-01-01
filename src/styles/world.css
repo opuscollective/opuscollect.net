@@ -437,7 +437,7 @@ html:not([data-motion='fluid']) .im.is-skel, html:not([data-motion='fluid']) .pv
 
 /* ---------- Phones: Map view = full-screen map + bottom sheet; List view = full-screen list ---------- */
 @media (max-width: 860px) {
-  .world { --peek: 152px; display: block; height: calc(100svh - var(--hdr-h, 52px) - var(--pnav-h, 0px)); min-height: 300px; overflow: hidden; }
+  .world { --peek: 152px; display: block; height: calc(100svh - var(--hdr-h, 52px) - var(--pnav-h, 0px)); min-height: 260px; overflow: hidden; }
   .world .world__map { position: absolute; inset: 0; z-index: 0; } /* beats .maplibregl-map { position: relative } */
   .world__panel {
     position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; height: calc(100% - 8px);
