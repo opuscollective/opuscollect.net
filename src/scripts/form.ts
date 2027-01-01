@@ -36,6 +36,11 @@ export function status(form: HTMLFormElement, msg: string, kind: 'ok' | 'error' 
   if (!box) return;
   box.className = `form-status notice notice--${kind}`;
   box.textContent = msg;
+  if (kind === 'error' && msg.startsWith('Publish your profile')) {
+    const a = document.createElement('a');
+    a.className = 'link'; a.href = '/start'; a.textContent = 'Finish your profile';
+    box.append(' ', a);
+  }
   box.setAttribute('role', kind === 'error' ? 'alert' : 'status');
 }
 
