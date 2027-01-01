@@ -33,7 +33,7 @@ export function postTile(e: EntryLike, o: { from: string; pinned?: boolean; eage
   if (e.via) top.push('repost');
   let inner: string, what: string, tone = '';
   const video = p.pics.length ? null : postVideo(p.body);
-  const wave = (peaks: number[] | null) => peaks ? waveSvg(peaks, WAVE.narrow, 'pt__w') : '<i class="pt__w pt__w--flat" aria-hidden="true"></i>';
+  const wave = (peaks: number[] | null) => peaks ? waveSvg(peaks, WAVE.tile, 'pt__w pt__w--s') + waveSvg(peaks, WAVE.small, 'pt__w pt__w--m') + waveSvg(peaks, WAVE.row, 'pt__w pt__w--l') : '<i class="pt__w pt__w--flat" aria-hidden="true"></i>';
   const pic = (u: string) => `<img class="pt__i" src="${esc(u)}" alt="" loading="${load}" decoding="async" />`;
   const audio = p.audio ?? p.ref?.audio ?? null;
   if (p.pics.length) { inner = pic(p.pics[0]!); what = p.pics.length > 1 ? `${p.pics.length} pictures` : 'Picture'; if (p.pics.length > 1) top.push('images'); }

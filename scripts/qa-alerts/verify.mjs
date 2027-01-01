@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 const require = createRequire(import.meta.url);
 const { request } = require('playwright');
 const WS = require(fs.existsSync('node_modules/ws') ? process.cwd() + '/node_modules/ws' : 'ws');
-const base = 'http://localhost:4321', dir = '.wrangler/state/v3/d1/miniflare-D1DatabaseObject/';
+const base = process.env.BASE || 'http://localhost:4321', dir = '.wrangler/state/v3/d1/miniflare-D1DatabaseObject/';
 const db = fs.readdirSync(dir).filter((f) => f.endsWith('.sqlite') && f !== 'metadata.sqlite').map((f) => new DatabaseSync(dir + f)).find((d) => d.prepare("SELECT 1 FROM sqlite_master WHERE name = 'alert_prefs'").get());
 db.exec('PRAGMA busy_timeout = 5000');
 const sql = (s) => db.exec(s), one = (s) => db.prepare(s).get();

@@ -23,7 +23,7 @@
 import { discordMayCreate } from '@/lib/consent';
 import { DISCORD_CONSENT_MESSAGE, recordConsent } from './consent';
 import type { AstroCookies } from 'astro';
-import { claim, gate, promoteIfAdmin, spend } from './access';
+import { claim, gate, makeAccount, promoteIfAdmin, spend } from './access';
 import { track } from './track';
 import { confirmedEmail, discordLoginPlan, inviteUrl, linkTaken, roomName, roomUntil, safeNext, withoutMember } from '@/lib/discord-link';
 import { discordFetch, discordOn } from './discord';
@@ -232,7 +232,7 @@ export async function completeLogin(env: Env, code: string, state: string, origi
       await claim(env, invite);
       userId = randomId(); created = true;
       // No password: they come back with Discord, an emailed code, or set one with "Forgot password".
-      await db.prepare('INSERT INTO users (id, email, password_hash, email_verified_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)').bind(userId, email, await hashPassword(randomId(32)), t, t, t).run();
+      await makeAccount(env, invite, { id: userId, email, hash: await hashPassword(randomId(32)), confirmedAt: t });
       await recordConsent(env, userId, 'discord');
       await audit(db, userId, 'account.created', { via: 'discord' });
       if (cookies) await spend(env, cookies, userId, invite);

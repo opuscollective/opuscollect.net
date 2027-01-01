@@ -37,7 +37,7 @@
 .fd-fab { display: none; }
 @media (max-width: 960px) {
   .fd-tabs:has(.fd-fab) { padding-inline: 60px; }
-  .fd-fab { position: absolute; right: 12px; top: 3px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--fill); color: var(--text); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform var(--m-hover) var(--m-ease); }
+  .fd-fab { position: absolute; right: 12px; top: 3px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-2); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform var(--m-hover) var(--m-ease); }
   .fd-fab:active { transform: scale(var(--m-press, 0.98)); }
   .fd-fab:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
   .fd-fab svg { width: 20px; height: 20px; }

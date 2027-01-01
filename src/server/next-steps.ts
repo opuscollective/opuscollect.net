@@ -75,7 +75,7 @@ export async function quickActions(env: Env, user: SessionUser): Promise<Action[
   const live = p?.status === 'published';
   const [demos, invites] = await Promise.all([
     DEMOS_ENABLED && user.emailVerified ? demosOn(db).catch(() => false) : Promise.resolve(false),
-    live && user.role !== 'admin' ? (earlyAccess(env) ? invitesLeft(db, user).catch(() => 0) : Promise.resolve(1)) : Promise.resolve(0),
+    live && user.role !== 'admin' ? (earlyAccess(env) ? invitesLeft(env, user).catch(() => 0) : Promise.resolve(1)) : Promise.resolve(0),
   ]);
   const out: Action[] = [];
   if (demos && p) out.push({ key: 'demo', label: 'Upload sound', href: '/sounds/new' });

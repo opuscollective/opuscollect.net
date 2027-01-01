@@ -29,8 +29,9 @@
 .dp__wave { position: relative; height: 48px; min-width: 0; cursor: pointer; touch-action: pan-y; border-radius: var(--r-xs); -webkit-tap-highlight-color: transparent; user-select: none; }
 .dp__bars { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .dp__wave { container-type: inline-size; }
-.dp__bars--n { display: none; }
-@container (max-width: 260px) { .dp--sm .dp__bars { display: none; } .dp--sm .dp__bars--n { display: block; } }
+.dp__bars--n, .dp__bars--m { display: none; }
+@container (max-width: 430px) { .dp--sm .dp__bars { display: none; } .dp--sm .dp__bars--m { display: block; } }
+@container (max-width: 260px) { .dp--sm .dp__bars--m { display: none; } .dp--sm .dp__bars--n { display: block; } }
 @container (max-width: 520px) { .dp--lg .dp__bars { display: none; } .dp--lg .dp__bars--n { display: block; } }
 .dp__on { position: absolute; inset: 0; clip-path: inset(0 calc(100% - var(--p)) 0 0); }
 /* No measured waveform: a plain track. Never a made-up shape. */
@@ -57,7 +58,7 @@
 .dp--lg .dp__play svg { width: 30px; height: 30px; }
 .dp--lg .dp__time { grid-area: time; font-size: var(--fs-head); font-weight: var(--fw-ui); letter-spacing: -0.02em; }
 .dp--lg .dp__err { grid-area: err; }
-.dp--lg .dp__bars path { stroke-width: 2.25; }
+.dp--lg .dp__bars path { stroke-width: 1.75; }
 .dp--lg .dp__buf { display: block; }
 /* Small: in rows and lists. */
 .dp--sm .dp__play { width: 40px; height: 40px; }

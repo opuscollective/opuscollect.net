@@ -5,7 +5,8 @@
  * on this device, so it still counts if they continue with Discord or come back tomorrow.
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { earlyAccess, findInvite, rememberInvite } from '@/server/access';
+import { HELD_SAYS } from '@/lib/access-rules';
+import { earlyAccess, findInvite, holdOn, rememberInvite } from '@/server/access';
 import { mediaUrl } from '@/server/profiles';
 import { facePic } from '@/lib/person';
 import AuthFrame from '@/components/auth/AuthFrame.astro';
@@ -23,6 +24,8 @@ if (inv?.live) rememberInvite(Astro.cookies, inv.code, Astro.url.protocol === 'h
 const by = inv ? await env.DB.prepare(`SELECT p.display_name AS name, p.photo_key AS photo, p.handle FROM access_invites i JOIN profiles p ON p.owner_user_id = i.created_by AND p.kind = 'musician' AND p.status = 'published' WHERE i.code = ?`)
   .bind(inv.code).first<{ name: string; photo: string | null; handle: string }>().catch(() => null) : null;
 const open = !earlyAccess(env);
+// A pause, or a full house: said here, before anyone types an email. The invitation stays good.
+const wait = inv?.live ? await holdOn(env, inv) : null;
 const state = inviteState(inv);
 const says = state === 'live' ? null : INVITE_SAYS[state];
 // An invitation shared in the Opus Discord carries ?from=discord: the next screen then shows Discord first.
@@ -35,7 +38,8 @@ cameFromDiscord(Astro);
         <h1 class="au__t">You’re invited</h1>
         <p class="au__lead">Opus is where you find the people, sessions and studios to finish your music.</p>
         {by && <p class="iv__by"><Fragment set:html={facePic(mediaUrl(by.photo), by.name)} /><span><b>{by.name}</b> invited you</span></p>}
-        <div class="au__acts"><a class="btn-app btn-app--lg btn-app--block" href="/sign-up?setup=individual">Accept invitation</a></div>
+        {wait ? <p class="au__lead iv__wait" role="status">{HELD_SAYS[wait]}</p>
+          : <div class="au__acts"><a class="btn-app btn-app--lg btn-app--block" href="/sign-up?setup=individual">Accept invitation</a></div>}
       </>
     ) : (
       <>
@@ -49,6 +53,7 @@ cameFromDiscord(Astro);
 </BaseLayout>
 <style>
   .iv__by { display: flex; align-items: center; gap: 12px; margin: 24px 0 0; font-size: 15px; color: var(--text-2); }
+  .iv__wait { margin-top: 24px; }
   .iv__by b { font-weight: var(--fw-label); color: var(--text); overflow-wrap: anywhere; }
   .iv__by :global(.person__pic) { --person: 40px; display: block; flex: none; }
 </style>

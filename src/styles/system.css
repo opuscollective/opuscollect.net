@@ -407,7 +407,7 @@ label, .chip, .rowi, .menu__row, .tabs__tab, .icon-btn, summary, a, button { -we
 
 /* ---------- The Opus waveform (src/lib/wave.ts): one stroke everywhere; what has played is the same drawing at full strength. ---------- */
 .owave { display: block; }
-.owave path { fill: none; stroke: var(--text); stroke-width: 1.75; stroke-linecap: round; vector-effect: non-scaling-stroke; opacity: .32; }
+.owave path { fill: none; stroke: var(--text); stroke-width: 1.5; stroke-linecap: round; vector-effect: non-scaling-stroke; opacity: .32; }
 :is(.owave.fa__bars--on, .owave.dp__bars--on, .is-on > .owave, .ms-wave__on .owave) path { opacity: 1; }
 
 /* ---------- A member with no photograph (src/lib/face.ts): their initials on one of six graphites, read from the name. ---------- */

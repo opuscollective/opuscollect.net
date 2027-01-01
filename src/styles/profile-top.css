@@ -11,7 +11,7 @@
   position: absolute; z-index: -1; inset: calc(var(--top) * -1) 0 auto calc(var(--under, 0px) * -1); height: calc(var(--at) + var(--av) + 76px); overflow: hidden; pointer-events: none;
   --fade: linear-gradient(#000 0, #000 calc(var(--at) * .42), rgb(0 0 0 / .93) calc(var(--at) * .62), rgb(0 0 0 / max(.72, var(--s1))) calc(var(--at) * .84), rgb(0 0 0 / var(--s1)) calc(var(--at) + var(--av) * .12), rgb(0 0 0 / var(--s2)) calc(var(--at) + var(--av) * .56), rgb(0 0 0 / calc(var(--s2) * .52)) calc(var(--at) + var(--av)), rgb(0 0 0 / calc(var(--s2) * .16)) calc(var(--at) + var(--av) + 42px), transparent);
   -webkit-mask-image: var(--fade); mask-image: var(--fade); }
-[data-theme='dark'] .pf-bn { --s1: var(--sd1, .43); --s2: var(--sd2, .29); }
+[data-theme='dark'] .pf-bn:not(.pf-bn--drawn) { --s1: var(--sd1, .43); --s2: var(--sd2, .29); }
 .pf-bn img, .pf-bn i { display: block; width: 100%; height: 100%; }
 .pf-bn img { position: relative; object-fit: cover; }
 .pf-bn img, .pf-bn i { grid-area: 1 / 1; } .pf-bn:not(.pf-bn--light) i { position: absolute; inset: 0; visibility: hidden; background: center / cover no-repeat; }
@@ -20,6 +20,10 @@
 .pf-bn--light i { background: center / cover no-repeat; opacity: .3; }
 [data-theme='dark'] .pf-bn--light i { opacity: .46; }
 .op:has(.pf-bn--light), .op:not(:has(.pf-bn)) { --air: 40px; }
+/* Drawn for someone who has added none: room to be seen as a place, and the same leaving into the page as a picture's. */
+.pf-bn--drawn { --s1: .34; --s2: .12; color: #ededf2; } [data-theme='light'] .pf-bn--drawn { color: #3c3c46; }
+.op:has(.pf-bn--drawn) { --air: 76px; }
+.pf-bn__art { position: absolute; inset: 0; width: 100%; height: 100%; } [data-theme='light'] .pf-bn__art { opacity: .5; }
 /* Where the app's controls stand, a little of the page's shade, so they read on any picture. */
 .pf-bn:not(.pf-bn--light)::after { content: ''; position: absolute; inset: 0 0 auto; height: calc(var(--top) + 32px); background: linear-gradient(rgb(0 0 0 / .4), transparent); }
 .pf-bn[data-top='bright']::after { background: linear-gradient(rgb(255 255 255 / .42), transparent); }
@@ -195,6 +199,7 @@
   .is-signed-in .pf-bn { --under: var(--rail-w, 0px); }
   .op.op { padding-top: 0; }
   .op:has(.pf-bn--light), .op:not(:has(.pf-bn)) { --air: 64px; }
+  .op:has(.pf-bn--drawn) { --air: 120px; }
   .pf-bn.pf-bn::after { content: none; }
   /* A tall photograph on a wide screen is not cut to a strip: it stands at the right at its own scale, and its own light
      carries the rest of the width. */

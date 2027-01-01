@@ -27,17 +27,18 @@ svg.qa-ic--dots { fill: currentColor; stroke: none; }
 .qa-home__l .qa-it { flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 12px; height: 100%; min-height: 84px; padding: 12px; border-radius: 16px; background: var(--fill); }
 @media (hover: hover) { .qa-home__l .qa-it:hover { background: var(--fill-2); } }
 
-/* The same shortcuts where Home is one column: one line that swipes to the edge of the screen */
-.qa-home--line { margin: 0 0 22px; }
-.qa-home .qa-line { display: flex; gap: 8px; margin: 0 calc(-1 * var(--page-x, 20px)); padding: 2px var(--page-x, 20px); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; list-style: none; }
+/* The same shortcuts where Home is one column: one quiet line that swipes to the edge of the screen. People lead and the
+   feed follows, so the line has no surfaces of its own (Bogo 2027-01-01: "reducing unnecessary visual competition"). */
+.qa-home--line { margin: -8px 0 10px; }
+.qa-home .qa-line { display: flex; gap: 2px; margin: 0 calc(-1 * var(--page-x, 20px)); padding: 2px var(--page-x, 20px); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; list-style: none; }
 .qa-line::-webkit-scrollbar { display: none; }
 .qa-line > li { flex: none; }
-.qa-chip { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 13px; border: 0; border-radius: var(--r-pill); background: var(--pane, var(--fill)); box-shadow: var(--pane-edge, none); color: var(--text); font: inherit; text-decoration: none; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color var(--m-hover) var(--m-ease), transform var(--m-feedback) var(--m-ease); }
-.qa-chip b { font-size: var(--fs-sub); }
-.qa-chip svg.qa-ic { width: 19px; height: 19px; }
+.qa-chip { display: flex; align-items: center; gap: 7px; height: 44px; padding: 0 12px 0 0; border: 0; border-radius: var(--r-pill); background: none; color: var(--text-2); font: inherit; text-decoration: none; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color var(--m-hover) var(--m-ease), transform var(--m-feedback) var(--m-ease); }
+.qa-chip b { font-size: var(--fs-sub); font-weight: var(--fw-ui); }
+.qa-chip svg.qa-ic { width: 18px; height: 18px; }
 .qa-chip:active { transform: scale(var(--m-press)); }
-.qa-chip--edit { justify-content: center; width: 44px; padding: 0; color: var(--text-2); }
-@media (hover: hover) { .qa-chip:hover { background: var(--fill-2); } }
+.qa-chip--edit { justify-content: center; width: 44px; padding: 0; color: var(--text-3); }
+@media (hover: hover) { .qa-chip:hover { color: var(--text); } }
 @media (min-width: 1180px) { .qa-home--line { display: none; } }
 
 /* New post in the feed's tabs, phones */

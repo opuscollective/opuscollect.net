@@ -5,11 +5,13 @@
  * Messages and when it is opened; only how many strokes there are changes with the room there is.
  *
  * Measured, never made up: a stroke is the loudest measurement in its slice. With no measurement the caller draws a
- * plain line. Strokes stand about four pixels apart, so they never close into a block (the old Sounds list drew all 160
- * in a 300px row) nor thin out into a picket fence.
+ * plain line. Strokes stand three to four pixels apart, so they never close into a block (the old Sounds list drew all 160
+ * in a 300px row) nor thin out into a picket fence. Where a place has very different widths it draws the sizes it needs and
+ * its own container query shows the one that keeps that pitch (Bogo 2027-01-01: "the detailed, symmetrical signature
+ * waveform should carry throughout the platform").
  */
-/** How many strokes: a narrow row or a phone; a row or a card; a wide panel; an opened sound (every measurement). */
-export const WAVE = { narrow: 48, row: 84, wide: 120, all: 160 } as const;
+/** How many strokes, by the width there is: about 110px, 160, 220, 320, 400 and 530 or more (every measurement). */
+export const WAVE = { tile: 32, narrow: 48, small: 64, row: 96, wide: 120, all: 160 } as const;
 
 /** `n` strokes from measured peaks (0 to 100), on a field 4n wide and 100 high. */
 export function strokes(peaks: number[], n: number): string {

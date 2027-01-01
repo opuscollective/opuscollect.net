@@ -185,9 +185,9 @@ export function parsePeaks(v: unknown): number[] | null {
 export interface PlayerView { src: string; title: string; by?: string; ms: number; peaks: number[] | null; size?: 'lg' | 'sm'; label?: string }
 /** One player. `src` is the Worker's authorised address for the file; the script in src/scripts/demo-player.ts drives it. */
 export function playerHtml(p: PlayerView): string {
-  // Two drawings, and the one that fits the width it gets is shown (demos.css): the strokes keep the same pitch in both.
+  // A drawing for each width it may get, and the one that fits the width it gets is shown (demos.css): the strokes keep the same pitch in both.
   const svg = (cls: string) => p.peaks
-    ? (p.size === 'sm' ? waveSvg(p.peaks, WAVE.narrow, `dp__bars dp__bars--n ${cls}`) + waveSvg(p.peaks, WAVE.row, `dp__bars ${cls}`) : waveSvg(p.peaks, WAVE.row, `dp__bars dp__bars--n ${cls}`) + waveSvg(p.peaks, WAVE.all, `dp__bars ${cls}`))
+    ? (p.size === 'sm' ? waveSvg(p.peaks, WAVE.small, `dp__bars dp__bars--n ${cls}`) + waveSvg(p.peaks, WAVE.row, `dp__bars dp__bars--m ${cls}`) + waveSvg(p.peaks, WAVE.all, `dp__bars ${cls}`) : waveSvg(p.peaks, WAVE.row, `dp__bars dp__bars--n ${cls}`) + waveSvg(p.peaks, WAVE.all, `dp__bars ${cls}`))
     : `<span class="dp__line ${cls}" aria-hidden="true"></span>`;
   return `<div class="dp${p.size ? ` dp--${p.size}` : ''}${p.peaks ? '' : ' dp--flat'}" data-player data-state="idle" data-src="${esc(p.src)}" data-title="${esc(p.title)}" data-by="${esc(p.by ?? '')}" data-ms="${p.ms}">
   <button class="dp__play" type="button" data-play aria-label="Play ${esc(p.label ?? p.title)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="dp__i-play" d="M8 5.500v13l11-6.500z"/><path class="dp__i-pause" d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/></svg><i class="dp__spin" aria-hidden="true"></i></button>
