@@ -210,7 +210,9 @@ function choose(id: string, move = true) {
 }
 const sayVis = () => { $('[data-vis]', where).textContent = showCity.checked ? 'On your profile and in World. Never your address or exact location.' : 'Only you know it. You still count in the world, not in the city.'; };
 showCity.addEventListener('change', () => { sayVis(); keep(); });
-const look = (note = '', bad = false) => { part(city); say(cSay, note, bad); cityVal.value = ''; cityText.value = ''; cityText.focus({ preventScroll: true }); };
+/** The reason stands in the line above the field: the list of cities opens under it and would cover anything there. */
+const asked = lead.textContent ?? '';
+const look = (note = '') => { part(city); say(cSay); lead.textContent = note || asked; cityVal.value = ''; cityText.value = ''; cityText.focus({ preventScroll: true }); };
 cityVal.addEventListener('change', () => { if (cityVal.value) choose(cityVal.value); });
 $('[data-search]', where).addEventListener('click', () => look());
 $('[data-change]', where).addEventListener('click', () => { here = null; place = ''; fly(1200); look(); });

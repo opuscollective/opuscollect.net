@@ -128,7 +128,7 @@ await Promise.all([
     const m = await member({ permissions: [], viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const g = await setup(m); await g.evaluate(() => { navigator.geolocation.getCurrentPosition = (_, no) => no({ code: 1 }); });
     await g.click('[data-locate]'); await g.waitForSelector('[data-cf-text]:visible');
-    ok('location refused: the city search opens, kindly', /that’s fine/.test(await g.locator('[data-say2]').innerText())); ok('and it still fits the phone', await fits(g));
+    ok('location refused: the city search opens, kindly', /that’s fine/.test(await g.locator('[data-where-lead]').innerText())); ok('and it still fits the phone', await fits(g));
   })(),
   (async () => {
     const m = await member({ permissions: ['geolocation'], geolocation: { latitude: 33.40812, longitude: -86.81433 } });

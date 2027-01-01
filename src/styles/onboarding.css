@@ -69,7 +69,7 @@ html:has([data-setup]) :is(body, #main) { padding: 0 !important; margin: 0; back
 .ob__ok.is-ok { background: var(--text); -webkit-mask: var(--tick) center / contain no-repeat; mask: var(--tick) center / contain no-repeat; --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.500 10 17.500 19.500 7'/%3E%3C/svg%3E"); }
 .ob__ok.is-on { border-radius: 50%; background: conic-gradient(from 90deg, transparent 12%, var(--text-3)); -webkit-mask: radial-gradient(closest-side, transparent 78%, #000 83%); mask: radial-gradient(closest-side, transparent 78%, #000 83%); animation: spin .8s linear infinite; }
 /* One line that is always there, so nothing moves when it has something to say. */
-.ob__say { margin: 0; min-height: 34px; box-sizing: border-box; padding: 7px 4px 6px; font-size: .8125rem; line-height: 1.45; color: var(--text-2); text-wrap: balance; }
+.ob__say { margin: 0; min-height: 38px; box-sizing: border-box; padding: 7px 4px 12px; font-size: .8125rem; line-height: 1.45; color: var(--text-2); text-wrap: balance; }
 .ob__say.is-bad { color: var(--danger); }
 .ob__say button { position: relative; padding: 0; border: 0; background: none; font: inherit; font-weight: 500; color: var(--text); cursor: pointer; }
 .ob__say button::after { content: ''; position: absolute; inset: -13px -10px; }
@@ -110,7 +110,7 @@ html:has([data-setup]) :is(body, #main) { padding: 0 !important; margin: 0; back
 .ob__here { display: grid; margin-top: 30px; }
 .ob__cn { margin: 0; font-size: var(--cn, 1.75rem); font-weight: 400; letter-spacing: -.032em; line-height: 1.12; text-wrap: balance; }
 .ob__cr { margin: 5px 0 0; font-size: 1rem; color: var(--text-2); }
-.ob__vis { display: flex; align-items: center; gap: 16px; margin: 22px 0 18px; padding: 0 var(--pad); text-align: left; cursor: pointer; }
+.ob__vis { display: flex; align-items: center; gap: 16px; margin: 22px 0 24px; padding: 0 var(--pad); text-align: left; cursor: pointer; }
 .ob__vis > span:first-child { flex: 1 1 auto; } .ob__vis b { display: block; font-size: .9375rem; font-weight: 450; }
 .ob__vis small { display: block; margin-top: 2px; font-size: .8125rem; line-height: 1.4; color: var(--text-2); }
 .ob__vis .sw i { background: var(--idle); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 18%, transparent); } .ob__vis .sw input:checked + i { background: var(--text); } .ob__vis .sw input:checked + i::after { background: var(--pane-solid); }

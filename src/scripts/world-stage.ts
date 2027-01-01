@@ -24,6 +24,8 @@ export class WorldStage {
   private now: Shot | null = null; private from: Shot | null = null; private to: Shot | null = null;
   private t0 = 0; private ms = 0; private raf = 0; private last = 0; private began = performance.now(); private turned = 0;
   private pins: Pin[] = [];
+  /** What this device can keep up with: 1 is everything, each slow spell takes a third off, and `held` stops the idle turning. */
+  private fine = 1; private slow = 0; private tick = 0; private held = false;
   constructor(private canvas: HTMLCanvasElement) {}
   private get still() { const m = document.documentElement.dataset.motion; return !!m && m !== 'fluid'; }
 
@@ -69,7 +71,8 @@ export class WorldStage {
     const y0 = Math.max(0, Math.floor(s.y - s.r * (1 + AIR))), y1 = Math.min(H, Math.ceil(s.y + s.r * (1 + AIR))), h = y1 - y0;
     const c = this.canvas;
     if (h <= 0) { c.style.height = '0'; return; }
-    const moving = t - this.t0 < this.ms, dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt((W > 900 ? (moving ? 1_500_000 : 2_600_000) : 1_000_000) / (W * h)));
+    const moving = t - this.t0 < this.ms, most = (W > 900 ? (moving ? 1_500_000 : 2_600_000) : 1_000_000) * (this.held && !moving ? 1 : this.fine);
+    const dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt(most / (W * h)));
     const w = Math.round(W * dpr), hh = Math.round(h * dpr);
     if (c.width !== w || c.height !== hh) { c.width = w; c.height = hh; }
     Object.assign(c.style, { top: y0 + 'px', width: W + 'px', height: h + 'px' });
@@ -84,7 +87,11 @@ export class WorldStage {
     cancelAnimationFrame(this.raf); this.raf = 0;
     if (document.hidden || !this.paint || this.still) return;
     const loop = (t: number) => {
-      const moving = t - this.t0 < this.ms + 40;
+      const moving = t - this.t0 < this.ms + 40, gap = t - this.tick; this.tick = t;
+      // Six slow frames in a row: the picture gives way, never the person's typing. (A longer pause was a hidden tab.)
+      this.slow = gap > 42 && gap < 4000 ? this.slow + 1 : Math.max(0, this.slow - 1);
+      if (this.slow >= 6) { this.slow = 0; if (this.fine > .2) this.fine *= .55; else this.held = true; }
+      if (this.held && !moving) { this.draw(t); return; } // stands still, drawn whole, until it is sent somewhere
       if (moving || t - this.last >= 36) { this.last = t; this.draw(t); }
       this.raf = requestAnimationFrame(loop);
     };

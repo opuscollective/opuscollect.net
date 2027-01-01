@@ -607,6 +607,20 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - My choices, unconfirmed: search first, the plate on its stem, hiding it at street level, the Collective as a row in List.
 - Checks: `scripts/qa-collective/`. Chromium only.
 
+## Opus Population and joining (Bogo 2027-01-01; PREVIEW ONLY until he approves; no migration; full detail `docs/opus-population.md`)
+- His words: "The goal is for someone to feel that the moment they join Opus, the world of Opus genuinely grows. Every creative counts." Where this differs from anything above (real-world population, "N People", setup's Releases step, "What first?"), it wins.
+- **Opus Population** = people with a published profile, a confirmed email (or used invitation), access not ended and "Show me in World" on. Each person once. Never studios, groups, samples. "Opus Population" where there is room, "Opus Pop." where there is not. Never beside "People", and **never a real-world population anywhere**.
+- **One place counts**: `src/server/population.ts`, answered at `/api/population`. Counted from the rows each time, never stored, stepped or estimated. A new screen with a number asks there.
+- **World and city are different numbers.** Someone who hides their city, shows only a region or gave none is in the world's number alone, and no screen may hint at it.
+- **Setup is one continuous place** (`/start`): Who are you? What do you do? Where are you based? Then their city grows by one, then the welcome. The planet behind it never reloads, and is the sign-in's own. No steps, counters or extra questions; what else Opus would like to know belongs in First steps (releases live there now).
+- **A number moves only after the server said this person joined**, once per person (KV `arrival:<userId>`). A reload shows it still.
+- **Location**: asked for only by their press, turned into a city on the device, then let go; never sent, stored or logged. Skipping is a complete membership: remote Sessions, search and Discord work without a city. Nothing new may require one unless it happens in person.
+- **A page Opus hid cannot be published or turned into a draft by its owner.**
+- Inviting uses the ordinary invitations (three each, `createInvite`) and the phone's own share sheet. Never contacts, never automatic.
+- No rankings of cities, levels, badges or targets.
+- My choices, unconfirmed: nobody in a city is said in words, not "0"; "first" means nobody else is publicly counted there; the World card's invite opens `/account/invite`.
+- Checks: `scripts/qa-onboarding/population.mjs`, `unfinished.mjs`, `scripts/qa-sessions/verify-noplace.mjs`. Chromium only. The older walks (`journey`, `shots`, `auth-edges`, `qa-journeys`, `qa-mobile/d15`) still fill in the old setup form.
+
 ## Native integration (Bogo 2026-12-25; long-term roadmap, NOTHING BUILT; `docs/native-integration.md`)
 - Dynamic Island, Live Activities, widgets, push, calendar and deep links will read **one activity lifecycle** (requested, upcoming, active, ending, completed, canceled), derived from start, end, status and now, with one adapter per kind. Never a separate system per feature.
 - **Rule for new work now**: anything with a time has a start, an end where known, a zone, a status and a permanent address, announces itself through `notify()`, and appears in the calendar feed.
@@ -621,6 +635,7 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - 2026-12-24 (6:33 PM CT): Bogo's second sign-in brief: the simplicity of the first Opus sign-in with the new atmosphere, email code first, and four distinct directions to compare. Built on the preview (Part 1, "Sign-in family, refined"); awaiting his pick. Supersedes the glass comparison and the bottom-of-pane horizon.
 
 - 2026-12-24 (evening CT): Bogo's sign-in refinement brief: any screen including ultra-wide, a lower horizon, compact glass, no underlines, email-first against Discord-first, the whole family in one system. Built on a preview (Part 1, "Sign-in family, refined"); production waits for his word.
+- 2027-01-01: Bogo's onboarding and Opus Population brief built on a preview (Part 1, "Opus Population and joining"). Supersedes city populations (2026-12-18), the dormant Opus score (deleted) and Releases as a setup step (2026-12-15: now the first of First steps). Independent review found that a page hidden by moderation could be republished by its owner; fixed, with four smaller ones.
 - 2027-01-01: early-access audit (Bogo's posting brief, section 09). An invited artist confirmed their email, left setup through the desktop side bar and never published. Setup (`/start`) now has no bar at any width and one quiet "Finish later"; an unpublished member's Home opens on "Finish your profile" (phones drew nothing before); every "Publish your profile" refusal carries a way to `/start` (`needsProfile` in `ui.ts`, `status` in `form.ts`). My choices, unconfirmed: the wording, keeping "Finish later". Check: `scripts/qa-onboarding/unfinished.mjs`.
 - 2026-12-31 (7:44 PM CT): Bogo separated Opus (platform) from Opus Collective (founding community), hid Groups, asked for World without its greeting, a Birmingham landmark, an official page and automatic membership (Part 1, "Opus and Opus Collective"). Supersedes World's "Welcome back" hello and the Groups tab. The welcome sequence and the city card are in the onboarding work. Found and fixed: Back to World without a reload lost the map's place, because the map was let go before its view was noted.
 
