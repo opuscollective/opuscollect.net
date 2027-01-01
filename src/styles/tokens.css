@@ -337,6 +337,11 @@
 }
 
 @media (max-width: 960px) { :root { --hdr-h: 56px; } }
+/* What a screen can really use: the window as it is now, less every bar that stands on it (the top bar, the tab bar, the
+   player, the home indicator, the keyboard). A focused screen is composed from this one number (docs/native-experience.md). */
+:root { --stage-h: calc(100dvh - var(--hdr-h, 0px) - var(--tabs-h, 0px) - var(--player-h, 0px) - env(safe-area-inset-bottom)); }
+html.has-player { --player-h: 84px; }
+html.kb-open { --stage-h: calc(100dvh - var(--hdr-h, 0px) - var(--kb, 0px)); }
 
 /* Motion modes: set on <html data-motion> before first paint (BaseLayout). */
 html[data-motion='reduced'] { --m-scale: 0.5; --m-step: 0px; --m-tap: 1; --m-tap-sm: 1; --m-press: 1; }
