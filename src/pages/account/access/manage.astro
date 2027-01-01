@@ -6,6 +6,7 @@
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { accessSummary, allInvites, earlyAccess } from '@/server/access';
+import { groupWaves } from '@/lib/invite-wave';
 import { openNotes } from '@/server/help';
 import { hasTable } from '@/server/schema';
 import { allMembers } from '@/server/revoke';
@@ -27,6 +28,8 @@ const origin = Astro.url.origin;
 const gated = earlyAccess(env);
 const emailOn = !!(env.EMAIL || env.RESEND_API_KEY);
 const used = invites.reduce((a, i) => a + i.uses, 0), places = invites.reduce((a, i) => a + i.maxUses, 0), live = invites.filter((i) => i.live).length;
+const { waves, single } = groupWaves(invites);
+const stage = (i: (typeof invites)[number]) => { const u = i.used?.[0]; return u ? (u.published ? 'Joined' : u.confirmed ? 'In setup' : 'Not confirmed') : i.revoked ? 'Ended' : i.uses >= i.maxUses ? 'Used' : i.live ? 'Waiting' : 'Expired'; };
 const day = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 ---
 <BaseLayout title="Manage early access" noindex assistant={false} hideFooter>
@@ -60,9 +63,40 @@ const day = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'sho
         <button class="btn-app" type="submit">Make link</button>
       </form>
       <div data-status class="form-status" role="status"></div>
+      <details class="ea__wave" open={invites.length === 0}>
+        <summary>Invite many people, one personal link each</summary>
+        <form class="ea__make ea__make--wave" data-wave>
+          <label class="field"><span>Wave</span><input class="input" name="wave" maxlength="30" placeholder="January 3" required /></label>
+          <label class="field"><span>People</span><input class="input" name="people" type="number" min="2" max="100" value="50" inputmode="numeric" /></label>
+          <label class="field"><span>Days</span><input class="input" name="days" type="number" min="1" max="90" value="14" inputmode="numeric" /></label>
+          <button class="btn-app" type="submit">Make links</button>
+          <label class="field ea__names"><span>Names, one per line (optional, sets how many)</span><textarea class="input textarea" name="names" rows="4"></textarea></label>
+        </form>
+      </details>
+      {waves.map((w) => { const open = w.items.filter((i) => i.live), joined = w.items.filter((i) => i.uses > 0).length; return (
+        <details class="ea__wave" open={w === waves[0]}>
+          <summary><b>{w.wave}</b><small>{joined} of {w.items.length} joined · {open.length} waiting{open[0]?.expiresAt ? ` · until ${day(open[0].expiresAt)}` : ''}</small></summary>
+          {open.length > 0 && <p class="ea__acts">
+            <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-copy={open.map((i) => `${i.who}\t${origin}/invite/${i.code}`).join('\n')}>Copy waiting links</button>
+            <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-wave-end={w.at}>End waiting links</button>
+          </p>}
+          <ul class="ea__list" role="list">
+            {w.items.map((i) => { const u = i.used?.[0]; return (
+              <li>
+                <span class="ea__main"><b>{i.who}</b><small>{u ? <>{u.handle ? <a href={`/${u.handle}`}>{u.name ?? u.handle}</a> : u.name ?? 'No profile yet'} · {day(u.at)}</> : i.live ? 'Link not used yet' : ''}</small></span>
+                <span class="ea__n">{stage(i)}</span>
+                <span class="ea__acts">
+                  {i.live && <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-copy={`${origin}/invite/${i.code}`}>Copy</button>}
+                  {i.live && <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-revoke={i.code}>End</button>}
+                </span>
+              </li>
+            ); })}
+          </ul>
+        </details>
+      ); })}
       {invites.length === 0 ? <div class="state"><h3>No invitations yet</h3><p>One link can be for one person or for a whole group. Make one above.</p></div> : (
         <ul class="ea__list" role="list">
-          {invites.map((i) => (
+          {single.map((i) => (
             <li>
               <span class="ea__main"><b>{i.note || 'Invitation'}</b><small>{origin.replace(/^https?:\/\//, '')}/invite/{i.code}{i.by ? ` · by ${i.by}` : ''}</small></span>
               <span class="ea__n">{i.uses} of {i.maxUses} joined{i.live ? (i.expiresAt ? ` · until ${day(i.expiresAt)}` : '') : i.revoked ? ' · ended' : i.uses >= i.maxUses ? '' : ' · expired'}</span>
@@ -126,6 +160,22 @@ const day = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'sho
     try { await navigator.clipboard.writeText(d.link); } catch { /* shown in the list */ }
     location.reload();
   });
+  document.querySelector<HTMLFormElement>('[data-wave]')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.currentTarget as HTMLFormElement, go = f.querySelector<HTMLButtonElement>('button')!;
+    if (go.disabled) return;
+    go.disabled = true; go.dataset.busy = '';
+    const r = await post('/api/access', { action: 'wave', ...values(f) }).catch(() => null), d = await r?.json().catch(() => ({})) as { error?: string } | undefined;
+    if (!r?.ok) { go.disabled = false; delete go.dataset.busy; status.textContent = d?.error ?? 'Couldn’t make them.'; window.opusToast?.(status.textContent, { error: true }); return; }
+    location.reload();
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-wave-end]').forEach((b) => b.addEventListener('click', async () => {
+    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'End them all?'; return; }
+    b.dataset.busy = '';
+    const r = await post('/api/access', { action: 'end-wave', at: Number(b.dataset.waveEnd) });
+    if (!r.ok) { delete b.dataset.busy; window.opusToast?.('Couldn’t end them.', { error: true }); return; }
+    location.reload();
+  }));
   document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => b.addEventListener('click', () => void copyWith(b, b.dataset.copy!)));
   document.querySelectorAll<HTMLButtonElement>('[data-revoke]').forEach((b) => b.addEventListener('click', async () => { if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'End it?'; return; } await post('/api/access', { action: 'revoke', code: b.dataset.revoke }); location.reload(); }));
   document.querySelectorAll<HTMLButtonElement>('[data-member-end]').forEach((b) => b.addEventListener('click', async () => {
@@ -193,6 +243,9 @@ const day = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'sho
   .ea__lead { margin: -4px 0 0; font-size: var(--fs-body); color: var(--text-2); }
   .ea__h { margin: clamp(36px, 5vw, 56px) 0 14px; }
   .ea__make { display: grid; grid-template-columns: minmax(0, 1fr) 96px 96px auto; gap: 12px; align-items: end; }
+  .ea__wave { margin: 16px 0 0; } .ea__wave summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; min-height: var(--h-ctl); padding: 10px 0; cursor: pointer; font-size: var(--fs-ui); }
+  .ea__wave summary b { font-weight: var(--fw-title); } .ea__wave summary small { font-size: var(--fs-meta); color: var(--text-3); }
+  .ea__wave > .ea__acts { margin: 0; } .ea__names { grid-column: 1 / -1; }
   .ea__list, .ea__ev, .ea__notes { margin: 16px 0 0; padding: 0; list-style: none; }
   .ea__list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 16px; align-items: center; min-height: 64px; padding: 10px 0; border-top: 1px solid var(--line-faint); }
   .ea__main b { display: block; font-weight: var(--fw-ui); font-size: var(--fs-ui); }

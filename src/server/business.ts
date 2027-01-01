@@ -225,7 +225,7 @@ export async function setStudioPublished(env: Env, user: SessionUser, studio: St
   if (studio.status === 'hidden') throw new HttpError(403, 'Opus has hidden this studio after a report. Write to us from Help.');
   const status = publish ? 'published' : 'draft';
   if (status !== studio.status) {
-    await env.DB.prepare('UPDATE profiles SET status = ?, updated_at = ? WHERE id = ? AND owner_user_id = ?').bind(status, now(), studio.id, user.id).run();
+    await env.DB.prepare('UPDATE profiles SET status = ?, updated_at = ? WHERE id = ? AND owner_user_id = ? AND status <> ?').bind(status, now(), studio.id, user.id, 'hidden').run();
     await audit(env.DB, user.id, publish ? 'studio.published' : 'studio.unpublished', { id: studio.id });
   }
   return { ...studio, status } as StudioPrivate;

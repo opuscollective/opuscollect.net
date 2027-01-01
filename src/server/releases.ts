@@ -20,7 +20,7 @@ import { isBlockedEitherWay } from './connections';
 import { noticeMail, sendMail } from './email';
 import { cleanUpload, cleanUrl, mediaUrl } from './profiles';
 import { notify } from './notify';
-import { mediumsReady } from './schema';
+import { hasTable, mediumsReady } from './schema';
 import { limit } from './ratelimit';
 import type { SessionUser } from './session';
 import { HttpError, audit, now, randomId, str } from './util';
@@ -422,6 +422,8 @@ export async function setReleaseStatus(env: Env, user: SessionUser, id: string, 
   if (publish) {
     const missing = missingForPublish(toRelease(row));
     if (missing.length) throw new HttpError(400, `To publish, add ${missing.join(' and ')}.`);
+    // A work Opus took down after a report stays down: the owner can change it, not bring it back.
+    if ((await hasTable(db, 'reports')) && (await db.prepare("SELECT 1 FROM reports WHERE target_kind = 'work' AND target_id = ? AND resolution = 'hide' LIMIT 1").bind(row.id).first())) throw new HttpError(403, 'Opus has hidden this work after a report, so it can’t be published. Write to us from Help.');
     const me = await myMusicianProfile(db, user.id);
     if (me?.status !== 'published') throw new HttpError(403, 'Publish your Opus profile first, so people can see who released this.');
   }

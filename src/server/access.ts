@@ -11,6 +11,7 @@ import { hasTable } from './schema';
 import type { SessionUser } from './session';
 import { track } from './track';
 import { parseAdminEmails } from '@/lib/admin-role';
+import { planWave } from '@/lib/invite-wave';
 import { HttpError, audit, now, str } from './util';
 
 /** Invitations a member can make themselves. 0 turns member invites off (admins are never limited). */
@@ -22,13 +23,15 @@ export const earlyAccess = (env: Env) => env.EARLY_ACCESS === '1';
 export const adminEmails = (env: Env) => parseAdminEmails(env.ADMIN_EMAILS);
 export const isAdminEmail = (env: Env, email: string) => adminEmails(env).includes(email.toLowerCase());
 
-export function newCode() {
+export function newCode(length = 8) {
   const abc = 'abcdefghjkmnpqrstuvwxyz23456789';
-  const b = new Uint8Array(8); crypto.getRandomValues(b);
+  const b = new Uint8Array(length); crypto.getRandomValues(b);
   return [...b].map((x) => abc[x % abc.length]).join('');
 }
 
-export interface Invite { code: string; note: string; maxUses: number; uses: number; createdAt: number; expiresAt: number | null; revoked: boolean; by: string | null; live: boolean }
+export interface Invite { code: string; note: string; maxUses: number; uses: number; createdAt: number; expiresAt: number | null; revoked: boolean; by: string | null; live: boolean; used?: Redeemed[] }
+/** Who came in with an invitation, and how far they got. Admins only. */
+export interface Redeemed { at: number; name: string | null; handle: string | null; confirmed: boolean; published: boolean }
 const shape = (r: { code: string; note: string; max_uses: number; uses: number; created_at: number; expires_at: number | null; revoked_at: number | null; by?: string | null }): Invite => ({
   code: r.code, note: r.note, maxUses: r.max_uses, uses: r.uses, createdAt: r.created_at, expiresAt: r.expires_at, revoked: !!r.revoked_at, by: r.by ?? null,
   live: !r.revoked_at && r.uses < r.max_uses && (!r.expires_at || r.expires_at > now()),
@@ -108,8 +111,13 @@ export async function allInvites(db: D1Database): Promise<Invite[]> {
   if (!(await hasTable(db, 'access_invites'))) return [];
   const { results } = await db.prepare(`SELECT i.code, i.note, i.max_uses, i.uses, i.created_at, i.expires_at, i.revoked_at,
       (SELECT display_name FROM profiles p WHERE p.owner_user_id = i.created_by AND p.kind = 'musician') AS by
-    FROM access_invites i ORDER BY i.created_at DESC LIMIT 300`).all<Parameters<typeof shape>[0]>();
-  return results.map(shape);
+    FROM access_invites i ORDER BY i.created_at DESC, i.note LIMIT 500`).all<Parameters<typeof shape>[0]>();
+  const { results: used } = await db.prepare(`SELECT a.code, a.used_at, u.email_verified_at, p.display_name, p.handle, p.status FROM access_uses a JOIN users u ON u.id = a.user_id
+    LEFT JOIN profiles p ON p.owner_user_id = a.user_id AND p.kind = 'musician' ORDER BY a.used_at DESC LIMIT 2000`)
+    .all<{ code: string; used_at: number; email_verified_at: number | null; display_name: string | null; handle: string | null; status: string | null }>();
+  const who = new Map<string, Redeemed[]>();
+  for (const r of used) (who.get(r.code) ?? who.set(r.code, []).get(r.code)!).push({ at: r.used_at, name: r.display_name, handle: r.handle, confirmed: !!r.email_verified_at, published: r.status === 'published' });
+  return results.map((r) => ({ ...shape(r), used: who.get(r.code) ?? [] }));
 }
 
 /** How many more invitations a member may make. Admins: no limit. Members need a published profile (real people invite real people). */
@@ -139,7 +147,7 @@ export async function createInvite(env: Env, user: SessionUser, body: { note?: u
     WHERE ?7 = 1 OR (SELECT COALESCE(SUM(CASE WHEN revoked_at IS NULL THEN max_uses ELSE uses END), 0) FROM access_invites WHERE created_by = ?4) + ?3 <= ?8`)
     .bind(code, note, uses, user.id, now(), now() + days * 86_400_000, admin ? 1 : 0, MEMBER_INVITES).run();
   if (!w.meta.changes) throw new HttpError(403, 'You have no invitations left right now.');
-  await audit(db, user.id, 'invite.created', { code, uses });
+  await audit(db, user.id, 'invite.created', { uses }); // never the code: whoever holds it can join
   await track(env, user.id, 'invite_made');
   return { code, path: `/invite/${code}` };
 }
@@ -149,8 +157,35 @@ export async function revokeInvite(env: Env, user: SessionUser, raw: unknown) {
   const r = await env.DB.prepare(`UPDATE access_invites SET revoked_at = ? WHERE code = ? AND revoked_at IS NULL${user.role === 'admin' ? '' : ' AND created_by = ?'}`)
     .bind(...(user.role === 'admin' ? [now(), code] : [now(), code, user.id])).run();
   if (!r.meta.changes) throw new HttpError(404, 'That invitation is not yours to end.');
-  await audit(env.DB, user.id, 'invite.revoked', { code });
+  await audit(env.DB, user.id, 'invite.revoked', { code: code.slice(0, 2) + '…' });
   return { ok: true };
+}
+
+/**
+ * A wave: one personal, single-use invitation for each person, made together (admins only). "January 3" and a list of
+ * names, or only a number. They share the moment they were made, which is how the wave is found again: no new column.
+ */
+export async function createWave(env: Env, user: SessionUser, body: { wave?: unknown; people?: unknown; names?: unknown; days?: unknown }) {
+  const db = env.DB;
+  if (user.role !== 'admin') throw new HttpError(403, 'Only Opus admins can do that.');
+  if (!(await hasTable(db, 'access_invites'))) throw new HttpError(503, 'Invitations aren’t available right now.');
+  const w = planWave(body);
+  if ('error' in w) throw new HttpError(400, w.error, w.field);
+  const t = now(), until = t + w.days * 86_400_000;
+  await db.batch(w.notes.map((note) => db.prepare('INSERT INTO access_invites (code, note, max_uses, created_by, created_at, expires_at) VALUES (?, ?, 1, ?, ?, ?)').bind(newCode(10), note, user.id, t, until)));
+  await audit(db, user.id, 'invite.wave_created', { wave: w.wave, people: w.notes.length, days: w.days });
+  return { ok: true, made: w.notes.length };
+}
+
+/** Ends every invitation of a wave that nobody has used yet. People who already joined keep their accounts. */
+export async function endWave(env: Env, user: SessionUser, at: unknown) {
+  if (user.role !== 'admin') throw new HttpError(403, 'Only Opus admins can do that.');
+  const t = Number(at);
+  if (!Number.isSafeInteger(t) || t <= 0) throw new HttpError(400, 'Unknown wave.');
+  const r = await env.DB.prepare(`UPDATE access_invites SET revoked_at = ?1 WHERE created_at = ?2 AND max_uses = 1 AND uses = 0 AND revoked_at IS NULL
+    AND (SELECT COUNT(*) FROM access_invites w WHERE w.created_at = ?2) > 1`).bind(now(), t).run();
+  await audit(env.DB, user.id, 'invite.wave_ended', { at: t, ended: r.meta.changes });
+  return { ok: true, ended: r.meta.changes };
 }
 
 /** The numbers an admin needs: who has joined, who is set up, and what is waiting. Real counts only. */
