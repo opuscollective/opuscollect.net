@@ -102,7 +102,7 @@ jobs.push(async () => {
   }
   ok('the page’s light is a picture already soft', await p.locator('.hj-amb i.is-on, .atmos i').first().evaluate((e) => e.style.backgroundImage.includes('data:image/png')));
   const fx = (q) => p.evaluate((s) => { const e = document.querySelector(s); return getComputedStyle(e).backdropFilter; }, q);
-  await p.locator('.qplus').tap(); await p.waitForTimeout(900);
+  await p.goto('/account'); await p.waitForTimeout(600); await p.locator('main [data-qa-edit]').tap(); await p.waitForTimeout(900);
   ok('a sheet at rest is frosted', /blur/.test(await fx('dialog.sheet[open]')));
   await c.close();
 });

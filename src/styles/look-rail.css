@@ -120,14 +120,11 @@
     & #app-rail .rail__create { height: 40px; width: 40px; margin: 13px 4px 8px; background: var(--bar-up); color: var(--lk-text) !important; box-shadow: inset 0 1px 0 color-mix(in srgb, white 5%, transparent); font-size: var(--lk-bFs); font-weight: var(--lk-wUi); overflow: visible; transition: transform var(--m-hover) var(--m-ease), background-color var(--m-hover) var(--m-ease); }
     &[data-theme='light'] #app-rail .rail__create { --bar-up: color-mix(in oklab, var(--lk-text) 6%, var(--bar-bg)); box-shadow: none; }
     & #app-rail .rail__create:focus-visible { outline: 1.5px solid var(--lk-text2); outline-offset: 2px; }
-    & #app-rail .rail__create svg.nv { rotate: 0deg; transition: rotate calc(var(--lk-bMs) * var(--m-scale)) var(--m-ease); }
-    & #app-rail .rail__create[aria-expanded='true'] svg.nv { rotate: 45deg; }
     & #app-rail .rail__create[aria-expanded='true'] { background: color-mix(in oklab, var(--lk-text) 6%, var(--bar-up)); }
     @media (hover: hover) { & #app-rail .rail__create:hover { opacity: 1; filter: none; background: color-mix(in oklab, var(--lk-text) 4%, var(--bar-up)); } }
 
     /* ---------- the member and More ---------- */
     &[data-lk-make='circle'] #app-rail .rail__create { width: var(--bar-make); height: var(--bar-make); border-radius: 50%; margin: var(--bar-make-top) var(--bar-make-x, calc(24px - var(--bar-make) / 2)) 8px; --bar-up: color-mix(in oklab, var(--lk-text) var(--bar-make-pct), var(--bar-bg)); color: var(--h-create) !important; & .rail__create-l { display: none; } & svg.nv { width: var(--bar-make-ic) !important; height: var(--bar-make-ic) !important; } }
-    &[data-lk-open='grow'] #app-rail .rail__create svg.nv { rotate: 0deg !important; }
 
     & #app-rail .rail__acct { --acct: transparent; border-radius: 12px; padding: 0; background: var(--acct); transition: background-color var(--m-hover) var(--m-ease); }
     & #app-rail .rail__acct > .rail__i { background: none !important; }
@@ -148,41 +145,6 @@
     & #rail-menu .railm__row { min-height: 40px; gap: 12px; padding: 0 10px; font-size: var(--lk-bFs); }
     & #rail-menu .railm__row svg { width: var(--lk-bSize); height: var(--lk-bSize); stroke-width: calc(var(--lk-bK) * 24); }
     & #rail-menu .railm__dc .dc-mark { width: var(--lk-bSize); font-size: 18px; }
-
-    /* ---------- Create, open as a menu: it grows out of the button and keeps its edges ---------- */
-    & .nvm { position: fixed; z-index: 72; margin: 0; padding: 0; color: var(--lk-text); font-family: var(--lk-bFont, inherit); }
-    & .nvm button { display: flex; align-items: center; margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-size: var(--lk-bFs); font-weight: var(--lk-bW); letter-spacing: -.006em; text-align: left; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-    & .nvm button:focus { outline: 0; }
-    & .nvm--menu { padding: 5px; border-radius: 16px; background: color-mix(in srgb, var(--glass-tint) var(--glass-thin), transparent); -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat)); backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat)); box-shadow: var(--glass-drop), var(--lk-inner), inset 0 0 0 1px var(--glass-line); }
-    & .nvm--menu button { gap: var(--lk-bGap); width: 100%; min-height: 42px; padding: 0 14px 0 calc(19px - var(--lk-bSize) / 2); border-radius: 11px; }
-    & .nvm--menu button:is(:hover, :focus-visible) { background: var(--lk-hover); }
-    & .nvm--menu button:focus-visible { box-shadow: inset 0 0 0 1.5px var(--lk-text2); }
-    & .nvm--menu button:active { background: var(--lk-selected); }
-
-    /* ---------- Create, opened out of its circle ---------- */
-    & .nvg { position: relative; padding: 6px 0; background: color-mix(in srgb, var(--glass-tint) var(--glass-thin), transparent); -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat)); backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat)); box-shadow: inset 0 1px 0 var(--glass-hi), inset 0 0 0 1px var(--glass-line); border-radius: 20px; }
-    & .nvg__lift { position: absolute; inset: 0; border-radius: 20px; box-shadow: var(--glass-drop); }
-    & .nvg__list { padding: 0 6px; margin-bottom: 6px; overflow-y: auto; scrollbar-width: none; }
-    & .nvg__list button { gap: var(--lk-bGap); width: 100%; min-height: 42px; padding: 0 12px; border-radius: 14px; font-weight: var(--lk-bW); }
-    & .nvg__list button > span:first-child { display: grid; }
-    & .nvg__list button:is(:hover, :focus-visible) { background: var(--lk-hover); } & .nvg__list button:active { background: var(--lk-selected); }
-    & .nvg__list button:focus-visible { box-shadow: inset 0 0 0 1.5px var(--lk-text2); }
-    & .nvg .nvg__x { justify-content: center; border-radius: 50%; background: var(--lk-hover); color: var(--h-create); }
-    & .nvg__x svg { rotate: 45deg; }
-    @media (hover: hover) { & .nvg .nvg__x:hover { background: var(--lk-selected); } }
-
-    /* ---------- Create, open as a fan. Everything is measured from the plus. The page is dimmed only under the fan, and
-       only beside the bar: the shade ends at the bar's own edge. ---------- */
-    & .nvm--fan { width: 0; height: 0; }
-    & .nvm__shade { position: absolute; left: calc(-1 * var(--rx)); top: calc(-1 * var(--ry) + var(--dy)); width: calc(2 * var(--rx)); height: calc(2 * var(--ry)); clip-path: inset(0 0 0 calc(var(--rx) + var(--edge))); pointer-events: none;
-      background: radial-gradient(closest-side, var(--lk-canvas) 72%, color-mix(in srgb, var(--lk-canvas) 70%, transparent) 84%, transparent); }
-    & .nvm--fan button { position: absolute; left: -23px; top: -23px; height: 46px; padding-right: 14px; border-radius: 23px; gap: 11px; translate: var(--tx) var(--ty); }
-    & .nvm--fan button > span:first-child { display: grid; place-items: center; flex: none; width: 46px; height: 46px; border-radius: 50%; background: var(--lk-elevated); box-shadow: var(--lk-inner), 0 6px 18px -8px rgb(0 0 0 / .55); transition: background-color var(--m-hover) var(--m-ease), scale var(--m-hover) var(--m-ease); }
-    &[data-theme='light'] .nvm--fan button > span:first-child { box-shadow: 0 0 0 1px var(--lk-divider), 0 6px 16px -8px rgb(10 10 14 / .22); }
-    & .nvm--fan button:is(:hover, :focus-visible) > span:first-child { background: color-mix(in oklab, var(--lk-text) 14%, var(--lk-elevated)); }
-    & .nvm--fan button:focus-visible > span:first-child { box-shadow: 0 0 0 2px var(--lk-canvas), 0 0 0 3.5px var(--lk-text2); }
-    & .nvm--fan button:active > span:first-child { scale: .95; }
-    & .nvm.is-closing { pointer-events: none; }
   }
 }
 

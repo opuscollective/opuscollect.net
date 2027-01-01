@@ -531,10 +531,17 @@ Bogo: polish is not small adjustments. Opus must read as a finished, established
 - A look is data: `src/lib/look.ts` (values, `tests/look.test.ts`) read by `src/styles/look.css`, served only by the playground and to a preview browser with the `opus_look` cookie. Never import `look.css` in a product page.
 - Shared rules that do apply now: **no underline on a control, name or navigation item** (`tests/no-underlines.test.ts`; only links inside a sentence); tabs are `.tabs` with the one gliding surface (`tab-lens.ts`, `--tab-*`), never a line under a tab; "See all" is `.see-all`; the third action is `.btn-app--quiet`; a Session in a message is `inviteHtml` (`src/lib/session-invite.ts`), whose action is always one the server would accept.
 
+## Create (+) (Bogo 2026-12-31; PREVIEW ONLY until he approves; no migration; full detail `docs/quick-actions.md`)
+- His words: "when someone presses +, they are bringing something into existence"; "we cannot allow every new feature to become another permanent button."
+- **Create is five, for everyone, in this order: Start session, Record idea, Upload sound, Create post, Add work** (`CREATE` in `quick-actions.ts`). Never a sixth, never personalized, never a heading or a description. Quick Actions on Home is the personal one. Where this differs from any Create or phone-plus text in this file, it wins.
+- One menu, `#create-menu` (`create-menu.ts`, `create.css`), for desktop, tablet and phone. A new way of making something gets a door where it is used, an entry in Quick Actions and Cmd+K, not a row here.
+- My choices, unconfirmed: under the button in the open side bar; anchored above the plus on phones instead of a bottom sheet; no stagger; Quick Actions as one swiping line on phones; Book studio left to Studios, World and Search.
+- Checks: `scripts/qa-actions/verify.mjs` (`create`, `doors`, `phone`). Chromium only.
+
 ## Quick Actions (Bogo 2026-12-25; PREVIEW ONLY until he approves; no migration; full detail `docs/quick-actions.md`)
 - His rule: someone who knows what they want to do begins it "within one or two interactions". "Only expose functioning, authorized actions." Never skip consent, publication review or payment confirmation.
 - **One list**: `src/lib/quick-actions.ts`. Home, Create, the phone sheet, Cmd/Ctrl+K and later the Discord bot all read it. A new thing to make or start is an entry there, never a row written into one menu. An action that cannot work for this member is left out.
-- **Places**: Home's right column above Creatives to follow (two by two and monochrome, his pick 2026-12-25 by card; the list and the coloured icons are deleted, do not bring them back), the Create circle (every action, pinned first), a round plus beside the phone tab bar, and the existing search. Do not add another menu of actions.
+- **Places**: Home's right column above Creatives to follow (two by two and monochrome, his pick 2026-12-25 by card; the list and the coloured icons are deleted, do not bring them back), one swiping line on Home for phones and tablets, and the existing search. Do not add another menu of actions.
 - **Pins**: up to four, KV `qa:v1:<userId>`, defaults by Primary Specialty, saved by themselves.
 - A chosen or recorded file waits on the device (`hand-off.ts`) and is uploaded only by the ordinary publish.
 - My choices, unconfirmed: Start session begins as Invite only (the ordinary `/sessions/new` still begins Public); four pins; the plus stands beside the tab bar; the pencil on Home's phone tabs stays, because removing it cost a press.
@@ -716,6 +723,8 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - 2027-01-01: Bogo's onboarding and Opus Population brief built on a preview (Part 1, "Opus Population and joining"). Supersedes city populations (2026-12-18), the dormant Opus score (deleted) and Releases as a setup step (2026-12-15: now the first of First steps). Independent review found that a page hidden by moderation could be republished by its owner; fixed, with four smaller ones.
 - 2027-01-01: early-access audit (Bogo's posting brief, section 09). An invited artist confirmed their email, left setup through the desktop side bar and never published. Setup (`/start`) now has no bar at any width and one quiet "Finish later"; an unpublished member's Home opens on "Finish your profile" (phones drew nothing before); every "Publish your profile" refusal carries a way to `/start` (`needsProfile` in `ui.ts`, `status` in `form.ts`). My choices, unconfirmed: the wording, keeping "Finish later". Check: `scripts/qa-onboarding/unfinished.mjs`.
 
+
+- 2026-12-31 (4:30 AM CT): Bogo's Create brief: eleven options to five, the rest to their natural places, Create separate from Quick Actions. Built on a preview (Part 1, "Create (+)"). The navigation audit he asked for is a separate document; nothing in it is applied.
 
 - 2026-12-26 (5:03 PM CT): Bogo: "The new profile direction is significantly better. Preserve this foundation and refine it further." Three numbers, no About, text posts designed, two ways to read Posts. Supersedes the four numbers and the About sheet. My choices, unconfirmed: one view button instead of a pair, carousels in Home too, old About facts kept in Edit profile, the linked Spotify artist as a plain icon without "Self-reported".
 

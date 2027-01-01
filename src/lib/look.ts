@@ -81,8 +81,7 @@ export const TOKENS: Token[] = [
   r('Side bar', 'bFs', 'Text size', 14, 17, 0.25, 'px'), r('Side bar', 'bWhite', 'Text brightness', 80, 100, 1, '%'), r('Side bar', 'bW', 'Weight', 380, 560, 10), r('Side bar', 'bWOn', 'Current place weight', 440, 680, 10),
   r('Side bar', 'bRow', 'Row height', 38, 56, 1, 'px'), r('Side bar', 'bGap', 'Icon to text', 8, 18, 0.5, 'px'), r('Side bar', 'bWidth', 'Width', 208, 280, 2, 'px'), r('Side bar', 'bSel', 'Selected surface', 0, 14, 0.5, '%'),
   p('Side bar', 'tCount', 'Unread', [['badge', 'Red number'], ['dot', 'Red dot'], ['number', 'Plain number'], ['pill', 'Grey pill']]), hue('bRed', 'Badge red'), p('Side bar', 'tAcct', 'Account', [['surface', 'Always a surface'], ['rest', 'Lifts when used']]),
-  p('Side bar', 'tMake', 'Create', [['circle', 'Circle'], ['centre', 'Wide'], ['disc', 'Circle and word']]), p('Side bar', 'tOpen', 'Create opens', [['grow', 'Circle to menu'], ['menu', 'Menu'], ['smart', 'Fan when narrow'], ['fan', 'Always a fan']]),
-  r('Side bar', 'bR', 'Fan curve', 110, 280, 5, 'px'), r('Side bar', 'bMs', 'Create time', 0, 400, 10, 'ms'),
+  p('Side bar', 'tMake', 'Create', [['circle', 'Circle'], ['centre', 'Wide'], ['disc', 'Circle and word']]),
 ];
 export const TOKEN = new Map(TOKENS.map((t) => [t.key, t]));
 
@@ -101,7 +100,7 @@ const COMMON: Values = {
   alpha: 90, blur: 20, inner: 4, art: 40, ambient: 16, navMat: 'smoke', compMat: 'tonal',
   mPress: 90, mHover: 140, mSel: 200, mMenu: 180, mModal: 230, mSheet: 260, mSide: 250, mPage: 240, mAtm: 700, ease: 'settle', press: 2,
   tBar: 'now', tHue: 'mono', hHome: '#f5f5f7', hSearch: '#c7c7cc', hWorld: '#5c9dff', hSounds: '#a98bf5', hSessions: '#f07fa8', hMessages: '#38bdb8', hBell: '#e9ab45', hCreate: '#ffffff', bSat: 100, bLight: 0, bInk: 94, bTile: 100, bTint: 17, bTileS: 28, bGlyph: 18, bTileR: 8, tArt: 'own', bRest: 82, tSel: 'solid', tHov: 'hint',
-  tIcon: 'phosphor', bSize: 20, bStroke: 1.5, bFont: 'app', bFs: 14.5, bWhite: 96, bW: 400, bWOn: 520, bRow: 42, bGap: 12, bWidth: 220, bSel: 6, tCount: 'badge', bRed: '#e22e2c', tAcct: 'surface', tMake: 'circle', tOpen: 'grow', bR: 160, bMs: 240,
+  tIcon: 'phosphor', bSize: 20, bStroke: 1.5, bFont: 'app', bFs: 14.5, bWhite: 96, bW: 400, bWOn: 520, bRow: 42, bGap: 12, bWidth: 220, bSel: 6, tCount: 'badge', bRed: '#e22e2c', tAcct: 'surface', tMake: 'circle',
   tNav: 'surface', tTabs: 'soft', tHover: 'surface', tBtn: 'solid', tCreate: 'main', tBub: 'mono', tInv: 'card', tFace: 'plain', tLive: 'ring',
 };
 

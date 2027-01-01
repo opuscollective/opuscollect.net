@@ -11,7 +11,7 @@ const ONLY: Record<string, string[]> = { bInk: ['mono', 'active'], bTile: ['tile
 const GROUPS: [string, string[]][] = [
   ['Colour', ['tHue', 'bSat', 'bLight', 'bInk', 'bRest', 'bTile', 'bTint', 'bTileS', 'bGlyph', 'bTileR', 'tArt', 'tSel', 'tHov']], ['Each place', PLACES],
   ['Unread', ['tCount', 'bRed']], ['Icons', ['tIcon', 'bSize', 'bStroke']], ['Text', ['bFont', 'bFs', 'bWhite', 'bW', 'bWOn']], ['Spacing', ['bRow', 'bGap', 'bWidth', 'bSel']],
-  ['Create and account', ['tMake', 'tOpen', 'bMs', 'bR', 'tAcct']],
+  ['Create and account', ['tMake', 'tAcct']],
 ];
 const q = new URLSearchParams(location.search), screens = $$<HTMLOptionElement>('[data-screen] option').map((o) => o.value);
 const one = (k: string, all: string[], d: string) => (all.includes(q.get(k) ?? '') ? q.get(k)! : d);
@@ -55,7 +55,7 @@ function control(k: string): HTMLElement {
   undo.type = 'button'; undo.setAttribute('aria-label', 'Reset ' + t.label); undo.addEventListener('click', () => { set(k, null); const n = control(k); row.replaceWith(n); n.querySelector<HTMLElement>('input, .opts button')?.focus(); });
   if (t.type === 'pick') {
     const box = el('div', 'opts'); box.setAttribute('role', 'group'); box.setAttribute('aria-label', t.label);
-    for (const [id, name] of t.options) { const b = el('button', '', name); b.type = 'button'; b.setAttribute('aria-pressed', String(id === val(k))); b.addEventListener('click', () => { set(k, id); [...box.children].forEach((x) => x.setAttribute('aria-pressed', String(x === b))); mark(); if (k === 'tHue' || k === 'tOpen') values(k); }); box.append(b); }
+    for (const [id, name] of t.options) { const b = el('button', '', name); b.type = 'button'; b.setAttribute('aria-pressed', String(id === val(k))); b.addEventListener('click', () => { set(k, id); [...box.children].forEach((x) => x.setAttribute('aria-pressed', String(x === b))); mark(); if (k === 'tHue') values(k); }); box.append(b); }
     top.append(el('span', '', t.label), undo); row.append(top, box);
   } else if (t.type === 'range') {
     const i = el('input'), out = el('output', '', val(k) + t.unit), lab = el('label', '', t.label); i.type = 'range'; i.id = 'v-' + k; lab.htmlFor = i.id; i.min = String(t.min); i.max = String(t.max); i.step = String(t.step); i.value = String(val(k));
@@ -64,7 +64,7 @@ function control(k: string): HTMLElement {
   }
   mark(); return row;
 }
-const shown = (k: string) => (k === 'bR' ? ['fan', 'smart'].includes(String(val('tOpen'))) : ONLY[k]?.includes(String(val('tHue'))) ?? true);
+const shown = (k: string) => (ONLY[k]?.includes(String(val('tHue'))) ?? true);
 function colour(k: string): HTMLElement {
   const lab = el('label', 'col'), i = el('input'); i.type = 'color'; i.value = String(val(k));
   i.addEventListener('input', () => set(k, i.value));

@@ -132,7 +132,7 @@
   }
 
   /* ---------- menus, dialogs, sheets ---------- */
-  & :is(.menu, .ms-menu, .rcm, #rail-menu) { animation-duration: var(--m-menu); }
+  & :is(.menu, .ms-menu, #rail-menu) { animation-duration: var(--m-menu); }
   & :is(.menu__row, .ms-menu > button, .railm__row) { font-weight: var(--lk-wBody); font-size: 15px; }
   & dialog.sheet:not(.nts) { --surface-hover: var(--lk-selected); --fill: var(--lk-hover); --fill-2: var(--lk-selected); }
   & .toast { background: var(--lk-elevated); color: var(--lk-text); box-shadow: var(--shadow-pop); font-weight: var(--lk-wUi); }

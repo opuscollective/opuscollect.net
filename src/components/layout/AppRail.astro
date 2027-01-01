@@ -21,7 +21,6 @@ import { FEED_ENABLED, SERVICES_ENABLED } from '@/lib/features';
 import { SCOPES } from '@/lib/discover-search';
 import { SEAL_SVG } from '@/lib/person';
 import QuickSheet from '../actions/QuickSheet.astro';
-import { menuHtml } from '@/lib/quick-actions-html';
 interface Props { discord?: boolean }
 /** Side bar icons: the line drawing, and the solid one for the place you are in (desktop; rail.css). `ln` = stays a
  *  line but heavier; `cut` = drawn in the page colour over the solid shape. */
@@ -50,7 +49,6 @@ const at = {
   future: under('/future'),
 };
 const cur = (on: boolean) => (on ? 'page' : undefined);
-const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: [], remote: true });
 ---
 {/* Whether the side bar is narrow, before it is drawn. The member's own choice is `opus.rail.state`. Messages and World
     (with Sessions) need the width, so there it is narrow by itself; opening it there is remembered for that place alone
@@ -113,7 +111,7 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
     <b class="rail__b rail__n" data-hdr-home hidden></b>
   </button>
   {/* Create (desktop): one button for everything a member can make, from any page. */}
-  <button class="rail__create rail__desk" type="button" aria-label="Create" data-tip="Create" aria-haspopup="menu" aria-expanded="false" aria-controls="rail-create" data-rail-create>
+  <button class="rail__create rail__desk" type="button" aria-label="Create" data-tip="Create" aria-haspopup="menu" aria-expanded="false" aria-controls="create-menu" data-rail-create data-create>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="rail__create-l">Create</span>
   </button>
 
@@ -136,12 +134,6 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
     mark on it when they are on their page. On phones and tablets everything that is theirs (Settings, Works, Your Opus…)
     belongs to it too; the side bar keeps those under Home. */}
 <script is:inline>(function(w,d){var H=/^\/(account(?!\/world(\/|$))|works|business|bookings|clans\/(mine|new)|world\/cities|events|services|opportunities|projects|party)(\/|$)/;w.__railMe=function(handle){var r=d.getElementById('app-rail'),m=r&&r.querySelector('.rail__me');if(!m)return;var p=location.pathname.toLowerCase(),h='/'+String(handle||'').toLowerCase(),touch=w.matchMedia('(max-width: 960px)').matches,own=/^\/(network|me)(\/|$)/.test(p)||h!=='/'&&(p===h||p.indexOf(h+'/')===0&&!/^\/[^/]+\/(sounds|demos)\//.test(p)),home=r.querySelector('[data-go="home"]');if(touch&&H.test(p)){own=true;if(home)home.removeAttribute('aria-current')}else if(H.test(p)&&home)home.setAttribute('aria-current','page');d.documentElement.toggleAttribute('data-own',h!=='/'&&p===h);var s=r.querySelector('.rail__roomy[aria-current]'),g=r.querySelector('[data-go="search"]');if(s&&g&&w.matchMedia('(max-width: 640px)').matches)g.setAttribute('aria-current','page');if(own&&!r.querySelector('.rail__i[aria-current]:not(.rail__me):not(.rail__brand)'))m.setAttribute('aria-current','page');else m.removeAttribute('aria-current')};var x=null;try{x=JSON.parse(localStorage.getItem('opus.rail.me')||'null')}catch(e){}x=x&&x.me;if(d.cookie.indexOf('opus_in=1')<0)x=null;if(x&&x.handle)d.querySelector('.rail__me').href='/'+x.handle;w.__railMe(x&&x.handle);if(x&&x.photo){var f=d.querySelector('.rail__me [data-rail-face]');f.classList.remove('st-blank');f.style.backgroundImage='url("'+x.photo+'")'}})(window,document)</script>
-
-{/* Create's menu: the member's Quick Actions (src/lib/quick-actions.ts), theirs first. These four rows stand here until the
-    browser has their own list (src/scripts/quick-actions.ts); each is a link that works by itself. */}
-<div class="rcm" id="rail-create" role="menu" aria-label="Create" data-rail-create-menu hidden>
-  <Fragment set:html={START_ROWS} />
-</div>
 
 <QuickSheet />
 
@@ -399,7 +391,7 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
   // The desktop side bar's own pieces (Bogo 2026-12-23): collapse, the names beside a collapsed bar, Create, the Search
   // panel, and Notifications standing beside the bar.
   import { actionRows, initQuickActions } from '@/scripts/quick-actions';
-  import { gridStep } from '@/lib/quick-actions-html';
+  import { closeCreate, initCreate } from '@/scripts/create-menu';
   import { PIN, searchOpus, type Hit } from '@/scripts/search-client';
   import { CURVES, TIMINGS, bezier } from '@/lib/motion-system';
   const root = document.documentElement;
@@ -501,24 +493,9 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
     new MutationObserver(panels).observe(root, { attributes: true, attributeFilter: ['class'] });
     panels();
 
-    // ── Create: a menu of the ways of making something that already exist.
-    const cBtn = $<HTMLButtonElement>('[data-rail-create]'), cMenu = $<HTMLElement>('[data-rail-create-menu]');
-    const cItems = () => cMenu ? [...cMenu.querySelectorAll<HTMLElement>('[role="menuitem"]')].filter((n) => !n.hidden) : [];
-    const closeCreate = (focus = false) => { if (!cMenu || cMenu.hidden) return; cMenu.hidden = true; cBtn?.setAttribute('aria-expanded', 'false'); if (focus) cBtn?.focus(); };
-    const openCreate = (focusIn: boolean) => {
-      if (!cBtn || !cMenu) return;
-      cMenu.hidden = false; cBtn.setAttribute('aria-expanded', 'true'); hideTip();
-      const b = cBtn.getBoundingClientRect(), h = cMenu.offsetHeight, R = rail.getBoundingClientRect();
-      if (collapsed()) { cMenu.style.left = Math.round(R.right + 6) + 'px'; cMenu.style.width = ''; cMenu.style.top = Math.max(12, Math.min(innerHeight - h - 12, Math.round(b.top + b.height / 2 - h / 2))) + 'px'; }
-      else { cMenu.style.left = Math.round(b.left) + 'px'; cMenu.style.width = Math.round(b.width) + 'px'; cMenu.style.top = (b.top - h - 8 >= 12 ? Math.round(b.top - h - 8) : Math.round(b.bottom + 8)) + 'px'; }
-      if (focusIn) cItems()[0]?.focus();
-    };
-    cBtn?.addEventListener('click', (e) => { e.stopPropagation(); if (cMenu?.hidden) openCreate(e.detail === 0); else closeCreate(); });
-    cMenu?.addEventListener('click', (e) => {
-      const row = (e.target as HTMLElement).closest<HTMLElement>('[role="menuitem"]');
-      if (!row) return;
-      closeCreate(); // what the row does is src/scripts/quick-actions.ts
-    });
+    // ── Create: one menu for every screen (src/scripts/create-menu.ts).
+    initCreate();
+    addEventListener('opus:create', (e) => { if ((e as CustomEvent<boolean>).detail) { hideTip(); closeSearch(); } });
     initQuickActions();
 
     // ── Search: a panel that opens over the page; the page underneath does not move or reload.
@@ -627,17 +604,8 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
       document.addEventListener('pointerdown', (e) => { const t = e.target as Node; if (sp.classList.contains('is-open') && !sp.contains(t) && !sBtn.contains(t)) close(); });
       desk.addEventListener('change', () => close());
     }
-    document.addEventListener('click', (e) => { if (cMenu && !cMenu.hidden && !cMenu.contains(e.target as Node)) closeCreate(); });
-    document.addEventListener('keydown', (e) => {
-      if (!cMenu || cMenu.hidden) return;
-      if (e.key === 'Escape') { closeCreate(true); return; }
-      if (e.key === 'Tab') { closeCreate(); return; }
-      const items = cItems(), to = gridStep(e.key, items.indexOf(document.activeElement as HTMLElement), items.length);
-      if (to < 0 || !items.length) return;
-      e.preventDefault(); items[to]!.focus();
-    });
-    addEventListener('opus:going', () => { closeCreate(); closeSearch(); hideTip(); });
-    addEventListener('resize', () => { closeCreate(); hideTip(); });
+    addEventListener('opus:going', () => { closeSearch(); hideTip(); });
+    addEventListener('resize', hideTip);
 
     // ── Notifications stand beside the bar on desktop. While they are open the bar is behind the dialog, so a press
     // on another place there closes them and goes to that place in the one press.

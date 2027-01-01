@@ -101,5 +101,5 @@ let wired = false;
 export function initGrow(): void {
   if (wired) return; wired = true;
   // The menu the choice stood in, else the control itself.
-  addEventListener('click', (e) => { const t = (e.target as Element | null)?.closest?.('button, a'); if (t && e.isTrusted) press = { s: spot(t.closest('.nvg, .rcm') ?? t), at: performance.now() }; }, true);
+  addEventListener('click', (e) => { const t = (e.target as Element | null)?.closest?.('button, a'); if (t && e.isTrusted) press = { s: spot(t.closest('.mk') ?? t), at: performance.now() }; }, true);
 }

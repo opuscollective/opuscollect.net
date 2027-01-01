@@ -6,7 +6,7 @@
  * (profileDemos), and Download is drawn only where the server would give the file.
  */
 import { AUDIENCE } from '@/lib/demos';
-import { kindLabel, kindPlural, SOUND_KINDS } from '@/lib/sounds';
+import { isSongKind, kindLabel, kindPlural, SOUND_KINDS } from '@/lib/sounds';
 import { soundCover } from '@/lib/sound-cover';
 import { strokes } from '@/lib/feed-html';
 import type { ProfileDemo } from '@/server/demos';
@@ -54,6 +54,8 @@ const say = (d: ProfileDemo) => [own ? AUDIENCE[d.audience].label : null, d.seek
               <>
                 {items.length > 1 && <button type="button" class="mp__more-plain" data-lb-move={d.id} data-dir="-1">Move up</button>}
                 {items.length > 1 && <button type="button" class="mp__more-plain" data-lb-move={d.id} data-dir="1">Move down</button>}
+                {!d.finished && isSongKind(d.kind) && <a class="mp__more-link" href={d.href + (d.href.includes('?') ? '&' : '?') + 'ask=feedback'}>Request feedback</a>}
+                {d.audience === 'public' && <a class="mp__more-link" href="/account/world?do=share" data-qa="share" data-ref={d.id}>Share as a post</a>}
                 <a class="mp__more-link" href={d.href + '#settings'}>Edit and who can hear</a>
               </>
             ) : (
