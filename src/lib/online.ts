@@ -6,8 +6,8 @@
  *   src/server/status.ts). It means "has Opus open", never "is creating".
  * - **In a Session** is a fact too (src/server/presence.ts): it comes from the Session, nobody can claim it.
  * - **A creative status** (Recording, Producing, ... Available to collaborate, or their own words) is something the
- *   member SAYS, through their own picture. It always ends by itself (four hours unless they pick another length,
- *   never more than a day) and it is shown only while they are online, and only to their accepted connections.
+ *   member SAYS, through their own picture. It ends by itself (four hours unless they pick another length, or "until I
+ *   change it") and it is shown only while they are online, and only to their accepted connections.
  * - **Listening** is opt-in: off until the member turns on "Share what I'm listening to", then only for sounds played
  *   in Opus's own player that the viewer may open as well.
  *
@@ -18,6 +18,7 @@
  */
 
 import { studioLabel } from './studio.ts';
+import { OPEN_MS, isOpenEnded } from './alerts.ts';
 
 export const ACTIVITIES = [
   { key: 'recording', label: 'Recording' },
@@ -48,6 +49,7 @@ export const DURATIONS = [
   { key: '1h', label: '1 hour', mins: 60 },
   { key: '4h', label: '4 hours', mins: 240 },
   { key: 'today', label: 'Today', mins: 0 },
+  { key: 'open', label: 'Until I change it', mins: -1 },
 ] as const;
 export const DEFAULT_MINS = 240;
 const MIN_MINS = 5, MAX_MINS = 24 * 60;
@@ -63,6 +65,7 @@ export function cleanStatus(body: { kind?: unknown; text?: unknown; mins?: unkno
   const t = k === 'custom' && typeof body.text === 'string' ? body.text.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, CUSTOM_MAX) : '';
   if (k === 'custom' && !t) return null;
   const asked = typeof body.mins === 'number' && Number.isFinite(body.mins) ? Math.round(body.mins) : DEFAULT_MINS;
+  if (asked === -1) return { k, t, at: now, until: now + OPEN_MS };
   const mins = Math.max(MIN_MINS, Math.min(MAX_MINS, asked));
   return { k, t, at: now, until: now + mins * 60_000 };
 }
@@ -72,7 +75,7 @@ export function freshStatus(v: unknown, now: number): StatusDoc | null {
   if (!v || typeof v !== 'object') return null;
   const o = v as Partial<StatusDoc>;
   if (typeof o.k !== 'string' || !KEYS.has(o.k) || typeof o.until !== 'number' || o.until <= now) return null;
-  if (o.until - now > MAX_MINS * 60_000 + 60_000) return null;
+  if (o.until - now > OPEN_MS + 60_000) return null;
   // An automatic status carries only a label Opus wrote itself, never free text.
   const t = o.k === 'studio' ? studioLabel(o.t) : typeof o.t === 'string' ? o.t.slice(0, CUSTOM_MAX) : '';
   if (o.k === 'custom' && !t) return null;
@@ -84,7 +87,8 @@ export const statusLabel = (s: Pick<StatusDoc, 'k' | 't'>): string =>
 /** Short form for under a picture: "Available" rather than the whole phrase; the app's name when the member shares it. */
 export const statusShort = (s: Pick<StatusDoc, 'k' | 't'>): string => (s.k === 'available' ? 'Available' : s.k === 'studio' ? s.t || STUDIO_LINE : statusLabel(s));
 
-/** "ends in 25 min", "ends in 3 h". */
+/** "clears in 25 min", "clears in 3 h", or that it stays. */
+export const clearsWords = (until: number, now: number): string => (isOpenEnded(until, now) ? 'stays until you change it' : 'clears in ' + endsIn(until, now));
 export function endsIn(until: number, now: number): string {
   const m = Math.max(1, Math.round((until - now) / 60_000));
   return m < 60 ? `${m} min` : `${Math.round(m / 60)} h`;
@@ -96,11 +100,14 @@ export interface Listening { href: string; title: string; by: string; cover: str
 export interface OnlineSession { id: string; title: string; hosting: boolean; people: number; private: boolean; locked: boolean }
 
 export type OnlineState = 'session' | 'available' | 'activity' | 'listening' | 'online' | 'away';
+export type Mode = 'dnd' | 'idle';
 export interface OnlinePerson {
   pid: string; handle: string; name: string; photo: string | null; verified: boolean;
   /** Their Primary Specialty, for the card. */
   role?: string;
   state: OnlineState;
+  /** Do Not Disturb, or here with Opus untouched for a while. Told to connections only. */
+  mode?: Mode;
   /** The one subdued line under the name; empty for plain Online. */
   line: string;
   /** The longer form for the card, when it says more than `line` ("In the studio · FL Studio"). */
@@ -124,20 +131,22 @@ export function rank(p: OnlinePerson): number {
   if (p.state === 'available') return 2;
   if (p.state === 'away') return 5;
   if (p.state !== 'online') return 3;
-  return 4;
+  return p.mode ? 4.5 : 4;
 }
 export const sortOnline = (list: OnlinePerson[]): OnlinePerson[] => [...list].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
 
 /** Put one person together from the facts. A Session outranks a status; a status outranks listening. */
-export function compose(base: Base, facts: { session: OnlineSession | null; status: StatusDoc | null; listening: Listening | null }): OnlinePerson {
+export function compose(base: Base, facts: { session: OnlineSession | null; status: StatusDoc | null; listening: Listening | null; dnd?: boolean; idle?: boolean }): OnlinePerson {
   const { session, status, listening } = facts;
+  // Do Not Disturb stands beside whatever else is true. Away is only said when nothing else is.
+  const mode: { mode?: Mode } = facts.dnd ? { mode: 'dnd' } : facts.idle && !session && !status && !listening ? { mode: 'idle' } : {};
   if (session) {
     const line = session.private && !session.title ? 'Private Session' : (session.hosting ? 'Hosting' : 'In Session');
-    return { ...base, state: 'session', line, session, listening: null };
+    return { ...base, ...mode, state: 'session', line, session, listening: null };
   }
-  if (status) return { ...base, state: status.k === 'available' ? 'available' : 'activity', line: statusShort(status), ...(status.k === 'studio' && status.t ? { long: statusLabel(status) } : {}), session: null, listening: status.k === 'listening' ? listening : null };
-  if (listening) return { ...base, state: 'listening', line: 'Listening', session: null, listening };
-  return { ...base, state: 'online', line: '', session: null, listening: null };
+  if (status) return { ...base, ...mode, state: status.k === 'available' ? 'available' : 'activity', line: statusShort(status), ...(status.k === 'studio' && status.t ? { long: statusLabel(status) } : {}), session: null, listening: status.k === 'listening' ? listening : null };
+  if (listening) return { ...base, ...mode, state: 'listening', line: 'Listening', session: null, listening };
+  return { ...base, ...mode, state: 'online', line: mode.mode === 'dnd' ? 'Do Not Disturb' : mode.mode === 'idle' ? 'Away' : '', session: null, listening: null };
 }
 
 /* ---------- people who are not here right now (Bogo 2026-12-31: "Show connected creatives even when they are offline") ---------- */
@@ -191,6 +200,8 @@ export function actionsFor(p: OnlinePerson, viewer: { hosting: string | null }):
   if (joinable(p.session)) out.push('join');
   if (p.listening) out.push('listen');
   out.push('message');
+  // Someone who asked not to be disturbed is not invited from a face.
+  if (p.mode === 'dnd') return [...out, 'profile'];
   // A Session of their own, private to the two of them until they open it. Someone already in one is not asked away.
   if (!p.session) out.push(viewer.hosting ? 'invite' : 'start');
   out.push('profile');

@@ -1,35 +1,28 @@
 /**
- * Online in the browser (Bogo 2026-12-23): the row on Home, the list in Connections, the card for one person, and the
- * member's own status. One card and one status sheet per page (OnlineRow.astro / OnlineKit). Pressing a face opens the
+ * Online in the browser (Bogo 2026-12-23): the row on Home, the list in Connections and the card for one person.
+ * One card per page (OnlineRow.astro / OnlineKit); the member's own status is the shell's (status-sheet.ts). Pressing a face opens the
  * card where you are: nothing navigates, nothing scrolls, and whatever is playing keeps playing.
  * The row refreshes once a minute while it is in view (never hidden, never while the finger or the card is on it).
  */
 import { esc } from '@/lib/html';
 import { glide } from '@/lib/motion';
-import { DURATIONS, UNKNOWN_LINE, REFRESH_MS, endsIn, isAuto, statusLabel, type StatusDoc } from '@/lib/online';
+import { UNKNOWN_LINE, REFRESH_MS } from '@/lib/online';
+import type { Me } from './status-sheet';
 import type { CardData } from '@/lib/online-html';
 import { SEAL_SVG } from '@/lib/person';
-import { SHARE_KEY, STATUS_KEY, STUDIO_KEY } from './presence-beat';
 
 type W = Window & { opusToast?: (t: string, o?: { error?: boolean }) => void; opusPlayer?: { play(t: NonNullable<CardData['listen']>): void } };
 const w = window as W;
 const toast = (t: string, error = false) => w.opusToast?.(t, error ? { error: true } : undefined);
-const keep = (k: string, v: string) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* private mode */ } };
-interface Me { status: StatusDoc | null; invisible: boolean; shareListening: boolean; showSeen?: boolean | null; hosting: string | null; studio?: 'off' | 'on' | 'app' | null }
 interface Answer { total: number; row: string; head: string; unknown?: boolean; list?: string; me: Me }
 const cssUrl = (u: string) => u.replace(/["\\()\s]/g, (c) => '%' + c.charCodeAt(0).toString(16));
-const say = async (body: unknown) => {
-  const r = await fetch('/api/presence', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
-  if (r?.ok) return true;
-  toast(((await r?.json().catch(() => null)) as { error?: string } | null)?.error ?? 'That didn’t save. Try again.', true);
-  return false;
-};
 
+const BELL = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 21h4"/></svg>';
 function cardHtml(d: CardData): string {
   const ex = d.sample ? ' data-on-example' : '';
   const btn = (a: string, cls: string): string => {
-    if (d.sample) return `<button class="btn-app ${cls}" type="button"${ex}>${a === 'join' ? 'Join session' : a === 'listen' ? 'Listen' : a === 'message' ? 'Message' : a === 'invite' ? 'Invite to session' : a === 'start' ? 'Start a session' : 'View profile'}</button>`;
-    if (a === 'join') return `<a class="btn-app ${cls}" href="/sessions/${esc(d.session)}">Join session</a>`;
+    if (d.sample) return `<button class="btn-app ${cls}" type="button"${ex}>${a === 'join' ? 'Request to join' : a === 'listen' ? 'Listen' : a === 'message' ? 'Message' : a === 'invite' ? 'Invite to session' : a === 'start' ? 'Start a session' : 'View profile'}</button>`;
+    if (a === 'join') return `<a class="btn-app ${cls}" href="/sessions/${esc(d.session)}">Request to join</a>`;
     if (a === 'listen') return `<button class="btn-app ${cls}" type="button" data-on-listen>Listen</button>`;
     if (a === 'message') return `<button class="btn-app ${cls}" type="button" data-message-handle="${esc(d.handle)}" data-on-close>Message</button>`;
     if (a === 'start') return `<a class="btn-app ${cls}" href="/sessions/new?with=${esc(encodeURIComponent(d.handle))}">Start a session</a>`;
@@ -39,7 +32,7 @@ function cardHtml(d: CardData): string {
   // One filled action: what they are doing (join, listen), else Message. The rest stand under it as equals.
   const [first, ...rest] = d.acts;
   return `<div class="on-card__top"><span class="on-card__pic" data-state="${esc(d.state)}"><span class="person__pic${d.photo ? '' : ' st-blank'}"${d.photo ? ` style="background-image:url(&quot;${esc(cssUrl(d.photo))}&quot;)"` : ''}></span></span>` +
-    `<span class="on-card__t"><b><span>${esc(d.name)}</span>${d.verified ? SEAL_SVG : ''}</b>${d.role ? `<small>${esc(d.role)}</small>` : ''}<small class="on-card__now">${esc(d.line)}</small>${d.sub ? `<small>${esc(d.sub)}</small>` : ''}</span></div>` +
+    `<span class="on-card__t"><b><span>${esc(d.name)}</span>${d.verified ? SEAL_SVG : ''}</b>${d.role ? `<small>${esc(d.role)}</small>` : ''}<small class="on-card__now">${esc(d.line)}</small>${d.sub ? `<small>${esc(d.sub)}</small>` : ''}</span>${d.sample || !document.querySelector('[data-online-me][data-alerts-on]') ? '' : `<button class="icon-btn on-card__bell" type="button" data-on-close data-sheet-open="al-prefs" data-alerts-for="${esc(d.handle)}" data-name="${esc(d.name)}" aria-label="Alerts from ${esc(d.name)}">${BELL}</button>`}</div>` +
     `<div class="on-card__acts">${btn(first!, 'btn-app--block')}<div class="on-card__row">${rest.map((a) => btn(a, 'btn-app--ghost')).join('')}</div></div>`;
 }
 
@@ -103,7 +96,6 @@ export function initOnline() {
   const listen = (d: CardData) => { if (d.listen?.src) w.opusPlayer?.play(d.listen); };
   const onClick = async (e: Event) => {
     const t = e.target as HTMLElement;
-    if (t.closest('[data-sheet-open="on-status"]')) { fill(); return; }
     const act = t.closest<HTMLElement>('[data-on-example], [data-on-listen], [data-on-invite], [data-on-close]');
     if (act) {
       if (act.hasAttribute('data-on-example')) { toast('This is an example person.'); return; }
@@ -142,76 +134,8 @@ export function initOnline() {
     list.scrollBy({ left: b.dataset.onlineGo === 'l' ? -step : step, behavior: glide() });
   }));
 
-  /* ---------- your status ---------- */
-  const st = document.querySelector<HTMLDialogElement>('#on-status'), form = st?.querySelector<HTMLFormElement>('[data-online-form]');
-  let me: Me | null = null;
-  const known = (m: Me) => {
-    me = m; hosting = m.hosting ?? '';
-    // An automatic status is kept alive by its own check, never by the page pretending a chosen one is running.
-    keep(STATUS_KEY, m.status && !isAuto(m.status) && !m.invisible ? String(m.status.until) : ''); keep(SHARE_KEY, m.shareListening ? '1' : '');
-    if (m.studio !== undefined) keep(STUDIO_KEY, m.studio === 'on' || m.studio === 'app' ? '1' : '');
-  };
-  const field = <T extends HTMLElement>(s: string) => st?.querySelector<T>(s) ?? null;
-  const kind = () => (form?.elements.namedItem('kind') as RadioNodeList | null)?.value ?? '';
-  const shape = () => {
-    const k = kind(), custom = field('[data-online-custom]'), dur = field('[data-online-for]'), save = field<HTMLButtonElement>('[data-online-save]');
-    if (custom) custom.hidden = k !== 'custom';
-    if (dur) dur.hidden = !k;
-    if (save) save.disabled = !k;
-  };
-  const fill = () => {
-    if (!form || !me) return;
-    const auto = isAuto(me.status);
-    form.querySelectorAll<HTMLInputElement>('[name="kind"]').forEach((r) => { r.checked = r.value === me!.status?.k; });
-    const text = form.elements.namedItem('text') as HTMLInputElement | null; if (text) text.value = auto ? '' : me.status?.t ?? '';
-    const stu = form.elements.namedItem('studio') as HTMLInputElement | null, app = form.elements.namedItem('studioApp') as HTMLInputElement | null;
-    if (stu && me.studio) { stu.checked = me.studio !== 'off'; if (app) app.checked = me.studio === 'app'; const li = field('[data-online-studio-app]'); if (li) li.hidden = me.studio === 'off'; }
-    const inv = form.elements.namedItem('invisible') as HTMLInputElement | null; if (inv) inv.checked = me.invisible;
-    const share = form.elements.namedItem('shareListening') as HTMLInputElement | null; if (share) share.checked = me.shareListening;
-    const seen = form.elements.namedItem('showSeen') as HTMLInputElement | null; if (seen && me.showSeen != null) seen.checked = me.showSeen;
-    const cur = field('[data-online-current]'), clear = field('[data-online-clear]');
-    if (cur) { cur.hidden = !me.status; cur.textContent = !me.status ? '' : auto ? statusLabel(me.status) + ', set by Opus. Pick anything above to say something else.' : statusLabel(me.status) + ' clears in ' + endsIn(me.status.until, Date.now()) + '.'; }
-    if (clear) clear.hidden = !me.status || auto;
-    shape();
-  };
-  const shut = () => field('[data-sheet-close]')?.click();
-  form?.addEventListener('submit', (e) => { e.preventDefault(); field<HTMLButtonElement>('[data-online-save]')?.click(); });
-  form?.addEventListener('change', async (e) => {
-    const i = e.target as HTMLInputElement;
-    if (i.name === 'studio' || i.name === 'studioApp') {
-      const on = (form.elements.namedItem('studio') as HTMLInputElement).checked, app = form.elements.namedItem('studioApp') as HTMLInputElement | null;
-      const want = !on ? 'off' : app?.checked ? 'app' : 'on';
-      const ok = await say({ studio: want });
-      if (!ok) { i.checked = !i.checked; return; }
-      if (me) me.studio = want;
-      if (app && want !== 'app') app.checked = false;
-      const li = field('[data-online-studio-app]'); if (li) li.hidden = want === 'off';
-      keep(STUDIO_KEY, want === 'off' ? '' : '1');
-      // Ask Discord now, then show what came back.
-      window.dispatchEvent(new Event('opus:studio'));
-      await refresh(true);
-      return;
-    }
-    if (i.name === 'invisible' || i.name === 'shareListening' || i.name === 'showSeen') {
-      // A switch acts at once; if the server refuses, it goes back to what is true.
-      const ok = await say({ [i.name]: i.checked });
-      if (!ok) i.checked = !i.checked; else await refresh(true);
-      return;
-    }
-    shape();
-    if (i.name === 'kind' && i.value === 'custom') (form.elements.namedItem('text') as HTMLInputElement).focus();
-  });
-  field('[data-online-save]')?.addEventListener('click', async (e) => {
-    const b = e.currentTarget as HTMLElement, k = kind();
-    if (!form || !k) return;
-    const d = DURATIONS.find((x) => x.key === (form.elements.namedItem('mins') as RadioNodeList).value)!;
-    const mid = new Date(); mid.setHours(24, 0, 0, 0);
-    b.setAttribute('data-busy', '');
-    const ok = await say({ status: { kind: k, text: (form.elements.namedItem('text') as HTMLInputElement).value, mins: d.mins || Math.ceil((mid.getTime() - Date.now()) / 60_000) } });
-    b.removeAttribute('data-busy');
-    if (ok) { shut(); await refresh(true); }
-  });
-  field('[data-online-clear]')?.addEventListener('click', async () => { if (await say({ status: null })) { shut(); await refresh(true); } });
+  /** The member's own facts, handed to the one status sheet in the shell (status-sheet.ts). */
+  const known = (m: Me) => { hosting = m.hosting ?? ''; window.dispatchEvent(new CustomEvent('opus:presence-me', { detail: m })); };
 
   /* ---------- people to meet ---------- */
   document.querySelectorAll<HTMLElement>('[data-online-meet]').forEach((m) => m.addEventListener('click', async (e) => {
@@ -246,12 +170,12 @@ export function initOnline() {
   let last = '', at = Date.now();
   async function refresh(force = false) {
     const root = row ?? people;
-    if (!root?.isConnected || (!force && (document.hidden || pop!.matches(':popover-open') || sheet!.open || st?.open))) return;
+    if (!root?.isConnected || (!force && (document.hidden || pop!.matches(':popover-open') || sheet!.open))) return;
     const r = await fetch('/api/presence' + (people ? '?list' : ''), { credentials: 'same-origin' }).catch(() => null);
     if (!root.isConnected) return;
     if (!r?.ok) { if (!example && Date.now() - at > 5 * 60_000) unsure(true); return; }
     const a = (await r.json()) as Answer;
-    at = Date.now(); known(a.me); if (!st?.open) fill();
+    at = Date.now(); known(a.me);
     // The preview's example people stay; only the member's own picture is real there.
     const mine = document.createElement('ul'); mine.innerHTML = a.row;
     if (example) { if (list && mine.firstElementChild) list.firstElementChild?.replaceWith(mine.firstElementChild); return; }
@@ -267,9 +191,13 @@ export function initOnline() {
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - at > REFRESH_MS) void refresh(); });
   setInterval(() => void refresh(), REFRESH_MS);
+  // They changed something in the status sheet: their own picture says so at once.
+  window.addEventListener('opus:presence', () => void refresh(true));
+  // Somebody just arrived or started something: the row says so with the alert, not a minute later.
+  window.addEventListener('opus:alert', () => window.setTimeout(() => void refresh(true), 1_500));
   // Automatic status just changed (src/scripts/presence-beat.ts).
   window.addEventListener('opus:studio-said', () => { if (!pop!.matches(':popover-open') && !sheet!.open) void refresh(true); });
   const first = document.querySelector<HTMLElement>('[data-online-me]')?.dataset.onlineMe;
-  if (first) { known(JSON.parse(first) as Me); fill(); }
-  shape(); edges();
+  if (first) known(JSON.parse(first) as Me);
+  edges();
 }

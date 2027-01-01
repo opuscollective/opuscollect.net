@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { addAudio, addPicture, publishPost, removePost, setOnFeed } from '@/server/posts';
 import { setLike, setSave } from '@/server/feed';
+import { announce } from '@/server/alerts';
 import { HttpError, fail, json, readJson } from '@/server/util';
 
 export const prerender = false;
@@ -20,7 +21,11 @@ export const POST: APIRoute = async ({ locals, request, params }) => {
     if (!locals.user) throw new HttpError(401, 'Please sign in first.');
     const body = (await readJson(request)) as { action?: unknown; on?: unknown };
     const env = locals.runtime.env, id = params.id ?? '';
-    if (body.action === 'publish') return json(await publishPost(env, locals.user, id));
+    if (body.action === 'publish') {
+      const r = await publishPost(env, locals.user, id);
+      if (r.fresh) locals.runtime.ctx.waitUntil(announce(env, locals.user.id, 'post', { ref: id, href: '/p/' + id }));
+      return json({ ok: true, id });
+    }
     if (body.action === 'feed') return json(await setOnFeed(env.DB, locals.user, id, body.on));
     if (body.action === 'like') return json(await setLike(env, locals.user, id, body.on));
     if (body.action === 'save') return json(await setSave(env, locals.user, id, body.on));

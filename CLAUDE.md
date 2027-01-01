@@ -463,6 +463,17 @@ Bogo: polish is not small adjustments. Opus must read as a finished, established
 - My choices, unconfirmed: statuses are for connections only; default and maximum lengths; the 30-minute idle rule; page title "Connections"; the Online row left Your Opus because Home has it.
 - Checks, local Chromium only: `scripts/qa-online/verify.mjs` (41, who sees what), `shoot.mjs` (39, interactions and screens). Not verified: Safari, a real iPhone.
 
+## Presence, alerts and Live Sessions (Bogo 2027-01-01; PREVIEW ONLY until he approves; `docs/presence-and-live.md`; plans `docs/social-phases-2-3.md`)
+- His words: "Do Not Disturb controls interruptions. Invisible controls presence visibility."; "Enforce presence privacy server-side, including real-time events, notifications and cached responses."; "Never fabricate session activity."
+- **Invisible beats everything, Discord included**, and what can't be read counts as invisible. Any new place that says someone is here goes through `liveStatus` / `onlineNow` / `isInvisible` (`status.ts`), never `last_seen_at` itself.
+- **An alert is for now and never stored; a notification is for what is still there tomorrow.** Telling connections something = one `announce()` call (`src/server/alerts.ts`), after the thing happened. Never a second path, never a browser asked to hide what it was sent.
+- "Comes online" is only ever chosen for one person. Presence is for accepted connections, never followers. No browser permission until push exists and someone turns it on.
+- **One status sheet** (`StatusSheet.astro`, `data-sheet-open="on-status"`), in the shell. Online, Away, Offline and In a Session are facts, never choices.
+- **Live Sessions in the feed** (`live-row.ts`): a public Session is "Request to join", only an invitation is "Join session"; no row when nothing is live; what is being read never moves.
+- **Migration 0058**, after 0057, before this code. Mine from 0060 on; 0059 is the post viewer.
+- My choices, unconfirmed: "starts a session" on by default; 30 minutes away is an arrival; two hours quiet; Away after 12 minutes; the row after the third post; nobody is alerted to an invisible member's posts.
+- Checks: `scripts/qa-alerts/verify.mjs`, `shoot.mjs`, `scripts/qa-online/verify.mjs`, one after the other.
+
 ## Messages and navigation (Bogo 2026-12-24 brief; PREVIEW ONLY until he approves; full standard: `docs/messaging-and-navigation.md`)
 - Where it differs from anything above, this wins. **Messages is a page** (`/messages`, `/messages/requests`, `/messages/<id>`, `/messages/g/<id>`, `/messages/global`, `?to=<handle>`), not a panel: `src/pages/messages/[...path].astro`, `src/scripts/chat/`, `src/lib/chat.ts`, `chat-html.ts`, `src/server/messages.ts`, `dm-refs.ts`, `dm-share.ts`, `messages.css`. `Messages.astro`, `scripts/messages.ts`, `scripts/group-chat.ts` and `.om-open` are gone.
 - **Connection requests are never in Messages; message requests are never in Connections.** Accepting one never does the other. Message requests, reactions, replies, unsend, mute, pin and archive need migration **0052** and hide without it.
@@ -473,7 +484,7 @@ Bogo: polish is not small adjustments. Opus must read as a finished, established
 - Example conversations: `/messages?sample=0|1|5|25|50|200`, previews only. Checks: `scripts/qa-messages/`.
 - My choices, unconfirmed: one message until accepted; writing back accepts; the bar narrowing in World; Global muted per device; the limits.
 
-## Automatic status (Bogo 2026-12-24; built, NOT in production until he approves; no migration)
+## Automatic status (Bogo 2026-12-24; in production since the same day, PR 116; no migration)
 - His words: "it should do 1 and 2, so that way it automatically updates"; "They just should have Opus open whenever they're making music". 1 = Sessions (already automatic: Hosting / In Session comes from the Session). 2 = Discord activity.
 - **"In the studio"** (`src/lib/studio.ts` rules and the closed list of music apps, `src/server/studio.ts`, `tests/studio.test.ts`): opt-in, off by default, for a member with Discord connected who is in the Opus server. Written to their own `member_presence` row with kind `studio`, so every Online rule applies unchanged (connections only, only while online, never while invisible). It lasts six minutes and is renewed by each check. A status they set themselves always wins. A client can never set `studio`.
 - **Only while Opus is open**: only the member's own page asks (`?beat=studio`, or `?studio` from a page behind the music app, which counts as being here only on a yes). Never add a server timer for it.
@@ -617,6 +628,8 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - Do not start a native app or imitate system surfaces inside the website.
 
 # Part 2 — Reference and decision history
+
+- 2026-12-31 (8:12 PM CT): Bogo's social presence and live creation brief. Phase 1 built on a preview (Part 1, "Presence, alerts and Live Sessions"); session posts, video, films and sounds are plans only. Supersedes the 24-hour limit on a status ("Until I change it" is a choice now).
 
 - 2026-12-31 (8:47 PM CT): Bogo: `/sessions/new` must fit the window "like opening a native session lobby", and the Opus Native Experience becomes a permanent principle (Part 1). Built: the lobby and the open room fit every size checked; Where and Session settings are sheets; the settings line is a control above Start. My choices, unconfirmed: settings above the button, two tiles for where and when, other people's clocks only in the time picker, the portrait leaving In person on the smallest phones. Found on the way and fixed: on tablets the side bar folded to one icon while a Session ran.
 

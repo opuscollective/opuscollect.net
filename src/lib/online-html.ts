@@ -6,7 +6,7 @@
  */
 import { esc } from './html.ts';
 import { SEAL_SVG as SEAL } from './person.ts';
-import { HEADING, actionsFor, endsIn, headingWords, joinable, statusLabel, statusShort, type Heading, type OnlineAction, type OnlinePerson, type StatusDoc } from './online.ts';
+import { HEADING, actionsFor, clearsWords, headingWords, joinable, statusLabel, statusShort, type Heading, type OnlineAction, type OnlinePerson, type StatusDoc } from './online.ts';
 
 const cssUrl = (u: string) => u.replace(/["\\()\s]/g, (c) => '%' + c.charCodeAt(0).toString(16));
 const bg = (u: string | null) => (u ? ` style="background-image:url(&quot;${esc(cssUrl(u))}&quot;)"` : '');
@@ -18,12 +18,15 @@ const WAVE = '<i class="on-wave" aria-hidden="true"><b></b><b></b><b></b></i>';
 function marks(p: OnlinePerson): string {
   if (p.state === 'away') return '';
   if (p.state === 'session') return WAVE;
+  if (p.mode === 'dnd') return '<i class="on-dot" data-mode="dnd" aria-hidden="true"></i>';
   if (p.listening?.cover) return `<i class="on-art"${bg(p.listening.cover)} aria-hidden="true"></i>`;
-  return '<i class="on-dot" aria-hidden="true"></i>';
+  return `<i class="on-dot"${p.mode ? ` data-mode="${p.mode}"` : ''} aria-hidden="true"></i>`;
 }
 
+const dnd = (p: OnlinePerson, line: string) => (p.mode === 'dnd' && line !== 'Do Not Disturb' ? line + ' · Do Not Disturb' : line);
 /** The long form, for the card and for screen readers: "Hosting · Late Night Recording", "Listening to Late Light". */
-export function fullLine(p: OnlinePerson): string {
+export const fullLine = (p: OnlinePerson): string => dnd(p, plainLine(p));
+function plainLine(p: OnlinePerson): string {
   if (p.session) {
     if (p.session.private && !p.session.title) return 'In a private Session';
     return (p.session.hosting ? 'Hosting' : 'In Session') + (p.session.title ? ' · ' + p.session.title : '');
@@ -52,14 +55,14 @@ export function onlineItemHtml(p: OnlinePerson, viewer: { hosting: string | null
     `</button></li>`;
 }
 
-export interface MeView { name: string; photo: string | null; status: StatusDoc | null; invisible: boolean; canSet: boolean }
+export interface MeView { name: string; photo: string | null; status: StatusDoc | null; invisible: boolean; /** Do Not Disturb is on. */ dnd?: boolean | null; canSet: boolean }
 /** The member's own picture, first in the row: the door to their status. */
 export function onlineMeHtml(me: MeView, now: number): string {
-  const line = me.invisible ? 'Invisible' : me.status ? statusShort(me.status) : me.canSet ? 'Set status' : '';
-  const label = me.invisible ? 'You are invisible. Change your status' : me.status ? 'Your status: ' + statusLabel(me.status) + ', ends in ' + endsIn(me.status.until, now) + '. Change it' : 'Set your status';
+  const line = me.invisible ? 'Invisible' : me.dnd ? 'Do Not Disturb' : me.status ? statusShort(me.status) : me.canSet ? 'Set status' : '';
+  const label = me.invisible ? 'You are invisible. Change your status' : me.dnd ? 'Do Not Disturb is on. Change your status' : me.status ? 'Your status: ' + statusLabel(me.status) + ', ' + clearsWords(me.status.until, now) + '. Change it' : 'Set your status';
   return `<li class="on-p on-p--me" data-pid="me" data-state="${me.invisible ? 'invisible' : me.status ? (me.status.k === 'available' ? 'available' : 'activity') : 'online'}">` +
     `<button class="on-p__b" type="button" data-sheet-open="on-status" aria-haspopup="dialog" aria-label="${esc(label)}">` +
-    `<span class="on-p__pic">${pic(me.photo)}${me.invisible ? '<i class="on-dot on-dot--off" aria-hidden="true"></i>' : me.status ? '<i class="on-dot" aria-hidden="true"></i>' : '<i class="on-plus" aria-hidden="true"></i>'}</span>` +
+    `<span class="on-p__pic">${pic(me.photo)}${me.invisible ? '<i class="on-dot on-dot--off" aria-hidden="true"></i>' : me.dnd ? '<i class="on-dot" data-mode="dnd" aria-hidden="true"></i>' : me.status ? '<i class="on-dot" aria-hidden="true"></i>' : '<i class="on-plus" aria-hidden="true"></i>'}</span>` +
     `<span class="on-p__n">You</span>` +
     (line ? `<span class="on-p__l">${esc(line)}</span>` : '') +
     `</button></li>`;
@@ -81,7 +84,7 @@ export function onlineHeadHtml(online: number, away: number, kind: Heading = HEA
 export function onlineListItemHtml(p: OnlinePerson, viewer: { hosting: string | null }): string {
   const d = cardData(p, viewer);
   const acts = d.acts.filter((a) => a === 'join' || a === 'listen' || a === 'message').slice(0, 2).map((a) =>
-    a === 'join' ? (p.sample ? '<button class="btn-app btn-app--sm" type="button" data-on-example>Join</button>' : `<a class="btn-app btn-app--sm" href="/sessions/${esc(d.session)}">Join</a>`)
+    a === 'join' ? (p.sample ? '<button class="btn-app btn-app--sm" type="button" data-on-example>Ask to join</button>' : `<a class="btn-app btn-app--sm" href="/sessions/${esc(d.session)}">Ask to join</a>`)
       : a === 'listen' ? `<button class="btn-app btn-app--ghost btn-app--sm" type="button" data-on-listen>Listen</button>`
         : `<button class="btn-app btn-app--ghost btn-app--sm" type="button" ${p.sample ? 'data-on-example' : `data-message-handle="${esc(p.handle)}"`}>Message</button>`).join('');
   return `<li class="on-li" data-state="${esc(p.state)}" data-text="${esc((p.name + ' ' + d.line).toLowerCase())}">` +

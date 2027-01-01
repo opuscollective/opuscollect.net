@@ -92,6 +92,8 @@ function putBack() {
   if (list.dataset.run !== undefined) list.innerHTML = '';
   const has = new Set([...list.querySelectorAll<HTMLElement>('[data-post]')].map((p) => p.dataset.post));
   tpl.content.querySelectorAll<HTMLElement>('[data-post]').forEach((p) => { if (has.has(p.dataset.post)) p.remove(); });
+  // Live Sessions are as the server just sent them, never as they were.
+  tpl.content.querySelectorAll('[data-live-row]').forEach((r) => r.remove());
   tpl.content.querySelectorAll('details[open]').forEach((d) => d.removeAttribute('open'));
   freshRows(tpl.content);
   list.append(tpl.content);
@@ -408,6 +410,7 @@ function bindTabs(root: HTMLElement) {
         list.innerHTML = r.html || list.dataset.empty || '';
         if (r.next) list.dataset.next = r.next;
         if (w.opusPlayer) paintAudio(w.opusPlayer.state());
+        root.dispatchEvent(new Event('opus:feed-shown'));
       } catch { list.innerHTML = '<div class="state state--plain fd-empty"><h2>The feed didn’t load.</h2><p>Check your connection and try again.</p></div>'; delete list.dataset.loaded; }
     }
     (root as HTMLElement & { syncFeed?: () => void }).syncFeed?.();

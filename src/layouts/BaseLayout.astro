@@ -11,6 +11,8 @@ import { discordShown } from '@/server/discord-link';
 import Assistant from '@/components/assistant/Assistant.astro';
 import ChatKit from '@/components/messages/ChatKit.astro';
 import ReportDialog from '@/components/ui/ReportDialog.astro';
+import StatusSheet from '@/components/layout/StatusSheet.astro';
+import AlertHost from '@/components/layout/AlertHost.astro';
 import NotesSheet from '@/components/ui/NotesSheet.astro';
 import PlayerDock from '@/components/layout/PlayerDock.astro';
 // One continuous app for members: the book-keeping that lets a page be left and reached without a reload (see the file).
@@ -180,6 +182,8 @@ const ogImage = new URL(image, SITE.url).href;
     {HAPPENING_ENABLED && <HappeningPop />}
     <ReportDialog />
     <NotesSheet />
+    <StatusSheet />
+    <AlertHost />
     <PlayerDock />
     <script>
       import { initMotion } from '@/scripts/motion-control';

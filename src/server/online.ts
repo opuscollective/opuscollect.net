@@ -26,12 +26,14 @@ import { mediaUrl } from './profiles.ts';
 import { postViews } from './feed.ts';
 import type { SessionUser } from './session.ts';
 import { HttpError, now, str } from './util.ts';
+import { alertsReady, announce, forgetAlerts } from './alerts.ts';
+import { AWAY_AFTER_MS } from '../lib/alerts.ts';
 import type { SessionMark } from '../lib/session-room.ts';
 import { myDiscord } from './discord-link.ts';
 import { studioOf, studioOffered } from './studio.ts';
 import type { StudioShare } from '../lib/studio.ts';
 import { SPECIALTIES } from '../data/specialties.ts';
-import { AWAY_MAX, UNKNOWN_LINE, cleanStatus, compose, composeAway, freshStatus, sortAway, sortOnline, type Listening, type OnlinePerson, type OnlineSession, type StatusDoc } from '../lib/online.ts';
+import { AWAY_MAX, type Mode, UNKNOWN_LINE, cleanStatus, compose, composeAway, freshStatus, sortAway, sortOnline, type Listening, type OnlinePerson, type OnlineSession, type StatusDoc } from '../lib/online.ts';
 
 export const ONLINE_MAX = 60;
 /** A listening pointer outlives its sound by a little, and never more than this. */
@@ -61,6 +63,8 @@ export interface OnlineMe {
   status: StatusDoc | null;
   /** "Show when I'm online" is off: they are listed nowhere. */
   invisible: boolean;
+  /** Do Not Disturb. Null = not on this database, so it isn't offered. */
+  dnd: boolean | null;
   shareListening: boolean;
   /** "Show when I was last active". Null = not on this database, so nobody's time is shown. */
   showSeen: boolean | null;
@@ -82,27 +86,53 @@ export interface OnlineNow {
   unknown: boolean;
 }
 
-/** Everything the Online row needs for one viewer. */
-export async function onlineNow(env: Env, viewer: SessionUser, t = now()): Promise<OnlineNow> {
+/** Do Not Disturb, and Away: still beating, with Opus untouched for a while. No beat = nothing is claimed. */
+const modeOf = (r: { dnd_until?: number | null; here_at?: number | null; used_at?: number | null }, t: number) =>
+  ({ dnd: (r.dnd_until ?? 0) > t, idle: !!r.here_at && !!r.used_at && t - r.here_at < 6 * 60_000 && t - r.used_at > AWAY_AFTER_MS });
+/** The same two facts for dots elsewhere (profiles, Messages, World): the viewer's accepted connections only. `here` = who may be shown online. */
+export async function modesFor(env: Env, viewerId: string, here: string[], t = now()): Promise<Record<string, Mode>> {
   const db = env.DB;
-  const canSet = await presenceReady(db), canSeen = canSet && (await seenReady(db));
+  if (!here.length || !(await alertsReady(db))) return {};
+  const { results } = await db.prepare(`SELECT p.id, m.dnd_until, h.here_at, h.used_at FROM connections c
+      JOIN profiles p ON p.owner_user_id = (CASE WHEN c.requester_id = ?1 THEN c.addressee_id ELSE c.requester_id END) AND p.kind = 'musician' AND p.status = 'published'
+      LEFT JOIN member_presence m ON m.user_id = p.owner_user_id LEFT JOIN presence_here h ON h.user_id = p.owner_user_id
+      WHERE (c.requester_id = ?1 OR c.addressee_id = ?1) AND c.status = 'accepted' AND (m.dnd_until > ?2 OR h.used_at < ?3) LIMIT 5000`).bind(viewerId, t, t - AWAY_AFTER_MS)
+    .all<{ id: string; dnd_until: number | null; here_at: number | null; used_at: number | null }>().catch(() => ({ results: [] }));
+  const on = new Set(here), out: Record<string, Mode> = {};
+  for (const r of results) { const m = modeOf(r, t); if (on.has(r.id) && (m.dnd || m.idle)) out[r.id] = m.dnd ? 'dnd' : 'idle'; }
+  return out;
+}
+
+type MeFacts = { me: OnlineMe; status: LiveStatus | null; canSet: boolean; canSeen: boolean; canDnd: boolean };
+/** The member's own presence, as only they see it. */
+export async function myPresence(env: Env, viewer: SessionUser, t = now()): Promise<MeFacts> {
+  const db = env.DB;
+  const canSet = await presenceReady(db), canSeen = canSet && (await seenReady(db)), canDnd = canSet && (await alertsReady(db));
   const [status, mine, my, myPres, offered, dc, share] = await Promise.all([
     liveStatus(env, t).catch((e) => { console.error('presence', e); return null; }),
     db.prepare("SELECT id, handle, display_name, photo_key, status FROM profiles WHERE owner_user_id = ? AND kind = 'musician'").bind(viewer.id).first<{ id: string; handle: string; display_name: string; photo_key: string | null; status: string }>().catch(() => null),
     myStatus(env, viewer.id, null, t),
-    canSet ? db.prepare(`SELECT kind, text, status_at, status_until, share_listening, listen_post, listen_until${canSeen ? ', hide_seen' : ''} FROM member_presence WHERE user_id = ?`).bind(viewer.id).first<PresRow & { hide_seen?: number }>().catch(() => undefined) : null,
+    canSet ? db.prepare(`SELECT kind, text, status_at, status_until, share_listening, listen_post, listen_until${canSeen ? ', hide_seen' : ''}${canDnd ? ', dnd_until' : ''} FROM member_presence WHERE user_id = ?`).bind(viewer.id).first<PresRow & { hide_seen?: number; dnd_until?: number | null }>().catch(() => undefined) : null,
     studioOffered(env).catch(() => false),
     myDiscord(env, viewer.id).catch(() => null),
     studioOf(env, viewer.id),
   ]);
-  const unknown = !status || invisibleUnsure(), all: Pick<LiveStatus, 'online' | 'creating'> = (unknown ? null : status) ?? { online: [], creating: {} };
+  const all: Pick<LiveStatus, 'creating'> = status && !invisibleUnsure() ? status : { creating: {} };
   const myMark = mine ? all.creating[mine.id] : undefined;
   const me: OnlineMe = {
     pid: mine?.status === 'published' ? mine.id : null, handle: mine?.status === 'published' ? mine.handle : null, name: mine?.display_name ?? '',
-    photo: mine?.photo_key ? mediaUrl(mine.photo_key) : null, status: statusOf(myPres, t), invisible: !my.showOnline, showSeen: canSeen && myPres !== undefined ? !myPres?.hide_seen : null, shareListening: !!myPres?.share_listening,
+    photo: mine?.photo_key ? mediaUrl(mine.photo_key) : null, status: statusOf(myPres, t), invisible: !my.showOnline, showSeen: canSeen && myPres !== undefined ? !myPres?.hide_seen : null, dnd: canDnd ? (myPres?.dnd_until ?? 0) > t : null, shareListening: !!myPres?.share_listening,
     hosting: myMark && myMark.h && myMark.u === viewer.id ? myMark.s : null, canSet: canSet && mine?.status === 'published',
     studio: offered && mine?.status === 'published' ? (dc ? share : 'off') : null, discord: !!dc,
   };
+  return { me, status, canSet, canSeen, canDnd };
+}
+
+/** Everything the Online row needs for one viewer. */
+export async function onlineNow(env: Env, viewer: SessionUser, t = now()): Promise<OnlineNow> {
+  const db = env.DB;
+  const { me, status, canSet, canSeen, canDnd } = await myPresence(env, viewer, t);
+  const unknown = !status || invisibleUnsure(), all: Pick<LiveStatus, 'online' | 'creating'> = (unknown ? null : status) ?? { online: [], creating: {} };
 
   const online = new Set(all.online);
   const [marks, hide, unseen, rows] = await Promise.all([
@@ -111,13 +141,14 @@ export async function onlineNow(env: Env, viewer: SessionUser, t = now()): Promi
     unknown ? new Set<string>() : invisibleUsers(env, t),
     db.prepare(`SELECT p.id, p.handle, p.display_name, p.photo_key, p.verification, p.primary_specialty AS spec, p.owner_user_id AS u
           ${canSet ? ', m.kind, m.text, m.status_at, m.status_until, m.share_listening, m.listen_post, m.listen_until, m.invisible' : ''}
+          ${canDnd ? ', m.dnd_until, h.here_at, h.used_at' : ''}
           ${canSeen && !unknown ? ', CASE WHEN COALESCE(m.hide_seen, 0) = 0 AND COALESCE(m.invisible, 0) = 0 THEN (SELECT MAX(s.last_seen_at) FROM sessions s WHERE s.user_id = p.owner_user_id) END AS seen' : ''}
         FROM connections c
         JOIN profiles p ON p.owner_user_id = (CASE WHEN c.requester_id = ?1 THEN c.addressee_id ELSE c.requester_id END)
           AND p.kind = 'musician' AND p.status = 'published'
-        ${canSet ? 'LEFT JOIN member_presence m ON m.user_id = p.owner_user_id' : ''}
+        ${canSet ? 'LEFT JOIN member_presence m ON m.user_id = p.owner_user_id' : ''}${canDnd ? ' LEFT JOIN presence_here h ON h.user_id = p.owner_user_id' : ''}
         WHERE (c.requester_id = ?1 OR c.addressee_id = ?1) AND c.status = 'accepted' LIMIT 5000`)
-      .bind(viewer.id).all<{ id: string; handle: string; display_name: string; photo_key: string | null; verification: string | null; spec: string | null; u: string; seen?: number | null; invisible?: number | null } & Partial<PresRow>>().then((r) => r.results),
+      .bind(viewer.id).all<{ id: string; handle: string; display_name: string; photo_key: string | null; verification: string | null; spec: string | null; u: string; seen?: number | null; invisible?: number | null; dnd_until?: number | null; here_at?: number | null; used_at?: number | null } & Partial<PresRow>>().then((r) => r.results),
   ]);
   // Invisible wins over everything: a member who turned Online off is not listed, even while in a public Session.
   const mayList = rows.filter((r) => r.u !== viewer.id && !hide.has(r.u));
@@ -139,7 +170,7 @@ export async function onlineNow(env: Env, viewer: SessionUser, t = now()): Promi
     }
     return compose(
       base(r),
-      { session: sessionOf(marks[r.id]), status: statusOf(r as PresRow, t), listening },
+      { session: sessionOf(marks[r.id]), status: statusOf(r as PresRow, t), listening, ...modeOf(r, t) },
     );
   });
   const sorted = sortOnline(people);
@@ -159,11 +190,13 @@ async function mayPublish(env: Env, user: SessionUser) {
 }
 
 /** The member's own status: `{ kind, text?, mins? }` sets it, `{ kind: null }` clears it. Only they can write their row. */
-export async function setStatus(env: Env, user: SessionUser, body: { kind?: unknown; text?: unknown; mins?: unknown }, t = now()): Promise<StatusDoc | null> {
+export async function setStatus(env: Env, user: SessionUser, body: { kind?: unknown; text?: unknown; mins?: unknown }, t = now(), later: (p: Promise<unknown>) => void = (p) => void p): Promise<StatusDoc | null> {
   await mayPublish(env, user);
   const s = cleanStatus(body, t);
   if (!s && body.kind != null && body.kind !== '') throw new HttpError(400, body.kind === 'custom' ? 'Write a few words for your status.' : 'That status isn’t one Opus knows.');
+  const was = s?.k === 'available' ? await env.DB.prepare("SELECT 1 FROM member_presence WHERE user_id = ? AND kind = 'available' AND status_until > ?").bind(user.id, t).first() : null;
   await upsert(env.DB, user.id, { kind: s?.k ?? null, text: s?.t ?? '', status_at: s?.at ?? null, status_until: s?.until ?? null }, t);
+  if (s?.k === 'available' && !was) later(announce(env, user.id, 'available', {}, t));
   return s;
 }
 
@@ -206,5 +239,6 @@ export async function setListening(env: Env, user: SessionUser, href: unknown, m
 
 /** Account deletion: the member's row goes with them. */
 export async function forgetPresence(db: D1Database, userId: string) {
+  await forgetAlerts(db, userId);
   if (await presenceReady(db)) await db.prepare('DELETE FROM member_presence WHERE user_id = ?').bind(userId).run().catch(() => undefined);
 }

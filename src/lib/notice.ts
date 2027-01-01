@@ -31,6 +31,10 @@ const KINDS: Record<string, Maker> = {
   post_comment: (d, id) => ({ line: 'commented on your post', act: 'Read', href: d.href || `/p/${id}` }),
   post_reply: (d, id) => ({ line: 'replied to your comment', act: 'Read', href: d.href || `/p/${id}` }),
   post_repost: (d, id) => ({ line: 'reposted your post', act: 'View', href: d.href || `/p/${id}` }),
+  // What a connection did, for members who asked to hear about it (src/server/alerts.ts). None waits for an answer.
+  conn_scheduled: (d, id) => ({ line: `scheduled ${t(d, 'a session')}`, act: 'View', href: d.href || `/sessions/${id}` }),
+  conn_post: (d, id) => ({ line: 'posted', act: 'View', href: d.href || `/p/${id}` }),
+  conn_release: (d, id) => ({ line: `released ${t(d, 'new work')}`, act: 'Listen', href: d.href || `/r/${id}` }),
   // Demos (sent by src/server/demos.ts).
   demo_contribute_request: (d, id) => ({ line: `asked to contribute to ${t(d, 'your sound')}`, act: 'Answer', href: d.href || `/sounds/${id}` }),
   demo_session_request: (d, id) => ({ line: `asked for a session on ${t(d, 'your sound')}`, act: 'Answer', href: d.href || `/sounds/${id}` }),

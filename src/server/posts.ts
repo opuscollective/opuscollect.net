@@ -266,7 +266,7 @@ export async function publishPost(env: Env, user: SessionUser, id: string) {
     // Only what goes to the feed is counted: a note kept inside a Session is not participation in the feed.
     if (!p.session_id) await countEvent(env, user.id, 'post_published');
   }
-  return { ok: true, id };
+  return { ok: true, id, fresh: p.status === 'draft' && !p.session_id };
 }
 
 /** The author puts a session post on their feed, or takes it back into the folder only. */
@@ -334,6 +334,7 @@ export async function removePost(env: Env, user: SessionUser, id: string) {
     const au = await db.prepare('SELECT audio_key FROM posts WHERE id = ?').bind(id).first<{ audio_key: string | null }>();
     if (au?.audio_key) { await env.MEDIA.delete(au.audio_key); await db.prepare('UPDATE posts SET audio_key = NULL, audio_bytes = NULL WHERE id = ?').bind(id).run(); }
     // What people left on it goes with it: nothing of a deleted post is kept, their words included.
+    await db.prepare("DELETE FROM notifications WHERE kind = 'conn_post' AND ref_id = ?").bind(id).run().catch(() => undefined);
     await db.batch([db.prepare('DELETE FROM post_likes WHERE post_id = ?').bind(id), db.prepare('DELETE FROM post_saves WHERE post_id = ?').bind(id), db.prepare('DELETE FROM post_comments WHERE post_id = ?').bind(id),
       db.prepare('UPDATE posts SET like_count = 0, comment_count = 0, repost_count = 0 WHERE id = ?').bind(id)]);
   }

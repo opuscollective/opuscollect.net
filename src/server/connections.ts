@@ -4,6 +4,7 @@
  * by the recipient; accepting makes it mutual. Connected members contact each other through private messages;
  * email addresses are never shared. Blocking hides both members from each other's requests and removes any connection.
  */
+import { dropBetween } from './alerts';
 import { HttpError, audit, now, randomId, str } from './util';
 import { limit } from './ratelimit';
 import type { SessionUser } from './session';
@@ -116,6 +117,7 @@ export async function actOnConnection(env: Env, user: SessionUser, id: string, a
     case 'remove':
       if (c.status !== 'accepted') throw new HttpError(400, 'You’re not connected.');
       await db.prepare('DELETE FROM connections WHERE id = ?').bind(id).run();
+      await dropBetween(db, c.requester_id, c.addressee_id);
       // Removing a connection ends the conversation too, also one that first opened as an accepted message request.
       if (await hasTable(db, 'chat_prefs')) await db.prepare("UPDATE conversations SET request_state = NULL, request_by = NULL WHERE request_state = 'accepted' AND ((a_id = ?1 AND b_id = ?2) OR (a_id = ?2 AND b_id = ?1))").bind(c.requester_id, c.addressee_id).run();
       break;
@@ -135,6 +137,7 @@ export async function block(env: Env, user: SessionUser, handle: unknown, on: bo
       db.prepare('DELETE FROM connections WHERE (requester_id = ? AND addressee_id = ?) OR (requester_id = ? AND addressee_id = ?)')
         .bind(user.id, target.owner_user_id, target.owner_user_id, user.id),
     ]);
+    await dropBetween(db, user.id, target.owner_user_id);
     // So does a message request: an old yes doesn't outlive a block, and one still waiting is turned down.
     if (await hasTable(db, 'chat_prefs')) await db.prepare("UPDATE conversations SET request_by = CASE request_state WHEN 'accepted' THEN NULL ELSE request_by END, request_state = CASE request_state WHEN 'accepted' THEN NULL ELSE 'declined' END WHERE request_state IS NOT NULL AND ((a_id = ?1 AND b_id = ?2) OR (a_id = ?2 AND b_id = ?1))").bind(user.id, target.owner_user_id).run();
     // Following ends both ways too (the table arrives with migration 0050).
