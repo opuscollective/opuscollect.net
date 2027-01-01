@@ -52,7 +52,7 @@ export function mountWhen(root: HTMLElement, o: WhenOpts = {}): WhenPicker {
     $<HTMLInputElement>('[data-wn-day]')!.value = w.day; $<HTMLInputElement>('[data-wn-start]')!.value = hhmm(w.start);
     const e = $<HTMLInputElement>('[data-wn-end]'); if (e) e.value = o.startOnly ? '' : hhmm(w.start + w.len);
     const day = dayName(w.day, today()), time = o.startOnly ? clockText(w.start) : rangeText(w.start, w.len);
-    $('[data-wn-day-text]')!.textContent = day; $('[data-wn-time-text]')!.textContent = time + (o.startOnly ? '' : ' · ' + lengthText(w.len));
+    $('[data-wn-day-text]')!.textContent = day; $('[data-wn-time-text]')!.innerHTML = esc(time) + (o.startOnly ? '' : `<span class="wn__len"> · ${esc(lengthText(w.len))}</span>`);
     btn.setAttribute('aria-label', `${root.dataset.label ?? 'When'}: ${day}, ${time}${o.startOnly ? '' : ', ' + lengthText(w.len)}. Change`);
     zones.innerHTML = zoneHtml(); zones.hidden = !zones.childElementCount;
     draw();
