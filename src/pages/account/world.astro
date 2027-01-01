@@ -12,9 +12,12 @@ import FeedKit from '@/components/feed/FeedKit.astro';
 import OnlineRow from '@/components/home/OnlineRow.astro';
 import OnlineKit from '@/components/home/OnlineKit.astro';
 import { onlineNow } from '@/server/online';
-import { onlineFixture } from '@/data/lab/online';
+import { HEADINGS, type Heading } from '@/lib/online';
+import { peopleFixture } from '@/data/lab/online';
 import { socialReady, feedPage, savedPosts, type FeedPage } from '@/server/feed';
 import { postHtml } from '@/lib/feed-html';
+import { liveSessions } from '@/server/live-row';
+import { liveRowHtml, withLive } from '@/lib/live-row';
 import { unreadNotices } from '@/server/notify';
 import { discover } from '@/server/discover';
 import { mediaUrl } from '@/server/profiles';
@@ -25,6 +28,7 @@ import { actionIcon } from '@/lib/quick-actions';
 import '@/styles/app.css';
 import '@/styles/home.css';
 import '@/styles/feed.css';
+import '@/styles/live-row.css';
 export const prerender = false;
 
 const user = Astro.locals.user;
@@ -37,7 +41,7 @@ const t = Date.now();
 const asked = Astro.url.searchParams.get('tab');
 const tab = asked === 'following' || asked === 'saved' ? asked : 'for-you';
 const none: FeedPage = { items: [], next: null };
-const [page, d, me, waiting, live, quick] = await Promise.all([
+const [page, d, me, waiting, live, quick, rooms] = await Promise.all([
   (tab === 'saved' ? savedPosts(env, user) : feedPage(env, user, tab, null, t)).catch((e) => { console.error('feed', e); return null; }),
   discover(env, user, t).catch(() => null),
   env.DB.prepare("SELECT photo_key, status FROM profiles WHERE owner_user_id = ? AND kind = 'musician'").bind(user.id).first<{ photo_key: string | null; status: string }>().catch(() => null),
@@ -45,18 +49,22 @@ const [page, d, me, waiting, live, quick] = await Promise.all([
   // Who is on Opus now, above the tabs (Bogo 2026-12-23). Saved is a list of its own and does not carry it.
   tab === 'saved' ? null : onlineNow(env, user, t).catch((e) => { console.error('online', e); return null; }),
   quickState(env, user).catch((e) => { console.error('quick actions', e); return null; }),
+  tab === 'saved' ? [] : liveSessions(env, user.id, tab === 'following', t).catch((e) => { console.error('live sessions', e); return []; }),
 ]);
-// Preview and local builds only: ?online=many|one|none shows labelled example people (null everywhere else).
-const example = onlineFixture(env.SITE_ENV, Astro.url.searchParams.get('online'));
-const online = live && example ? { ...live, people: example, total: example.length } : live;
+// Preview and local builds only: ?online=<state> shows example people and &heading= another name for the section
+// (/lab/people lists them). Null everywhere else.
+const example = peopleFixture(env.SITE_ENV, Astro.url.searchParams.get('online'));
+const online = live && example ? { ...live, ...example } : live;
+const wanted = example ? HEADINGS.find((h) => h === Astro.url.searchParams.get('heading')) as Heading | undefined : undefined;
 const photo = me?.photo_key ? mediaUrl(me.photo_key) : null;
 const canPost = me?.status === 'published';
 const failed = page === null;
 const first = page ?? none;
-const html = first.items.map((e) => postHtml(e, t)).join('');
+const posts = first.items.map((e) => postHtml(e, t)), row = liveRowHtml(rooms);
+const html = posts.join('');
 
 // The right column: real rows only, each part drawn only when it has something.
-const sessions = d ? [...d.live, ...d.upcoming].slice(0, 3).map((r) => r.item) : [];
+const sessions = d ? [...d.live, ...d.upcoming].map((r) => r.item).filter((s) => !rooms.some((r) => s.href === '/sessions/' + r.id)).slice(0, 3) : [];
 const people = d ? d.people.slice(0, 5).map((r) => r.item) : [];
 const offers = d ? d.opportunities.slice(0, 3).map((r) => r.item) : [];
 let followed = new Set<string>();
@@ -87,7 +95,7 @@ const PEN = actionIcon('post');
     <div class="pg fd" data-feed>
       <div class="fd__main">
         <h1 class="sr-only">Home</h1>
-        {online && <OnlineRow now={online} t={t} example={!!example?.length} />}
+        {online && <OnlineRow now={online} t={t} example={!!example} heading={wanted} meet={online.total + online.away.length < 5 ? (d?.people ?? []).slice(0, 8).map((r) => r.item) : []} canConnect={canPost} />}
         {tab === 'saved' ? (
           <div class="fd-tabs fd-tabs--one"><a class="fd-tabs__back" href="/account/world" aria-label="Back to Home"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><span class="fd-tabs__t" aria-selected="true">Saved</span></div>
         ) : (
@@ -107,7 +115,7 @@ const PEN = actionIcon('post');
           : TABS.map((x) => (
             <div class="fd-list" data-feed-list data-own data-tab={x.k} data-src={'/api/feed?tab=' + x.k} hidden={tab !== x.k}
               data-empty={EMPTY[x.k as 'for-you' | 'following']} data-next={tab === x.k ? first.next ?? undefined : undefined} data-loaded={tab === x.k ? '' : undefined}
-              set:html={tab === x.k ? (failed ? ERR : html || EMPTY[x.k as 'for-you' | 'following']) : ''} />
+              set:html={tab === x.k ? (failed ? ERR : withLive(posts, row, EMPTY[x.k as 'for-you' | 'following'])) : ''} />
           ))}
         <div class="fd-more" data-feed-more hidden>Loading</div>
         <p class="fd-end" data-feed-end hidden>You’re caught up.{tab === 'for-you' && <button type="button" data-sheet-open="fd-how" aria-haspopup="dialog">How For You works</button>}</p>
@@ -180,7 +188,9 @@ const PEN = actionIcon('post');
 
 <script>
   import { initFeed } from '@/scripts/feed';
+  import { initLiveRow } from '@/scripts/live-row';
   import { initOnline } from '@/scripts/online';
   initFeed();
+  initLiveRow();
   initOnline();
 </script>

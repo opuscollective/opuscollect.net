@@ -1,0 +1,62 @@
+---
+/**
+ * The member's own presence, one sheet for the whole app (Bogo 2027-01-01: reachable from the account controls and from
+ * their own picture on Home). Any `[data-sheet-open="on-status"]` opens it. It is in the shell, and some pages are static
+ * files, so it is drawn empty here and filled by src/scripts/status-sheet.ts when it opens.
+ * Three different things, kept apart: what you are doing (a status), whether you can be interrupted (Do Not Disturb)
+ * and whether you can be seen (Invisible). Online, In Session and Away are facts and are never chosen.
+ */
+import { ACTIVITIES, CUSTOM_MAX, DURATIONS } from '@/lib/online';
+import '@/styles/online.css';
+const X = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+const IDEAS = ['Working on my album', 'Looking for a producer', 'Open to collaborations', 'Mixing tonight'];
+const sw = (name: string) => '<span class="sw"><input type="checkbox" name="' + name + '" /><i aria-hidden="true"></i></span>';
+---
+<dialog class="sheet on-st" id="on-status" aria-labelledby="on-st-h">
+  <header class="sheet__head"><h2 id="on-st-h">Your status</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close" set:html={X} /></header>
+  <form class="sheet__body" data-online-form novalidate>
+    <div data-st-can hidden>
+      <div class="chips on-st__kinds" role="radiogroup" aria-label="What you’re doing">
+        {ACTIVITIES.map((a) => <label class="chip"><input type="radio" name="kind" value={a.key} /><span>{a.label}</span></label>)}
+        <label class="chip"><input type="radio" name="kind" value="custom" /><span>Your own words</span></label>
+      </div>
+      <div class="field on-st__custom" data-online-custom hidden>
+        <label class="sr-only" for="on-st-text">Your status</label>
+        <input class="input" id="on-st-text" name="text" type="text" maxlength={CUSTOM_MAX} placeholder={IDEAS[0]} data-ideas={JSON.stringify(IDEAS)} autocomplete="off" />
+      </div>
+      <div class="on-st__for" data-online-for hidden>
+        <span class="on-st__lab" id="on-st-for">Clear after</span>
+        <div class="chips" role="radiogroup" aria-labelledby="on-st-for">
+          {DURATIONS.map((d) => <label class="chip"><input type="radio" name="mins" value={d.key} checked={d.key === '4h'} /><span>{d.label}</span></label>)}
+        </div>
+      </div>
+      <p class="on-st__now" data-online-current hidden></p>
+    </div>
+    <p class="on-st__now" data-st-cannot hidden></p>
+    <ul class="rows on-st__sw" role="list">
+      <li data-st-row="dnd" hidden><label class="rowi on-st__row"><span><b>Do Not Disturb</b><small>No alerts on screen. Notifications still wait for you, and your connections see that you’re busy.</small></span><Fragment set:html={sw('dnd')} /></label></li>
+      <li><label class="rowi on-st__row"><span><b>Invisible</b><small>You appear offline everywhere, and nobody is told when you were here. What you post, and a public session you open or join, can still be seen.</small></span><Fragment set:html={sw('invisible')} /></label></li>
+    </ul>
+    <details class="on-st__more">
+      <summary>What your connections see</summary>
+      <ul class="rows on-st__sw" role="list">
+        <li data-st-row="showSeen" hidden><label class="rowi on-st__row"><span><b>Show when I was last active</b><small>“3h ago”, to your connections, for up to a week.</small></span><Fragment set:html={sw('showSeen')} /></label></li>
+        <li data-st-row="shareListening" hidden><label class="rowi on-st__row"><span><b>Share what I’m listening to</b><small>Sounds you play on Opus, shown to your connections.</small></span><Fragment set:html={sw('shareListening')} /></label></li>
+        {/* Automatic status (src/lib/studio.ts): shown only where it works on this build; off until they switch it on. */}
+        <li data-st-row="studio" hidden><label class="rowi on-st__row"><span><b>Automatic status</b><small>“In the studio” while your music app and Opus are both open. Read from your Discord activity.</small></span><Fragment set:html={sw('studio')} /></label></li>
+        <li data-online-studio-app hidden><label class="rowi on-st__row"><span><b>Show the app’s name</b><small>“FL Studio” in place of “In the studio”. Never what you’re working on.</small></span><Fragment set:html={sw('studioApp')} /></label></li>
+        <li data-st-row="discord" hidden><a class="rowi on-st__row on-st__link" href="/api/discord/link?next=/account/world"><span><b>Automatic status</b><small>Connect Discord and Opus shows “In the studio” for you.</small></span><span class="btn-app btn-app--ghost btn-app--sm">Connect</span></a></li>
+      </ul>
+      <p class="on-st__fine">Only your connections see your status. Who sees your sessions is in <a href="/account#st-prefs">Settings</a>.</p>
+    </details>
+    <a class="on-st__alerts" href="/account/alerts" data-st-alerts hidden>Alerts about your connections</a>
+  </form>
+  <footer class="sheet__foot" data-st-can hidden>
+    <button class="btn-app btn-app--ghost" type="button" data-online-clear hidden>Clear status</button>
+    <button class="btn-app" type="button" data-online-save>Save</button>
+  </footer>
+</dialog>
+<script>
+  import { startStatusSheet } from '@/scripts/status-sheet';
+  startStatusSheet();
+</script>

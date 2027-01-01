@@ -62,7 +62,7 @@ export function mountStart(form: HTMLFormElement, api: StartApi = startApi): voi
   const radio = (n: string) => form.querySelector<HTMLInputElement>(`input[name="${n}"]:checked`)?.value ?? '';
   const parse = <T>(x?: string) => { try { return x ? (JSON.parse(x) as T) : null; } catch { return null; } };
   const invited = new Map<string, Pick>(), go = $<HTMLButtonElement>('[data-go]')!, opts = $<HTMLDialogElement>('[data-opts]')!, title = $<HTMLTextAreaElement>('[name="title"]')!;
-  const seed = parse<Seed>(form.dataset.seed), talk = parse<{ chat: string; invite: Pick }>(form.dataset.chat);
+  const seed = parse<Seed>(form.dataset.seed), talk = parse<{ chat: string | null; invite: Pick }>(form.dataset.chat);
   const where = $<HTMLDialogElement>('[data-where]')!, errs = form.querySelectorAll<HTMLElement>('[data-err]');
   const remote = () => form.dataset.kind === 'remote', now = () => remote() && radio('start') !== 'later';
   const say = (t: string) => errs.forEach((e) => { e.textContent = t; });
@@ -244,7 +244,7 @@ export function mountStart(form: HTMLFormElement, api: StartApi = startApi): voi
     }
     sent();
     // Opened from a conversation: the Session is shown there too. If that fails the invitation itself still stands.
-    if (talk) void fetch('/api/messages/' + encodeURIComponent(talk.chat), { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'invite', sessionId: d.href.split('/')[2], cid: 'ses-' + d.href.split('/')[2] }) }).catch(() => null);
+    if (talk?.chat) void fetch('/api/messages/' + encodeURIComponent(talk.chat), { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'invite', sessionId: d.href.split('/')[2], cid: 'ses-' + d.href.split('/')[2] }) }).catch(() => null);
     if (!d.room) { location.href = d.href + (rem && isNow && !d.moved ? '?call=1' : ''); return; }
     enter(page, form, d.room, api, rem && isNow && !d.moved);
   });

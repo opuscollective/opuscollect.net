@@ -184,7 +184,7 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
   .pg__sec { border: 0; padding: clamp(18px, 3vw, 26px); margin: 0; border-radius: var(--r-panel); background: var(--fill); min-width: 0; }
   .pg__sec legend { float: left; width: 100%; margin-bottom: 14px; padding: 0; font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.02em; }
   .pg__sec legend + * { clear: both; }
-  .pg__sec legend small { display: block; margin: 4px 0 0; font-size: var(--fs-sub); font-weight: 400; letter-spacing: 0; color: var(--text-3); }
+  .pg__sec legend small { display: block; margin: 4px 0 0; font-size: var(--fs-sub); font-weight: var(--fw-copy); letter-spacing: 0; color: var(--text-3); }
   .pg__sec .input, .pg__sec .select, .pg__sec .textarea { background: var(--fill-2); }
   .pe-actions { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; padding: 14px 0; background: linear-gradient(to top, var(--bg) 70%, transparent); }
   .pe-dirty { margin-right: auto; font-size: var(--fs-sub); color: var(--text-3); } .pe-dirty.is-dirty { color: var(--text); }
@@ -199,13 +199,13 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
   .pg__ess { display: grid; gap: 10px; margin: 12px 0 0; }
   .pg__ess li { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line-faint); }
   .pg__ess-t { display: flex; align-items: baseline; gap: 10px; }
-  .pg__ess-t b { font-weight: 500; }
+  .pg__ess-t b { font-weight: var(--fw-label); }
   .pg__ess-t small { color: var(--text-3); }
   .pg__links, .pg__order { display: grid; gap: 8px; margin-bottom: 12px; }
   .so { margin-bottom: 18px; }
   .so__one { max-width: 420px; }
   .so__chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
-  .so__chip { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px 0 12px; border: 1px solid var(--line-strong); border-radius: 999px; background: none; color: var(--text-2); font: inherit; font-size: 13.5px; cursor: pointer; }
+  .so__chip { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px 0 12px; border: 1px solid var(--line-strong); border-radius: 999px; background: none; color: var(--text-2); font: inherit; font-size: 14px; cursor: pointer; }
   .so__chip svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   .so__chip svg .f { fill: currentColor; stroke: none; }
   .so__chip:hover { color: var(--text); }
@@ -236,9 +236,9 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
   :global(.pg__order label) { flex: 1; display: flex; gap: 10px; align-items: center; }
   :global(.pg__mini) { border: 0; background: none; color: var(--text-2); font: inherit; cursor: pointer; padding: 4px 8px; }
   :global(.pg__mini:hover) { color: var(--text); }
-  .pg__lab { margin: 18px 0 10px; font-size: 14px; font-weight: 500; }
+  .pg__lab { margin: 18px 0 10px; font-size: 14px; font-weight: var(--fw-label); }
   .pg__lab:first-of-type { margin-top: 0; }
-  .pg__lab small { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--text-3); }
+  .pg__lab small { margin-left: 8px; font-size: 13px; font-weight: var(--fw-copy); color: var(--text-3); }
   .pg__sw { display: flex; flex-wrap: wrap; gap: 10px 14px; }
   .pg__sw label { display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; }
   .pg__sw input, .pg__bd input { position: absolute; opacity: 0; pointer-events: none; }
@@ -252,7 +252,7 @@ const metroList = PLACES.filter((x) => x.kind === 'metro' && x.id !== homeId);
   .pg__title { margin-top: 20px; }
   .pg__pins { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 14px; }
   .pg__home { margin: 0 0 16px; font-size: 14px; color: var(--text-2); }
-  .pg__home b { color: var(--text); font-weight: 500; }
+  .pg__home b { color: var(--text); font-weight: var(--fw-label); }
   .pg__cities { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
   :global(.pg__cities li) { display: inline-flex; align-items: center; gap: 4px; padding: 4px 4px 4px 12px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line-strong); font-size: 13px; }
   .pg__cityadd { max-width: 320px; }

@@ -21,6 +21,7 @@ import { listPublicDemos, type DemoCard } from './demos';
 import { getIntent } from './next-steps';
 import { hiddenOwners, publicMusicians, publicStudios } from './directory';
 import { DISCOVER_SOURCES, type DiscoverOffer } from './discover-sources';
+import { invisibleUnsure, invisibleUsers } from './status';
 import { facesFor, listOpenSessions } from './open-sessions';
 import { activityOpen } from './status';
 import { mediaUrl } from './profiles';
@@ -170,7 +171,9 @@ export async function discover(env: Env, user: SessionUser, t = now()): Promise<
     needs: d.needs, needLabels: Object.fromEntries(d.needs.map((n) => [n, needLabel(n)])), genre: d.genre,
   }));
 
-  const openSessions = sessions.filter((s) => !blocked.has(s.host.userId) && !hidden.has('session:' + s.id));
+  // An invisible host's Session keeps its own page and World's list, and is suggested to nobody.
+  const unseen = await invisibleUsers(env, t).then((s) => (invisibleUnsure() ? null : s)).catch(() => null);
+  const openSessions = sessions.filter((s) => !blocked.has(s.host.userId) && !!unseen && !unseen.has(s.host.userId) && !hidden.has('session:' + s.id));
   const faces = await safe('faces', activityOpen(env).then((ok) => facesFor(db, openSessions.map((s) => s.id), ok)), new Map<string, (string | null)[]>());
   const sessionItems: SessionItem[] = openSessions.map((s) => ({
     key: 'session:' + s.id, at: s.startAt, href: s.href, title: s.title, hostId: s.host.userId, hostName: s.host.name, host: { name: s.host.name, handle: s.host.handle, photo: s.host.photo },

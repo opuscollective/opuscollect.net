@@ -338,8 +338,8 @@ const fromClans = GROUPS_ENABLED && r.status === 'published' ? await clansForWor
   .sg__title { margin: 0; font-size: clamp(2rem, 1.3rem + 2.4vw, 3.25rem); font-weight: var(--fw-display); letter-spacing: -0.035em; line-height: 1.04; overflow-wrap: anywhere; text-wrap: balance; }
   .sg__by { margin: 12px 0 0; font-size: var(--fs-sec); font-weight: var(--fw-ui); line-height: 1.35; }
   .sg__by a { color: inherit; } .sg__by a:hover { opacity: 0.76; }
-  .sg__ft { color: var(--text-2); font-weight: 400; }
-  .sg__e { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: 6px; border-radius: 3px; background: var(--text-3); color: var(--bg); font-size: 10px; font-weight: 700; line-height: 1; vertical-align: 2px; }
+  .sg__ft { color: var(--text-2); font-weight: var(--fw-copy); }
+  .sg__e { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: 6px; border-radius: 3px; background: var(--text-3); color: var(--bg); font-size: 10px; font-weight: var(--fw-display); line-height: 1; vertical-align: 2px; }
   .sg__meta .sg__e { margin-left: 0; vertical-align: 0; }
   .sg__listen { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
   .sg__desc { margin: 18px 0 0; max-width: 56ch; font-size: var(--fs-body); line-height: 1.55; color: var(--text-2); }

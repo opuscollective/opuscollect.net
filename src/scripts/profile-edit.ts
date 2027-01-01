@@ -353,9 +353,9 @@ export function initProfileEdit(): void {
   /* ---------- status ---------- */
   if (document.getElementById('on-status')) {
     initOnline();
-    document.getElementById('on-status')!.addEventListener('close', async () => {
-      const d = await fetch('/api/presence', { credentials: 'same-origin' }).then((r) => r.json()).catch(() => null) as { me?: { status: Parameters<typeof statusLabel>[0] | null } } | null, s = $('[data-status-say]');
-      if (s && d?.me) s.textContent = d.me.status ? statusLabel(d.me.status) : 'Set a status';
+    window.addEventListener('opus:presence', (e) => {
+      const m = (e as CustomEvent<{ status: Parameters<typeof statusLabel>[0] | null } | null>).detail, s = $('[data-status-say]');
+      if (s && m) s.textContent = m.status ? statusLabel(m.status) : 'Set a status';
     });
   }
 

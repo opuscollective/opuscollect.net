@@ -9,6 +9,11 @@
 .on__n { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font-size: var(--fs-sub); font-weight: var(--fw-ui); letter-spacing: 0; font-variant-numeric: tabular-nums; }
 .on__n[hidden] { display: none; }
 .on__n::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--c-live); }
+/* Presence could not be read: people stay, every mark and line about them goes. */
+.on__off { display: none; color: var(--text-3); font-size: var(--fs-meta); }
+.on[data-unknown] .on__off { display: inline; }
+.on[data-unknown] :is(.on__n, .on-p:not(.on-p--me) :is(.on-dot, .on-wave, .on-art, .on-p__l)) { display: none; }
+.on[data-unknown] .on-p:not(.on-p--me) .on-p__pic { --on-ring: transparent !important; }
 .on__all { margin-left: auto; display: inline-flex; align-items: center; min-height: 36px; color: var(--text-2); font-size: var(--fs-sub); font-weight: var(--fw-ui); text-decoration: none; }
 .on__all[hidden] { display: none; }
 .on__all:focus-visible { outline: var(--focus-ring); outline-offset: 2px; border-radius: var(--r-sm); }
@@ -51,6 +56,8 @@
    at the lower right, whatever its size: the Online dot, a Session's strokes, or the cover of what is playing. */
 .on-dot, .on-plus, .on-wave, .on-art { position: absolute; left: 85.4%; top: 85.4%; z-index: 2; transform: translate(-50%, -50%); box-shadow: 0 0 0 3px var(--bg); }
 .on-dot { width: 15px; height: 15px; border-radius: 50%; background: var(--c-live); }
+:is(.on-dot, .st-dot)[data-mode='idle'] { background: radial-gradient(circle at 24% 24%, var(--bg) 0 46%, transparent 48%), var(--c-live); }
+:is(.on-dot, .st-dot)[data-mode='dnd'] { background: linear-gradient(var(--bg), var(--bg)) 50% / 56% 18% no-repeat, var(--text-2); }
 .on-dot--off { background: var(--bg); box-shadow: 0 0 0 3px var(--bg), inset 0 0 0 2px var(--text-3); }
 .on-plus { width: 24px; height: 24px; border-radius: 50%; background: var(--text); }
 .on-plus::before, .on-plus::after { content: ''; position: absolute; left: 50%; top: 50%; width: 11px; height: 1.8px; border-radius: 2px; background: var(--bg); transform: translate(-50%, -50%); }
@@ -69,6 +76,20 @@
 @keyframes on-wave { from { transform: scaleY(0.35); } to { transform: scaleY(1); } }
 html[data-motion='reduced'] .on-wave b, html[data-motion='off'] .on-wave b { animation: none; }
 html:not([data-motion='fluid']) .on-wave b { animation: none; }
+
+/* Not here right now: the same size and place, a step quieter, no mark. */
+.on-p[data-state='away'] .person__pic { opacity: 0.66; transition: opacity var(--m-hover) var(--m-ease); }
+.on-p[data-state='away'] .on-p__n { color: var(--text-2); }
+.on-p[data-state='away'] .on-p__l { color: var(--text-3); }
+.on[data-unknown] .on-p .person__pic { opacity: 1; }
+@media (hover: hover) { .on-p[data-state='away'] .on-p__b:hover .person__pic { opacity: 1; } }
+
+/* People to meet: the same circles, with the one thing to do under each. */
+.on-meet .on-p { display: flex; flex-direction: column; align-items: center; }
+.on-meet .on-p__b { text-decoration: none; }
+.on-meet .on-p__l { -webkit-line-clamp: 1; }
+.on-meet .btn-app { margin-top: 8px; padding-inline: 12px; }
+@media (min-width: 1180px) { .on-meet[data-few] { display: none; } }
 
 /* Phones and tablets: edge to edge under the top bar, momentum scrolling. */
 @media (max-width: 960px) {
@@ -95,18 +116,21 @@ html:not([data-motion='fluid']) .on-wave b { animation: none; }
 .on-pop::backdrop { background: none; }
 .on-card .sheet__body { padding-top: 20px; }
 .on-card__top { display: flex; align-items: center; gap: 14px; }
+.on-card__bell { margin-left: auto; align-self: flex-start; }
 .on-card__pic { position: relative; flex: none; width: 56px; height: 56px; }
 .on-card__pic .person__pic { display: block; width: 100%; height: 100%; border-radius: 50%; background-size: cover; background-position: 50% 25%; }
 .on-card__t { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .on-card__t b { display: flex; align-items: center; gap: 5px; font-size: var(--fs-body); font-weight: var(--fw-title); letter-spacing: -0.01em; }
 .on-card__t b > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .on-card__t small { color: var(--text-2); font-size: var(--fs-sub); line-height: 1.35; }
-.on-card__t small + small { color: var(--text-3); }
+.on-card__t .on-card__now { color: var(--text); font-weight: var(--fw-label); }
+.on-card__t .on-card__now + small { color: var(--text-3); }
 :is(.on-card__t, .on-li__t) b svg { flex: none; width: 15px; height: 15px; }
 :is(.on-card__t, .on-li__t) .s { fill: var(--c-verified); }
 :is(.on-card__t, .on-li__t) .c { fill: none; stroke: var(--c-verified-ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .on-card__acts { display: grid; gap: 8px; margin-top: 16px; }
-.on-card__row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.on-card__row { display: flex; flex-wrap: wrap; gap: 8px; }
+.on-card__row > * { flex: 1 1 calc(50% - 4px); padding-inline: 10px; white-space: nowrap; }
 .on-card__ex { margin: 12px 0 0; color: var(--text-3); font-size: var(--fs-meta); }
 
 /* ---------- your status ---------- */
@@ -120,6 +144,13 @@ html:not([data-motion='fluid']) .on-wave b { animation: none; }
 .on-st__row > span:first-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .on-st__row b { font-size: var(--fs-body); font-weight: var(--fw-ui); }
 .on-st__row small { color: var(--text-2); font-size: var(--fs-sub); line-height: 1.4; }
+.on-st__more { margin: 0 0 8px; }
+.on-st__more summary { min-height: 44px; display: flex; align-items: center; color: var(--text-2); font-size: var(--fs-sub); font-weight: var(--fw-ui); cursor: pointer; list-style: none; }
+.on-st__more summary::-webkit-details-marker { display: none; }
+.on-st__more summary::after { content: ''; width: 7px; height: 7px; margin-left: 8px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); transition: transform var(--m-control) var(--m-ease); }
+.on-st__more[open] summary::after { transform: translateY(2px) rotate(225deg); }
+.on-st__more summary:focus-visible { outline: var(--focus-ring); border-radius: var(--r-sm); }
+.on-st__alerts { display: flex; align-items: center; min-height: 44px; color: var(--text-2); font-size: var(--fs-sub); font-weight: var(--fw-ui); text-decoration: none; }
 .on-st__link { color: inherit; text-decoration: none; align-items: center; }
 .on-st__fine { margin: 0; color: var(--text-3); font-size: var(--fs-meta); }
 .on-st__fine a { color: var(--text-2); }

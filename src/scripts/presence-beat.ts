@@ -13,6 +13,7 @@
  *   member shares it. The server checks the switch again and keeps a pointer, never a history.
  */
 import { BEAT_MS, shouldBeat } from '@/lib/online';
+import { AWAY_AFTER_MS } from '@/lib/alerts';
 import { shouldAskStudio } from '@/lib/studio';
 
 const read = (k: string) => { try { return localStorage.getItem(k) ?? ''; } catch { return ''; } };
@@ -41,7 +42,7 @@ export function startPresence() {
     // With a status running, the answer says when it really ends: it may have been changed or cleared on another device.
     const on = Number(read(STATUS_KEY)) > now;
     const asks = [on ? 'status' : '', studio ? 'studio' : ''].filter(Boolean).join('.');
-    void fetch(here ? '/api/presence?beat' + (asks ? '=' + asks : '') : '/api/presence?studio', { credentials: 'same-origin', keepalive: true })
+    void fetch(here ? '/api/presence?beat' + (asks ? '=' + asks : '') + '&idle=' + (playing ? 0 : Math.floor((now - used) / 60_000)) : '/api/presence?studio', { credentials: 'same-origin', keepalive: true })
       .then((r) => {
         if (!r.ok) return;
         const u = on && here ? r.headers.get('x-status-until') : null; if (u !== null) write(STATUS_KEY, u === '0' ? '' : u);
@@ -59,12 +60,13 @@ export function startPresence() {
   // The shell's summary says whether automatic status is on (it may have been switched on another device); switching it on asks at once.
   window.addEventListener('opus:me', (e) => { const on = (e as CustomEvent<{ studio?: boolean }>).detail?.studio === true; if (on !== (read(STUDIO_KEY) === '1')) { write(STUDIO_KEY, on ? '1' : ''); if (on) beat(true); } });
   window.addEventListener('opus:studio', () => { said = ''; again = 0; beat(true); });
-  const touch = () => { const away = Date.now() - used > BEAT_MS; used = Date.now(); if (away) beat(); };
+  // Back after long enough to read as Away: that is told at once, not at the next beat.
+  const touch = () => { const away = Date.now() - used; used = Date.now(); if (away > BEAT_MS) beat(away > AWAY_AFTER_MS); };
   for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const) window.addEventListener(ev, touch, { passive: true });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { used = Date.now(); beat(); } });
   window.setInterval(() => beat(), 30_000);
-  // Opening Opus with automatic status on: the first check goes out once the page has settled, not half a minute later.
-  if (read(STUDIO_KEY) === '1') window.setTimeout(() => beat(), 2_500);
+  // Opening Opus: the first beat goes out once the page has settled, not half a minute later.
+  window.setTimeout(() => beat(), 2_500);
 
   const tell = (href: string, ms: number) => {
     if (href === told) return;

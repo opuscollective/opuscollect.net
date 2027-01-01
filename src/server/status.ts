@@ -30,16 +30,17 @@ export interface LiveStatus { online: string[]; notes: Record<string, string>; o
  * The settings, with each member's own Invisible switch (member_presence, 0051) laid over the shared document.
  * `strict` is for saving: a document that could not be read must never be written back empty.
  */
-async function readDoc(env: Env, strict = false): Promise<Doc> {
+async function readDoc(env: Env, strict = false): Promise<Doc & { unsure?: boolean }> {
+  let unsure = false;
   const [raw, own] = await Promise.all([
-    Promise.resolve(env.WAITLIST?.get(KEY)).then((r) => JSON.parse(r ?? '{}') as Partial<Doc>).catch((e) => { if (strict) throw e; return {} as Partial<Doc>; }),
+    Promise.resolve(env.WAITLIST?.get(KEY)).then((r) => JSON.parse(r ?? '{}') as Partial<Doc>).catch((e) => { if (strict) throw e; unsure = true; return {} as Partial<Doc>; }),
     env.DB.prepare('SELECT user_id AS u, invisible AS i FROM member_presence WHERE invisible IS NOT NULL').all<{ u: string; i: number }>().then((r) => r.results)
-      .catch((e) => { if (strict && !/no such table/.test(String(e))) throw e; return []; }),
+      .catch((e) => { if (!/no such table/.test(String(e))) { if (strict) throw e; unsure = true; } return []; }),
   ]);
   const ids = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
   const off = new Set(ids(raw.off));
   for (const r of own) if (r.i) off.add(r.u); else off.delete(r.u);
-  return { off: [...off], quiet: ids(raw.quiet), conn: ids(raw.conn), notes: raw.notes && typeof raw.notes === 'object' ? raw.notes : {} };
+  return { off: [...off], quiet: ids(raw.quiet), conn: ids(raw.conn), notes: raw.notes && typeof raw.notes === 'object' ? raw.notes : {}, unsure };
 }
 /** Invisible includes Sessions: nobody else is told about them, whatever the Session setting says. */
 const hiddenIn = (d: Doc) => new Set([...d.quiet, ...d.off]);
@@ -56,16 +57,37 @@ export function openAt(rules: { weekday: number; start_min: number; end_min: num
 }
 
 let memo: { at: number; v: LiveStatus } | null = null;
-let offMemo = new Set<string>();
+let offMemo = new Set<string>(), offUnsure = false;
+/** The last look at who is invisible failed: whoever lists people must then say nothing about any of them. */
+export const invisibleUnsure = (): boolean => offUnsure;
 /**
  * User ids who turned "Show when I’m online" off (invisible). Server-side only, never sent to a browser: Online
  * (src/server/online.ts) uses it so an invisible member is listed nowhere, even while in a public Session.
  */
 export async function invisibleUsers(env: Env, t = Date.now()): Promise<Set<string>> { await liveStatus(env, t); return offMemo; }
 
+/**
+ * What was remembered, minus whoever turned Invisible on since (on this Worker or any other): the members' own rows are
+ * read each time, so going invisible holds from the next request and not from the next look.
+ */
+async function stillSeen(env: Env, v: LiveStatus): Promise<LiveStatus> {
+  const rows = await env.DB.prepare("SELECT m.user_id AS u, p.id FROM member_presence m LEFT JOIN profiles p ON p.owner_user_id = m.user_id AND p.kind = 'musician' WHERE m.invisible = 1")
+    .all<{ u: string; id: string | null }>().then((r) => r.results).catch((e) => (/no such table/.test(String(e)) ? [] : null));
+  if (!rows) { offUnsure = true; return { ...v, online: [], notes: {}, creating: {} }; }
+  offUnsure = false;
+  const now = rows.filter((r) => !offMemo.has(r.u));
+  if (!now.length) return v;
+  const us = new Set(now.map((r) => r.u)), ids = new Set(now.map((r) => r.id));
+  offMemo = new Set([...offMemo, ...us]);
+  const keep = <T,>(o: Record<string, T>, ok: (x: T, id: string) => boolean) => Object.fromEntries(Object.entries(o).filter(([id, x]) => !ids.has(id) && ok(x, id)));
+  const out = { ...v, online: v.online.filter((id) => !ids.has(id)), notes: keep(v.notes, () => true), creating: keep(v.creating, (x) => !us.has(x.u)) };
+  if (memo) memo = { at: memo.at, v: out };
+  return out;
+}
+
 /** Everything live, for every card at once. Remembered for 20 seconds per Worker so a busy page costs little. */
 export async function liveStatus(env: Env, t = Date.now()): Promise<LiveStatus> {
-  if (memo && t - memo.at < 20_000) return memo.v;
+  if (memo && t - memo.at < 20_000) return stillSeen(env, memo.v);
   const [doc, on, hours, closed] = await Promise.all([
     readDoc(env),
     env.DB.prepare(`SELECT DISTINCT p.id, p.owner_user_id AS u FROM sessions s JOIN profiles p ON p.owner_user_id = s.user_id
@@ -77,7 +99,7 @@ export async function liveStatus(env: Env, t = Date.now()): Promise<LiveStatus> 
       .bind(new Date(t - 86_400_000).toISOString().slice(0, 10), new Date(t + 86_400_000).toISOString().slice(0, 10)).all<{ id: string; day: string }>().catch(() => ({ results: [] })),
   ]);
   const off = new Set(doc.off);
-  offMemo = off;
+  offMemo = off; offUnsure = !!doc.unsure;
   const quiet = hiddenIn(doc), conn = new Set(doc.conn);
   const locked = await import('./discord-link.ts').then((m) => m.lockedRooms(env)).catch(() => new Set<string>());
   const creating = await import('./presence.ts').then((m) => m.liveMarks(env.DB, (u) => audienceOf_(quiet, conn, u), locked, t)).catch(() => ({}));
@@ -93,6 +115,8 @@ export async function liveStatus(env: Env, t = Date.now()): Promise<LiveStatus> 
   for (const r of hours.results) (byStudio.get(r.id) ?? byStudio.set(r.id, { tz: r.timezone, rules: [] }).get(r.id)!).rules.push(r);
   const open: Record<string, boolean> = {};
   for (const [id, s] of byStudio) open[id] = openAt(s.rules, closed.results.filter((c) => c.id === id).map((c) => c.day), s.tz, t);
+  // Who is invisible could not be read: nobody is said to be here, and the next caller looks again.
+  if (doc.unsure) { memo = null; return { online: [], notes: {}, open, creating: {} }; }
   const v = { online: on.results.filter((r) => !off.has(r.u)).map((r) => r.id), notes, open, creating };
   memo = { at: t, v };
   return v;
@@ -121,6 +145,15 @@ export async function activityOpen(env: Env): Promise<(userId: string) => boolea
   if (!d) return () => false;
   const q = hiddenIn(d), c = new Set(d.conn);
   return (u) => !q.has(u) && !c.has(u);
+}
+/** Is this member invisible, read now and not from memory? What can't be read counts as yes. */
+export async function isInvisible(env: Env, userId: string): Promise<boolean> {
+  return readDoc(env, true).then((d) => d.off.includes(userId)).catch(() => true);
+}
+/** May a member's connections be told they are in a Session? For telling people, so anything that can't be read means no. */
+export async function activityTold(env: Env, userId: string): Promise<boolean> {
+  const d = await readDoc(env, true).catch(() => null);
+  return !!d && !hiddenIn(d).has(userId);
 }
 /** May `viewerId` see that `ownerId` is in a Session? The member's own setting: everyone, connections only, nobody. */
 export async function mayViewActivity(env: Env, ownerId: string, viewerId: string | null): Promise<boolean> {

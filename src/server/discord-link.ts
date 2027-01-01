@@ -510,6 +510,8 @@ async function adoptVoice(env: Env, t: number, taken: string[]) {
     if (channel === afk) continue;
     const mine = await myDiscord(env, userId);
     if (!mine || mine.id !== discordId || mine.auto === false) continue;
+    // Discord never overrides Invisible: no Session is opened in someone's name while it is on, or while it can't be read.
+    if (await import('./status.ts').then((m) => m.isInvisible(env, userId)).catch(() => true)) continue;
     const p = await env.DB.prepare("SELECT display_name FROM profiles WHERE owner_user_id = ? AND kind = 'musician' AND status = 'published'").bind(userId).first<{ display_name: string }>();
     if (!p) continue;
     const busy = await env.DB.prepare("SELECT 1 FROM open_sessions WHERE host_user_id = ?1 AND status = 'open' AND start_at <= ?2 AND (end_at IS NULL OR end_at > ?2) LIMIT 1").bind(userId, t).first();

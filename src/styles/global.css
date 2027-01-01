@@ -36,7 +36,7 @@ img, svg, video { display: block; max-width: 100%; }
 .link:hover { text-decoration-color: var(--accent); }
 h1, h2, h3, h4, p, figure, blockquote, ul, ol { margin: 0; }
 ul[role='list'], ol[role='list'] { list-style: none; padding: 0; }
-h1, h2, h3, h4 { font-weight: 500; text-wrap: balance; }
+h1, h2, h3, h4 { font-weight: var(--fw-label); text-wrap: balance; }
 p { text-wrap: pretty; }
 a { color: inherit; text-decoration: none; }
 button, input, select, textarea { font: inherit; color: inherit; }
@@ -49,7 +49,7 @@ button { cursor: pointer; }
 .skip-link {
   position: absolute; left: var(--s-4); top: -100px; z-index: 100;
   background: var(--c-white); color: var(--c-black);
-  padding: var(--s-3) var(--s-4); border-radius: var(--r-sm); font-weight: 500;
+  padding: var(--s-3) var(--s-4); border-radius: var(--r-sm); font-weight: var(--fw-label);
 }
 .skip-link:focus { top: var(--s-4); }
 
@@ -67,10 +67,10 @@ button { cursor: pointer; }
 .section + .section--paper { margin-top: 0; }
 
 /* ---------- Type utilities ---------- */
-.t-display { font-size: var(--t-display); line-height: var(--lh-tight); letter-spacing: var(--tr-display); font-weight: 500; }
-.t-h1 { font-size: var(--t-h1); line-height: 1; letter-spacing: var(--tr-heading); font-weight: 500; }
-.t-h2 { font-size: var(--t-h2); line-height: 1.04; letter-spacing: var(--tr-heading); font-weight: 500; }
-.t-h3 { font-size: var(--t-h3); line-height: var(--lh-snug); letter-spacing: -0.025em; font-weight: 500; }
+.t-display { font-size: var(--t-display); line-height: var(--lh-tight); letter-spacing: var(--tr-display); font-weight: var(--fw-label); }
+.t-h1 { font-size: var(--t-h1); line-height: 1; letter-spacing: var(--tr-heading); font-weight: var(--fw-label); }
+.t-h2 { font-size: var(--t-h2); line-height: 1.04; letter-spacing: var(--tr-heading); font-weight: var(--fw-label); }
+.t-h3 { font-size: var(--t-h3); line-height: var(--lh-snug); letter-spacing: -0.025em; font-weight: var(--fw-label); }
 .t-lead { font-size: var(--t-lead); line-height: 1.55; color: var(--c-fg-subtle); }
 .on-paper .t-lead, .section--paper .t-lead { color: var(--c-paper-muted); }
 /* .t-meta is the shared caps label (system.css): sans, never mono. */
@@ -168,7 +168,7 @@ html:not([data-motion='fluid'])::view-transition-group(*) { animation-duration: 
   margin: 0; padding: 11px 20px; transform: translate(-50%, 6px); opacity: 0; pointer-events: none;
   border-radius: 999px; background: rgba(12, 13, 16, 0.58); border: 1px solid rgba(255, 255, 255, 0.14);
   -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
-  color: #f4f4f4; font-size: 15px; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap;
+  color: #f4f4f4; font-size: 15px; font-weight: var(--fw-label); letter-spacing: -0.01em; white-space: nowrap;
   transition: opacity 0.6s cubic-bezier(.2, .7, .2, 1), transform 0.6s cubic-bezier(.2, .7, .2, 1);
 }
 .opus-prep.is-in { opacity: 1; transform: translate(-50%, 0); }
@@ -186,10 +186,10 @@ html:not(.is-signed-in) body:has([data-hero]) .oa-launch, html:not(.is-signed-in
 /* Names on the Earth, the same on the homepage globe and the World globe (src/data/globe-labels.ts). */
 .gl-label { pointer-events: none; white-space: nowrap; text-align: center; transition: opacity .4s var(--ease, ease);
   font-family: var(--font-sans); text-shadow: 0 1px 2px rgba(0,0,0,.85), 0 0 10px rgba(0,0,0,.6); }
-.gl-label--land { font-size: 11px; font-weight: 600; letter-spacing: .28em; text-transform: uppercase; color: rgba(255,255,255,.92); }
-.gl-label--sea { max-width: 7em; white-space: normal; font-size: 11px; font-style: italic; font-weight: 500; letter-spacing: .06em; line-height: 1.15; color: rgba(150,200,240,.85); }
+.gl-label--land { font-size: 11px; font-weight: var(--fw-title); letter-spacing: .28em; text-transform: uppercase; color: rgba(255,255,255,.92); }
+.gl-label--sea { max-width: 7em; white-space: normal; font-size: 11px; font-style: italic; font-weight: var(--fw-label); letter-spacing: .06em; line-height: 1.15; color: rgba(150,200,240,.85); }
 /* The element is centred on the place; the shift puts the dot there and the name to its right. */
-.gl-label--city { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; letter-spacing: .01em; color: #fff; translate: calc(50% - 3px) 0; }
+.gl-label--city { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: var(--fw-title); letter-spacing: .01em; color: #fff; translate: calc(50% - 3px) 0; }
 .gl-label--city i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px rgba(0,0,0,.55); }
 @media (max-width: 760px) { .gl-label--land, .gl-label--sea { font-size: 9.5px; } .gl-label--city { font-size: 10px; } }
 /* World: once the street map takes over (around zoom 3.5), its own place names do the job. */
@@ -199,10 +199,10 @@ html:not(.is-signed-in) body:has([data-hero]) .oa-launch, html:not(.is-signed-in
 /* Activity on the homepage Earth: dark glass chips for the busiest cities and for live listening parties. */
 .gl-chip { display: inline-flex; flex-direction: column-reverse; align-items: center; gap: 5px; translate: 0 calc(-50% + 4px); color: #f4f4f4; text-decoration: none; font-family: var(--font-sans); transition: opacity .4s var(--ease, ease); cursor: pointer; }
 .gl-chip i { width: 7px; height: 7px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px rgba(255, 255, 255, .2); }
-.gl-chip span { display: flex; flex-direction: column; padding: 6px 11px 7px; border-radius: 11px; background: rgba(17, 17, 19, .72); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: 0 0 0 1px rgba(244, 244, 244, .14), 0 12px 28px -14px rgba(0, 0, 0, .8); font-size: 12.5px; font-weight: 500; line-height: 1.25; white-space: nowrap; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
-.gl-chip small { font-size: 11px; font-weight: 400; color: rgba(244, 244, 244, .68); }
+.gl-chip span { display: flex; flex-direction: column; padding: 6px 11px 7px; border-radius: 11px; background: rgba(17, 17, 19, .72); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: 0 0 0 1px rgba(244, 244, 244, .14), 0 12px 28px -14px rgba(0, 0, 0, .8); font-size: 13px; font-weight: var(--fw-label); line-height: 1.25; white-space: nowrap; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+.gl-chip small { font-size: 11px; font-weight: var(--fw-copy); color: rgba(244, 244, 244, .68); }
 .gl-chip em { font-style: normal; letter-spacing: .05em; text-transform: uppercase; font-size: 9.5px; }
-.gl-chip b { font-size: 9.5px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: #ff8a80; }
+.gl-chip b { font-size: 9.5px; font-weight: var(--fw-title); letter-spacing: .1em; text-transform: uppercase; color: #ff8a80; }
 .gl-chip { z-index: 2; }
 .gl-chip--live { z-index: 3; }
 .gl-chip.is-cut { opacity: 0 !important; pointer-events: none !important; }
@@ -211,7 +211,7 @@ html[data-motion='fluid'] .gl-chip--live i { animation: wparty 1.8s ease-out inf
 .gl-chip:hover span, .gl-chip:focus-visible span { background: rgba(17, 17, 19, .9); box-shadow: 0 0 0 1px rgba(244, 244, 244, .32), 0 12px 28px -14px rgba(0, 0, 0, .8); }
 .gl-chip:focus-visible { outline: none; }
 @keyframes wparty { 0% { box-shadow: 0 0 0 0 rgba(255, 90, 79, .55); } 100% { box-shadow: 0 0 0 16px rgba(255, 90, 79, 0); } }
-@media (max-width: 760px) { .gl-chip span { font-size: 11.5px; padding: 5px 9px 6px; } .gl-chip small { font-size: 10px; } }
+@media (max-width: 760px) { .gl-chip span { font-size: 12px; padding: 5px 9px 6px; } .gl-chip small { font-size: 10px; } }
 
 /* ---------- Live status and people as circles (Bogo 2026-11-29) ----------
    Shape says what a thing is: a person is a circle with the name under it; studios, venues, events and sessions
@@ -225,7 +225,7 @@ html[data-motion='fluid'] .gl-chip--live i { animation: wparty 1.8s ease-out inf
 .st-live { position: absolute; inset: -3px; z-index: 2; border-radius: 50%; box-shadow: 0 0 0 2px var(--now); pointer-events: none; }
 /* The note sits over the top of the picture like a thought: two short lines at most. */
 .st-note { position: absolute; left: 50%; top: -12px; z-index: 3; transform: translateX(-50%); width: max-content; max-width: 128%; padding: 5px 10px 6px; border-radius: 12px; background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--line-strong), 0 8px 18px -10px rgb(0 0 0 / 0.35);
-  font-size: 11.5px; font-weight: 450; line-height: 1.25; letter-spacing: 0; text-align: center; white-space: normal; overflow-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; pointer-events: none; }
+  font-size: 12px; font-weight: var(--fw-copy); line-height: 1.25; letter-spacing: 0; text-align: center; white-space: normal; overflow-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; pointer-events: none; }
 .st-hours { flex: none; display: inline-flex; align-items: center; gap: 5px; margin-left: 2px; color: var(--c-fg-faint, var(--text-3)); }
 .st-hours::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .6; }
 .st-hours.is-open { color: var(--c-live); }
@@ -241,13 +241,13 @@ html[data-motion='fluid'] .gl-chip--live i { animation: wparty 1.8s ease-out inf
 .pc__face { width: min(100%, 132px); aspect-ratio: 1; margin-bottom: 8px; }
 .pc__img { display: block; width: 100%; height: 100%; border-radius: 50%; background: var(--surface-hover) center / cover no-repeat; transition: transform var(--m-card, .2s) var(--ease, ease); }
 .pc a:hover .pc__img { transform: scale(1.03); }
-.pc b { max-width: 100%; font-size: 14px; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc b { max-width: 100%; font-size: 14px; font-weight: var(--fw-label); letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pc small { max-width: 100%; font-size: 12px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pc a:focus-visible { outline: var(--focus-ring); outline-offset: -2px; border-radius: 10px; }
 
 /* Wave: the one-tap welcome under a new member's circle. Quiet pill; "Waved" once sent. */
 .pc__wave { display: flex; align-items: center; justify-content: center; gap: 5px; height: 30px; margin: -6px auto 12px; padding: 0 12px; border: 0; border-radius: var(--r-pill);
-  background: var(--surface-hover); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; transition: background-color var(--m-hover, .15s) var(--ease, ease); }
+  background: var(--surface-hover); color: var(--text); font: inherit; font-size: 13px; font-weight: var(--fw-label); cursor: pointer; transition: background-color var(--m-hover, .15s) var(--ease, ease); }
 .pc__wave:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 22%, var(--surface-hover)); }
 .pc__wave:disabled { background: none; color: var(--text-3); cursor: default; }
 .pc__wave:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
@@ -257,7 +257,7 @@ html[data-motion='fluid'] .gl-chip--live i { animation: wparty 1.8s ease-out inf
 .pc__face { width: min(74%, 116px); margin-bottom: 12px; }
 /* The smaller circle keeps the same bubble width: the bubble may run a little past the picture, never past its column. */
 .pc .st-note { max-width: 150%; }
-@media (max-width: 600px) { .pc .st-note { max-width: 138%; padding: 4px 7px 5px; font-size: 10.5px; -webkit-line-clamp: 3; } }
+@media (max-width: 600px) { .pc .st-note { max-width: 138%; padding: 4px 7px 5px; font-size: 11px; -webkit-line-clamp: 3; } }
 
 /* Discord on Opus (Bogo 2026-12-02: "we need visuals"). One mark, drawn here, and Discord's own blurple, used only on
    things that run on Discord: the pill on a session card, the voice count, the picture when a session has none, and the

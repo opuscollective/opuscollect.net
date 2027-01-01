@@ -19,5 +19,5 @@ const { size = 16, label = false, tone = 'light' } = Astro.props;
   /* Same blue seal on every surface; tone is kept for callers but no longer changes the colour. */
   .vbadge__seal { fill: var(--c-verified); }
   .vbadge__check { stroke: var(--c-verified-ink); }
-  .vbadge__text { font-size: 13px; font-weight: 500; letter-spacing: -0.005em; }
+  .vbadge__text { font-size: 13px; font-weight: var(--fw-label); letter-spacing: -0.005em; }
 </style>

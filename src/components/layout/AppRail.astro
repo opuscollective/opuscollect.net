@@ -169,6 +169,7 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
 <div class="railm" id="rail-menu" data-rail-menu role="group" aria-label="More" hidden>
   <div class="railm__view" data-view="main">
     <ul role="list">
+      <li><button type="button" class="railm__row railm__st" data-sheet-open="on-status" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.presence} /><span>Status</span><small data-my-presence></small></button></li>
       {FEED_ENABLED && <li><a class="railm__row" href="/account/yours"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="9" rx="1.500"/><rect x="13" y="4" width="7" height="5" rx="1.500"/><rect x="13" y="11" width="7" height="9" rx="1.500"/><rect x="4" y="15" width="7" height="5" rx="1.500"/></svg><span>Your Opus</span></a></li>}
       {FEED_ENABLED && <li><a class="railm__row" href="/account/world?tab=saved"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.500 4.500h11v15.500l-5.500-4-5.500 4z"/></svg><span>Saved</span></a></li>}
       {MEMBER_MORE.map((l) => (
@@ -693,6 +694,7 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
     .railm ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
     .railm__row { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 56px; padding: 0 12px; border: 0; border-radius: var(--r-md); background: none; color: var(--text); font: inherit; font-size: var(--fs-body); font-weight: var(--fw-ui); text-align: left; text-decoration: none; cursor: pointer; transition: background-color var(--m-hover) var(--m-ease); }
     .railm__row svg, .railm__back svg { flex: none; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.750; stroke-linecap: round; stroke-linejoin: round; }
+    .railm__st small { margin-left: auto; max-width: 110px; overflow: hidden; color: var(--text-2); font-size: var(--fs-meta); text-overflow: ellipsis; white-space: nowrap; }
     .railm__row:hover, .railm__back:hover { background: var(--surface-hover); }
     .railm__row:focus-visible, .railm__back:focus-visible, .railm h2:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
     .railm__end { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line-faint); }

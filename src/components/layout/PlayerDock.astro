@@ -186,7 +186,7 @@
   .pnow__ctl { display: flex; align-items: center; justify-content: center; gap: 28px; margin: 10px 0 24px; }
   .pnow__ctl button { position: relative; display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text); cursor: pointer; transition: transform var(--m-hover) var(--m-out); }
   .pnow__ctl button:active { transform: scale(var(--m-tap-sm)); } .pnow__ctl button:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-  .pnow__ctl svg { width: 28px; height: 28px; } .pnow__skip i { position: absolute; font-style: normal; font-size: 9px; font-weight: 650; top: 50%; left: 50%; transform: translate(-50%, -44%); }
+  .pnow__ctl svg { width: 28px; height: 28px; } .pnow__skip i { position: absolute; font-style: normal; font-size: 9px; font-weight: var(--fw-title); top: 50%; left: 50%; transform: translate(-50%, -44%); }
   .pnow__ctl .pnow__play { width: 68px; height: 68px; background: var(--text); color: var(--bg); } .pnow__play svg { width: 32px; height: 32px; fill: currentColor; }
   .pnow[data-state='playing'] .pdock__i-pause { display: block; } .pnow[data-state='playing'] .pdock__i-play { display: none; } .pnow[data-state='loading'] .pnow__play { opacity: .55; }
   .pnow .btn-app--block { max-width: 340px; }
