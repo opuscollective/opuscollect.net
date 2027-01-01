@@ -411,7 +411,6 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
     // ── Collapse: the member's choice, kept on this device. Under 1280px the bar is always the narrow one.
     const tog = $<HTMLButtonElement>('[data-rail-toggle]');
     const sayTog = () => { if (!tog) return; const c = root.dataset.rail === 'collapsed'; tog.setAttribute('aria-expanded', String(!c)); tog.setAttribute('aria-label', c ? 'Expand sidebar' : 'Collapse sidebar'); tog.dataset.tip = c ? 'Expand' : 'Collapse'; };
-    let moving = 0;
     sayTog();
     /**
      * Narrow or wide, answered in the frame of the press and free to be turned round at any moment.
@@ -456,21 +455,9 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
     const turn = (c: boolean, glide = true) => {
       if (c === (root.dataset.rail === 'collapsed')) return;
       const fluid = root.dataset.motion === 'fluid' && roomy.matches;
-      if (fluid && glide && root.dataset.bar !== 'a') { turnNow(c); sayTog(); hideTip(); closeCreate(); if ($('[data-world]')) requestAnimationFrame(() => window.dispatchEvent(new Event('resize'))); return; }
-      // From here: the turn as it was before 2027-01, kept for A of the side bar comparison (src/server/bar-compare.ts), and the plain change without motion.
-      const make = $<HTMLElement>('[data-rail-create]');
-      const cols = fluid && glide ? [...document.querySelectorAll<HTMLElement>('#main > .app > *, #main > .ms')].filter((n) => n.matches('.ms') || !['absolute', 'fixed'].includes(getComputedStyle(n).position)) : [];
-      const w0 = rail.offsetWidth, m0 = make?.offsetWidth ?? 0, x0 = cols.map((n) => n.getBoundingClientRect().left);
+      if (fluid && glide) { turnNow(c); sayTog(); hideTip(); closeCreate(); if ($('[data-world]')) requestAnimationFrame(() => window.dispatchEvent(new Event('resize'))); return; }
       if (c) root.dataset.rail = 'collapsed'; else delete root.dataset.rail;
       sayTog(); hideTip(); closeCreate();
-      if (fluid) {
-        const t = { duration: 220, easing: 'cubic-bezier(.2,.75,.25,1)' };
-        const m1 = make?.offsetWidth ?? 0; // read before the bar itself starts from its old width
-        rail.classList.add('is-moving'); moving++;
-        rail.animate([{ width: w0 + 'px' }, { width: rail.offsetWidth + 'px' }], t).finished.catch(() => {}).then(() => { if (!--moving) rail.classList.remove('is-moving'); });
-        make?.animate([{ width: m0 + 'px' }, { width: m1 + 'px' }], t);
-        cols.forEach((n, i) => { const dx = x0[i]! - n.getBoundingClientRect().left; if (dx) n.animate([{ transform: 'translateX(' + dx + 'px)' }, { transform: 'none' }], t); });
-      }
       // Whatever measures the window (World's map, the feed's columns) measures again.
       requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
     };

@@ -207,14 +207,6 @@
   /* B: a row is as wide as what it says, and its hover hugs it. */
   html.is-signed-in:not([data-rail='collapsed']) #rail-menu:not([hidden]) { width: calc(var(--rail-w) - 28px); }
 }
-/* Opening and closing (AppRail.astro animates the bar's own width; the page is laid out once and glides to its place).
-   While the bar narrows, its words stay a moment and fade. */
-@media (min-width: 1280px) {
-  html.is-signed-in #app-rail.is-moving { background-color: var(--bg); }
-  html[data-rail='collapsed'] #app-rail.is-moving .rail__l { display: inline; animation: rail-off 130ms var(--m-ease) forwards; }
-  html[data-rail='collapsed'] #app-rail.is-moving .rail__me .rail__l { display: flex; }
-  html:not([data-rail='collapsed']) #app-rail.is-moving :is(.rail__l, .rail__create-l, .rail__n, .rail__tog) { animation: rail-say 220ms var(--m-ease) 70ms backwards; }
-}
 /* Turning (AppRail.astro): the bar is laid out once, held at its open width and uncovered or covered from its right edge, so
    no frame of it lays anything out. Its words are still there while it closes; the script fades them. */
 @media (min-width: 1280px) {
@@ -223,8 +215,6 @@
   #app-rail.is-turning { overflow: hidden; background-color: var(--bg); will-change: clip-path; }
 }
 @keyframes rail-on { from { opacity: 0; transform: scale(.86); } }
-@keyframes rail-off { to { opacity: 0; } }
-@keyframes rail-say { from { opacity: 0; transform: translateX(-6px); } }
 @media (min-width: 961px) { html:not([data-motion='fluid']) { .rsp, .rtip, #app-rail .rail__ic, #app-rail .rail__lens { transition: none !important; } #app-rail .ri--f { animation: none !important; } } }
 
 @keyframes rail-menu { from { opacity: 0; transform: translateY(6px) scale(.98); } }

@@ -72,9 +72,9 @@
     --bar-r: 12px;
     /* Proportions (docs/sidebar-proportions.md). `--bar-rest` is everything that is not one of the seven rows, so a row can
        give way in a short window before anything scrolls or the member's row leaves the screen. */
-    --bar-gap: 3px; --bar-group: 18px; --bar-make: 52px; --bar-make-top: 18px; --bar-make-pct: 11%; --bar-make-ic: 24px; --bar-me: 56px; --bar-face: 34px; --bar-me-fs: 15px; --bar-at-fs: 13px; --bar-word: 12px; --bar-mark: 32px; --bar-dock: 0px;
+    --bar-gap: 6px; --bar-group: 22px; --bar-make: 56px; --bar-make-top: 20px; --bar-make-pct: 13%; --bar-make-ic: 26px; --bar-me: 58px; --bar-face: 36px; --bar-me-fs: 15.5px; --bar-at-fs: 13px; --bar-word: 12px; --bar-mark: 32px; --bar-dock: 0px;
     --bar-rows: 8; /* closed, More is a row of its own over the member's picture */
-    --bar-rest: calc(94px + 5 * var(--bar-gap) + var(--bar-group) + var(--bar-make) + var(--bar-make-top) + var(--bar-me) + var(--bar-dock));
+    --bar-rest: calc(98px + 5 * var(--bar-gap) + var(--bar-group) + var(--bar-make) + var(--bar-make-top) + var(--bar-me) + var(--bar-dock));
     &.has-sdock { --bar-dock: 52px; }
     --bar-sel: color-mix(in oklab, var(--lk-text) calc(var(--lk-bSel)), var(--bar-bg));
     --bar-over: color-mix(in srgb, var(--lk-text) 4%, transparent);
@@ -85,7 +85,9 @@
     &:is([data-lk-hue='tile'], [data-lk-hue='tint']) { --ibox: var(--lk-bTileS); }
     /* Halfway between the line icon at rest and its tile, so a name is never far from one or crowded by the other. */
     &[data-lk-hue='opus'] { --ibox: calc((var(--lk-bTileS) + var(--lk-bSize)) / 2); }
-    & #app-rail { background: var(--bar-bg); padding: 8px 12px 10px; font-family: var(--lk-bFont); }
+    /* A surface with a little light on it: a breath brighter at the top, and one fine edge where the page begins. Nothing is
+       behind the bar, so it is not blurred; glass is kept for what floats over the page (Create, More, the names). */
+    & #app-rail { background: linear-gradient(color-mix(in oklab, var(--lk-text) 2%, var(--bar-bg)), var(--bar-bg) 280px); box-shadow: inset -1px 0 0 color-mix(in srgb, var(--lk-text) 4%, transparent); padding: 8px 12px 10px; font-family: var(--lk-bFont); }
 
     /* ---------- rows: an icon's centre never moves, whatever its size and whether the bar is open ---------- */
     & #app-rail .rail__i { border-radius: var(--bar-r); }
@@ -97,7 +99,10 @@
     & #app-rail .rail__i:not(.rail__brand):active .rail__ic { transform: scale(.94); transition-duration: 0s; }
     /* A press is answered in the frame it lands in, before the click: nothing here waits for the pointer to come up. */
     & #app-rail .rail__i:not(.rail__brand):active { background-color: color-mix(in srgb, var(--lk-text) 9%, transparent); transition-duration: 0s; }
-    & #app-rail .rail__create:active { transition-duration: 0s; }
+    & #app-rail .rail__create:active { transform: scale(.95); transition-duration: 0s; }
+    /* The names beside a closed bar: the same material as the menus, arriving from the icon they belong to. */
+    & .rtip { padding: 7px 12px; border-radius: 10px; background: var(--lk-elevated); color: var(--lk-text); box-shadow: var(--lk-inner), 0 0 0 1px var(--lk-divider), 0 8px 24px -10px rgb(0 0 0 / .5); font-family: var(--lk-bFont); font-size: 14px; font-weight: 500; translate: -4px 0; transition: opacity var(--m-hover) var(--m-ease), translate var(--m-hover) var(--m-ease); }
+    & .rtip.is-on { translate: 0 0; }
     & .rtip.is-next { transition: none; }
 
     /* ---------- the name and the control beside it ---------- */
@@ -132,7 +137,7 @@
     & #app-rail:not(.has-panel):has(.rail__me[aria-current]) .rail__lens { opacity: 0; }
     & #app-rail :is(.rail__me, .rail__me .rail__ic) { height: var(--bar-me); }
     & #app-rail .rail__face { width: var(--bar-face); height: var(--bar-face); }
-    & #app-rail .rail__me .rail__l { margin-left: 1px; padding-left: 0; font-size: var(--bar-me-fs); font-weight: 560; }
+    & #app-rail .rail__me .rail__l { margin-left: 2.5px; padding-left: 0; font-size: var(--bar-me-fs); font-weight: 560; }
     & #app-rail .rail__at { font-size: var(--bar-at-fs); font-weight: 400; color: var(--lk-text3); }
     & #app-rail .rail__more { color: var(--lk-text3); }
     & #app-rail .rail__more svg.ri:not(.nv), & #app-rail .rail__more svg.rail__alt { display: none; }

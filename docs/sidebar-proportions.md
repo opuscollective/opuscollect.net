@@ -1,6 +1,31 @@
 # The side bar: proportions and feel (2027-01-01)
 
-Preview only until Bogo picks. Desktop (961px and up); phones were reviewed and not changed.
+Desktop (961px and up). PREVIEW ONLY: nothing here is in production until Bogo says so.
+
+## Decided (Bogo 2027-01-01)
+"Proceed with Direction D as the foundation, incorporating some of the confidence and spaciousness of Direction C." Width, selected state and badges from D; icons, type and Create from C; spacing between the two.
+
+| | Value | Why |
+|---|---|---|
+| Width | 240 | D. The larger names still fit with a count beside "Notifications" |
+| Row, and the gap between | 50, 6 | Between D (48, 3) and C (54, 7) |
+| Name | 16.5 at 520, 620 where you are | C |
+| Icon, stroke, distance to the name | 24, 1.65, 14.5 | C |
+| Create | 56, one step brighter | C |
+| Places to Messages | 22 wider than a row gap | C's distance, no line and no heading |
+| Member's row | 58, picture 36 | Grows with the rows |
+
+- Material: a faint light at the top of the bar and a one pixel edge. No blur: nothing passes behind the bar, so blur would cost and show nothing.
+- Names beside the closed bar stand on a raised surface and arrive 4px from their icon; the next one is there at once.
+- Short windows: rows give way first. Nothing scrolls from 600px tall, with or without a Session running, or at 520 without one.
+
+## The name in the bar: PROPOSAL, not applied
+Previews show the OC mark and "Opus" (22px, 600) with a switch at the bottom right to today's "Opus Collective". Production markup still says "Opus Collective". To apply after his yes: `RAIL_BRAND` in `site.ts` (the World thread's branch) is the one change. Either way, then delete `src/server/brand-compare.ts`, `src/styles/lab/brand-compare.css` and their lines in `wear-look.ts`.
+
+## The Messages list
+Rows 80 (were 76), pictures 54 (were 52), names 16 at 560 and 640 when unread, previews 14.5, the time on the name's line and the dot on the message's line. Selected is the bar's own surface (8% of the text colour), hover is half of it. Pictures stop at 54 because every pixel comes out of the preview text. The Online row and the red live marks are unchanged.
+
+The rest of this file is the comparison he chose from.
 
 ## What was wrong
 Measured at 1440 by 900. Seven 42px rows with 1px between them, 14.5px names at weight 400 beside 1.5px icons: the bar read one size smaller and a weight lighter than the page next to it. Create ended about 445px down a 900px window, so the cluster looked pinned to the top.
@@ -8,7 +33,7 @@ Measured at 1440 by 900. Seven 42px rows with 1px between them, 14.5px names at 
 The empty space under Create is not the fault. It separates what you use from who you are, and filling it would make the bar compete with the page. Right-sized rows take back about 70px of it; the rest stays.
 
 ## The four
-| | A today | B refined | C spacious | D recommended |
+| | A before | B refined | C spacious | D recommended |
 |---|---|---|---|---|
 | Width | 220 | 228 | 264 | 240 |
 | Row, and the gap between | 42, 1 | 44, 2 | 54, 7 | 48, 3 |
@@ -48,6 +73,3 @@ The last row is the remaining cost: changing the bar's width on `<html>` restyle
 **Judged by eye, not measured:** which of the four feels right, hover softness. **Not verified:** Safari, a real high refresh display, a trackpad, low power mode.
 
 Checked: twelve window sizes from 2560 by 1440 down to 1000 wide and 440 tall (zoom levels are the same thing to the page), open and closed, with and without a Session running; keyboard; repeated and interrupted presses; resizing and leaving in the middle of a turn; motion off.
-
-## The comparison
-On previews a switch stands at the bottom right (`src/server/bar-compare.ts`, `src/styles/lab/bar-compare.css`, cookie `opus_bar`). When one is chosen: delete both files, their lines in `wear-look.ts`, and the older turn in `AppRail.astro`.

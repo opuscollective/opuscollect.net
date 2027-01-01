@@ -132,7 +132,7 @@ export const HIS_COLORS: Values = { hHome: '#f5f5f7', hSearch: '#c7c7cc', hWorld
  *  The dark tones are a step deeper than the preset's and the artwork's light is stronger, for the material brief of the
  *  same day ("too flat, generic"): glass needs a dark page and something to catch. (His two navigation weights are the
  *  earlier bar's; Soft Graphite has its own.) */
-export const PICK = 'c_d.canvas-0b0b0d_d.nav-131315_d.surface-151518_d.elevated-1a1a1d_d.hover-212124_d.selected-29292d_family-geist_wNav-520_wNavOn-510_art-46_ambient-26_bSize-22_bStroke-1.6_bFs-15.5_bW-500_bWOn-600_bRow-48_bGap-14_bWidth-240_bSel-7';
+export const PICK = 'c_d.canvas-0b0b0d_d.nav-131315_d.surface-151518_d.elevated-1a1a1d_d.hover-212124_d.selected-29292d_family-geist_wNav-520_wNavOn-510_art-46_ambient-26_bSize-24_bStroke-1.65_bFs-16.5_bW-520_bWOn-620_bRow-50_bGap-14.5_bWidth-240_bSel-7';
 export const LOOK_IDS: LookId[] = ['now', 'a', 'b', 'c', 'd', 'e'];
 export const lookName = (id: LookId) => (id === 'now' ? 'Opus today' : PRESETS[id].name);
 
