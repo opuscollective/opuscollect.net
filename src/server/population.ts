@@ -67,8 +67,14 @@ async function arrival(env: Env, userId: string, grew: boolean): Promise<Arrival
 /** Called only when a profile really went from not published to published. Null for someone who has been through it. */
 export async function arrive(env: Env, userId: string): Promise<Arrival | null> {
   if (await env.WAITLIST.get(KEY(userId))) return null;
+  // A member from before this welcome existed, back after taking their page down, is not arriving for the first time.
+  const before = (await env.DB.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE user_id = ? AND action = 'profile.published'").bind(userId).first<{ n: number }>())?.n ?? 0;
+  if (before > 1) { await env.WAITLIST.put(KEY(userId), 'seen'); return null; }
   await env.WAITLIST.put(KEY(userId), 'due');
-  return arrival(env, userId, true);
+  // Someone who chose not to be shown in World is not in the number, so it must not be seen to move for them.
+  const { who, gone } = await members(env);
+  const counted = !!(await env.DB.prepare(`SELECT 1 AS x FROM profiles p WHERE p.owner_user_id = ?2 AND ${who}`).bind(gone, userId).first());
+  return arrival(env, userId, counted);
 }
 /** A welcome that was interrupted (a reload, a lost answer) is shown again with the numbers standing still. */
 export const unfinishedArrival = async (env: Env, userId: string): Promise<Arrival | null> => ((await env.WAITLIST.get(KEY(userId))) === 'due' ? arrival(env, userId, false) : null);

@@ -17,7 +17,7 @@ import { shareOrCopy } from '@/scripts/share';
 import { ENTER_KEY } from '@/scripts/auth-enter';
 
 type Stage = 'who' | 'what' | 'where' | 'confirm' | 'city' | 'welcome';
-interface State { stage: Stage; verified: boolean; name: string; handle: string; photo: string; gated: boolean; roles: string[]; place: string; hidden: boolean; arrival: Arrival | null; home: string }
+interface State { stage: Stage; verified: boolean; name: string; handle: string; photo: string; gated: boolean; roles: string[]; place: string; uid: string; vis: string; arrival: Arrival | null; home: string }
 
 const ob = document.querySelector<HTMLElement>('[data-setup]')!;
 const S = JSON.parse(ob.dataset.state!) as State;
@@ -29,7 +29,8 @@ const fluid = () => document.documentElement.dataset.motion === 'fluid';
 const say = (el: HTMLElement, t = '', bad = false) => { el.textContent = t; el.classList.toggle('is-bad', bad); };
 const store = { get: (k: string) => { try { return sessionStorage.getItem(k); } catch { return null; } }, set: (k: string, v: string | null) => { try { if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch { /* private mode */ } } };
 /** They pressed Continue on the last question but still had an email to confirm: once it is, they don't press it again. */
-const GO = 'opus.start.go', DRAFT = 'opus.start.draft';
+// Per account: the next person to use this tab never meets what someone else typed, or publishes by their press.
+const GO = `opus.start.go.${S.uid}`, DRAFT = `opus.start.draft.${S.uid}`;
 
 /* ---------- the planet ---------- */
 const planet = new WorldStage($<HTMLCanvasElement>('[data-ob-planet]'));
@@ -76,7 +77,7 @@ function go(to: Stage, opts: { ms?: number; focus?: boolean; history?: boolean }
   if (same || !fluid()) { show(); return; }
   was.classList.add('is-out'); moving = window.setTimeout(show, 150);
 }
-back.addEventListener('click', () => { const b = BEFORE[at]; if (b) go(b, { history: false }); });
+back.addEventListener('click', () => { const b = BEFORE[at]; store.set(GO, null); if (b) go(b, { history: false }); });
 history.replaceState({ ...history.state, ob: S.stage }, '');
 addEventListener('popstate', (e) => { const s = (e.state as { ob?: Stage } | null)?.ob; if (s && BEFORE[at] && s !== at) go(s, { history: false }); });
 
@@ -193,7 +194,10 @@ function refuse(err: Error) { freeName = ''; typed = true; go('who', { history: 
 /* ---------- where ---------- */
 const ways = $('[data-ways]', where), city = $('[data-city]', where), hereEl = $('[data-here]', where), cityVal = $<HTMLInputElement>('[data-cf-value]', where), cityText = $<HTMLInputElement>('[data-cf-text]', where);
 const wSay = $('[data-say]', where), cSay = $('[data-say2]', where), hSay = $('[data-say3]', where), showCity = $<HTMLInputElement>('[data-show]', where), lead = $('[data-where-lead]', where);
-showCity.checked = !S.hidden;
+const shows = S.vis === 'city' || S.vis === 'metro';
+showCity.checked = shows;
+/** Only what they change here changes: someone who shows their region alone keeps that. */
+const visNow = () => (showCity.checked ? (shows ? S.vis : 'city') : shows ? 'hidden' : S.vis);
 let place = '';
 const part = (p: HTMLElement) => { [ways, city, hereEl].forEach((x) => { x.hidden = x !== p; }); lead.hidden = p === hereEl; };
 function choose(id: string, move = true) {
@@ -239,7 +243,7 @@ async function join(id: string, btn: HTMLElement | null) {
   try {
     await draft;
     if (!roles.length) { go('what', { history: false }); return; }
-    const d = await save({ placeId: id, locationVisibility: showCity.checked ? 'city' : 'hidden', ...(S.verified ? { publish: true } : {}) });
+    const d = await save({ placeId: id, locationVisibility: visNow(), ...(S.verified ? { publish: true } : {}) });
     await sendPhoto();
     store.set(DRAFT, null);
     if (!S.verified) { store.set(GO, '1'); if (!id) here = null; go('confirm'); return; }
@@ -318,7 +322,7 @@ function enter(e?: Event) {
   location.href = S.home;
 }
 $('[data-enter]').addEventListener('click', enter);
-leave.addEventListener('click', (e) => { if (at === 'city') enter(e); });
+leave.addEventListener('click', (e) => { store.set(GO, null); if (at === 'city') enter(e); });
 
 /* ---------- what was typed is kept until it is saved ---------- */
 interface Draft { n?: string; u?: string; t?: boolean; r?: string[]; c?: string; h?: boolean }

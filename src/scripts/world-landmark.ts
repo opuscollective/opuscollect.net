@@ -102,12 +102,18 @@ export function mountLandmark(map: maplibregl.Map, o: LandmarkOpts = {}): Landma
     for (const sd of Object.keys(SIDES) as Side[]) { const c = cost(sd); if (c < low) { low = c; best = sd; } }
     if (best !== side) { side = best; stand(); }
   }
+  /** An open card that has been panned or turned out of sight is closed, so what it covered comes back. */
+  function kept() {
+    if (!open) return;
+    const c = card.getBoundingClientRect(), b = host.getBoundingClientRect();
+    if (el.classList.contains('maplibregl-marker-covered') || c.right < b.left + 40 || c.left > b.right - 40 || c.bottom < b.top + 40 || c.top > b.bottom - 40) close();
+  }
   function zoomed() {
     measure();
     const lv = landmarkLevel(map.getZoom());
     if (lv === level) return;
     level = lv; el.dataset.level = lv;
-    btn.tabIndex = lv === 'off' ? -1 : 0;
+    btn.tabIndex = lv === 'off' || open ? -1 : 0;
     if (lv === 'off') close(); else stand();
   }
 
@@ -141,7 +147,7 @@ export function mountLandmark(map: maplibregl.Map, o: LandmarkOpts = {}): Landma
   function show(focus: 'go' | 'card' | '' = 'card') {
     if (open || !level || level === 'off') return;
     open = true; stopAnims(); void ask();
-    card.hidden = false; btn.setAttribute('aria-expanded', 'true');
+    card.hidden = false; btn.setAttribute('aria-expanded', 'true'); btn.tabIndex = -1;
     const f = frames(), fluid = motion() === 'fluid', t = dur(fluid ? 420 : 160), ease = 'cubic-bezier(0.2, 0.75, 0.25, 1)';
     el.dataset.open = ''; o.onToggle?.(true);
     if (fluid) {
@@ -156,7 +162,7 @@ export function mountLandmark(map: maplibregl.Map, o: LandmarkOpts = {}): Landma
   }
   function close(focus = false) {
     if (!open) return;
-    open = false; stopAnims(); btn.setAttribute('aria-expanded', 'false');
+    open = false; stopAnims(); btn.setAttribute('aria-expanded', 'false'); btn.tabIndex = level === 'off' ? -1 : 0;
     if (focus) btn.focus({ preventScroll: true });
     const done = () => { if (open) return; card.hidden = true; delete el.dataset.open; stopAnims(); settle(); };
     o.onToggle?.(false);
@@ -173,22 +179,22 @@ export function mountLandmark(map: maplibregl.Map, o: LandmarkOpts = {}): Landma
     anims.at(-1)!.finished.then(done, () => {});
   }
 
-  btn.addEventListener('click', (e) => { e.stopPropagation(); show(e.detail ? 'card' : 'go'); });
+  btn.addEventListener('click', (e) => { show(e.detail ? 'card' : 'go'); });
   btn.addEventListener('pointerenter', () => void ask(), { once: true });
-  q('.lm__x').addEventListener('click', (e) => { e.stopPropagation(); close(true); });
+  q('.lm__x').addEventListener('click', () => close(true));
   for (const ev of ['mousedown', 'touchstart', 'dblclick', 'wheel'] as const) card.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
-  card.addEventListener('click', (e) => e.stopPropagation());
-  const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && open) { e.stopPropagation(); close(true); } };
+  const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && open && (document.activeElement === document.body || el.contains(document.activeElement))) { e.stopPropagation(); close(true); } };
   // Before World's own Escape: one press closes one thing.
   window.addEventListener('keydown', onKey, true);
-  map.on('click', () => close());
-  map.on('zoom', zoomed); map.on('moveend', settle); map.on('idle', settle);
+  // Its own presses go on to the page (soft-nav.ts reads the link there), so the map has to leave them out.
+  map.on('click', (e) => { if (!el.contains(e.originalEvent.target as Node)) close(); });
+  map.on('zoom', zoomed); map.on('moveend', settle); map.on('moveend', kept); map.on('idle', settle);
   zoomed(); settle();
   // The numbers are there before anyone asks for the card.
   map.once('idle', () => void ask());
 
   return {
     open: (focus = false) => show(focus ? 'go' : ''), close: (focus) => close(focus), isOpen: () => open,
-    destroy() { stopAnims(); window.removeEventListener('keydown', onKey, true); map.off('zoom', zoomed); map.off('moveend', settle); map.off('idle', settle); marker.remove(); },
+    destroy() { stopAnims(); window.removeEventListener('keydown', onKey, true); map.off('zoom', zoomed); map.off('moveend', settle); map.off('moveend', kept); map.off('idle', settle); marker.remove(); },
   };
 }

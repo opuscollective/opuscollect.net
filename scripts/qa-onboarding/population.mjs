@@ -60,6 +60,32 @@ if (fresh) {
   r = await f2.save({ placeId: fresh, publish: true }); ok('the second is not', r.joined?.first === false && r.joined.city?.n === 2, JSON.stringify(r));
 }
 
+/* ---------- what the review of 2027-01-01 found ---------- */
+{
+  const user = (x) => `(SELECT id FROM users WHERE email = '${x.email}')`;
+  const k = await member(); await k.save({ placeId: BHM, publish: true });
+  sqlLocal(`UPDATE profiles SET status = 'hidden' WHERE owner_user_id = ${user(k)}`);
+  const tries = [await k.save({ publish: true }), await k.post('/api/profile', { publishOnly: true }), await k.post('/api/profile/visibility', { unpublish: true }), await k.save({ publish: false }), await k.save({ publish: true })];
+  const still = (await (await k.c.request.get(BASE + '/api/profile')).json()).profile?.status;
+  ok('a page Opus hid cannot be brought back by its owner', still === 'hidden' && [tries[0].s, tries[1].s, tries[4].s].every((x) => x === 403), still + ' ' + tries.map((x) => x.s));
+  const g = await k.c.newPage(); await g.goto(BASE + '/start'); ok('and setup sends them where it is explained', g.url().includes('/account/profile') && /hidden your page/.test(await g.locator('main').innerText()), g.url());
+
+  const o = await member(); r = await o.save({ placeId: BHM, publish: true }); ok('(a member from before the welcome)', !!r.joined);
+  await o.post('/api/profile/visibility', { unpublish: true }); // their arrival is on record, so a second publish says nothing
+  ok('back after a break: no first welcome', !(await o.save({ publish: true })).joined);
+  const w = await member(); await w.save({ placeId: BHM, inWorld: false }); r = await w.save({ publish: true });
+  ok('someone not shown in World sees no number move', r.joined?.grew === false && r.joined.city === null, JSON.stringify(r.joined));
+
+  const z = await member(); await z.save({ placeId: BHM, locationVisibility: 'region' });
+  const q = await z.c.newPage(); await q.goto(BASE + '/start'); await q.waitForSelector('[data-s=where]:not([hidden])');
+  await q.locator('[data-s=where] [type=submit]:visible').click(); await q.waitForSelector('[data-s=welcome]:not([hidden])');
+  const kept = (await (await z.c.request.get(BASE + '/api/profile')).json()).profile; ok('someone who shows only their region keeps that through setup', kept.locationVisibility === 'region', kept.locationVisibility);
+  const keys = await q.evaluate(() => Object.keys(sessionStorage).filter((x) => x.startsWith('opus.start.'))); ok('what setup keeps in the tab is per account', keys.every((x) => x.split('.').length > 3), keys.join());
+
+  const n = await member(); const nr = await n.save({ placeId: '', publish: true });
+  const list = await watcher.c.request.get(BASE + '/api/search?scope=people&q=' + encodeURIComponent(nr.profile.displayName)); ok('no city: still found by name', JSON.stringify(await list.json()).includes(nr.profile.handle), String(list.status()));
+}
+
 /* ---------- at the same moment ---------- */
 p0 = await pop();
 const many = await Promise.all([1, 2, 3, 4, 5].map(() => member()));

@@ -23,7 +23,7 @@ import { confirmedOwner, hiddenOwners } from './directory';
 import { PLACES, PLACE_BY_ID } from '@/data/places';
 import { DISCORD_INVITE } from '@/data/site';
 import { admitToRoom, adoptRoom, closeRoom, linkOn, lobbyChannel, myDiscord, openRoom, pullIntoRoom, requireDiscord, revokeFromRoom, voiceOf, type Later, type Revoked } from './discord-link';
-import { addDays, isDay, zonedToUtc } from '@/lib/booking-time';
+import { addDays, isDay, isTimeZone, zonedToUtc } from '@/lib/booking-time';
 import { formatEventWhen } from '@/lib/events';
 import { zoneAt } from '@/lib/tz-any';
 import { typeLabel } from '@/lib/availability';
@@ -74,7 +74,7 @@ const SELECT = `SELECT s.*, p.handle, p.display_name, p.photo_key, p.location_vi
   FROM open_sessions s JOIN profiles p ON p.owner_user_id = s.host_user_id AND p.kind = 'musician' AND p.status = 'published'`;
 const endsAt = (r: { start_at: number; end_at: number | null }) => r.end_at ?? r.start_at + 4 * 3_600_000;
 /** A remote Session stands under its host's city, so a host who doesn't show their city has one without a place or its clock. */
-const placeless = (r: Row) => !!r.remote && !['city', 'metro'].includes(r.location_visibility ?? 'city');
+const placeless = (r: Row) => !!r.remote && (!r.place_id || !['city', 'metro'].includes(r.location_visibility ?? 'city'));
 function view(r0: Row, t = now()): OpenSession {
   const r = placeless(r0) ? { ...r0, place_id: '', timezone: 'UTC' } : r0;
   const pl = PLACE_BY_ID.get(r.place_id);
@@ -132,9 +132,11 @@ export async function createSession(env: Env, user: SessionUser, body: Record<st
   const title = str(body.title, 80);
   if (title.length < 3) throw new HttpError(400, 'Name the session.', 'title');
   // A remote session is listed under the host's own city, and keeps its clock.
-  const placeId = (remote ? me.place_id : picked?.place_id) || str(body.placeId, 80), place = PLACE_BY_ID.get(placeId);
-  if (!place || !(await ensurePlace(env, placeId))) throw new HttpError(400, remote ? 'Add your city to your profile first.' : 'Choose the studio or the city.', 'placeId');
-  const timezone = zoneAt(PLACE_BY_ID.get(place.metroId) ?? place) ?? 'UTC';
+  // Someone who skipped their city can host one too: it has no place, and the time they typed is read on their own clock.
+  const placeId = remote ? me.place_id ?? '' : picked?.place_id || str(body.placeId, 80), place = PLACE_BY_ID.get(placeId);
+  if (!remote && (!place || !(await ensurePlace(env, placeId)))) throw new HttpError(400, 'Choose the studio or the city.', 'placeId');
+  const theirs = str(body.tz, 60);
+  const timezone = (place ? zoneAt(PLACE_BY_ID.get(place.metroId) ?? place) : isTimeZone(theirs) ? theirs : null) ?? 'UTC';
   const t = now();
   // A remote session can start right away (Bogo 2026-12-03): no date to pick, it is live from this moment.
   const rightNow = remote && body.now === true;

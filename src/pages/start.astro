@@ -33,6 +33,7 @@ const p = await getMyProfile(env.DB, user.id);
 // Already in: a welcome that was cut short is finished, with the numbers standing still. Anyone else belongs on Home.
 const due = p?.status === 'published' ? await unfinishedArrival(env, user.id).catch(() => null) : null;
 if (p?.status === 'published' && !due) return Astro.redirect(MEMBER_LANDING);
+if (p?.status === 'hidden') return Astro.redirect('/account/profile'); // hidden by Opus: setup can't bring it back
 // Arrived with Discord or Spotify: that name is offered, theirs to change.
 const name = p?.displayName ?? (await arrivedName(env, user.id).catch(() => ''));
 const missing = p ? missingForPublish(p, true) : [];
@@ -43,7 +44,7 @@ const SUGGESTED = ['recording-artist', 'producer', 'audio-engineer', 'songwriter
 const roles = SPECIALTY_GROUPS.map((g) => ({ label: g.label, items: g.items.map((k) => ({ k, label: SPECIALTIES[k].label, words: [SPECIALTIES[k].label, ...(SPECIALTY_WORDS[k] ?? [])].join('|').toLowerCase() })) }));
 const state = {
   stage, verified: user.emailVerified, name, handle: p?.handle ?? '', photo: p?.photoKey ? mediaUrl(p.photoKey) : '', gated,
-  roles: p ? [p.primarySpecialty, ...p.specialties.filter((s) => s !== p.primarySpecialty)] : [], place: p?.placeId ?? '', hidden: p?.locationVisibility === 'hidden', arrival: due, home: MEMBER_LANDING,
+  roles: p ? [p.primarySpecialty, ...p.specialties.filter((s) => s !== p.primarySpecialty)] : [], place: p?.placeId ?? '', uid: user.id, vis: p?.locationVisibility ?? 'city', arrival: due, home: MEMBER_LANDING,
 };
 ---
 <BaseLayout title="Welcome to Opus" noindex assistant={false} messages={false}>

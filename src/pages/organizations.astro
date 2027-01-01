@@ -1,5 +1,6 @@
 ---
 /** Organizations are groups on Opus now (labels, collectives, crews). */
 export const prerender = false;
-return Astro.redirect('/clans', 302);
+import { GROUPS_ENABLED } from '@/lib/features';
+return Astro.redirect(GROUPS_ENABLED ? '/clans' : '/world', 302);
 ---

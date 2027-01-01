@@ -74,7 +74,8 @@ const boot = JSON.stringify({ profile: p, identity: id }).replace(/</g, '\\u003c
 
       {!id.ready && <p class="notice pe-note">Changes can’t be saved right now. Try again later.</p>}
       {!user.emailVerified && <p class="notice pe-note">You’re not in World until your email is confirmed. <a class="link" href="/account">Enter your code</a></p>}
-      {p.status !== 'published' && <p class="notice pe-note">Your page is a draft.{missing.length ? ' To publish, add: ' + missing.join(', ') + '.' : ''} <a class="link" href="/account/visibility">Publish it</a></p>}
+      {p.status === 'hidden' && <p class="notice pe-note">Opus has hidden your page after a report, so only you can see it. <a class="link" href="/account/help">Write to us</a></p>}
+      {p.status === 'draft' && <p class="notice pe-note">Your page is a draft.{missing.length ? ' To publish, add: ' + missing.join(', ') + '.' : ''} <a class="link" href="/account/visibility">Publish it</a></p>}
 
       <form class="pe-form" data-pe novalidate>
         <section class="pe-hd" id="photo" aria-label="Banner and photo">

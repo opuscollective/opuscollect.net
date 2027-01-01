@@ -181,7 +181,7 @@ export async function saveVisibility(db: D1Database, user: SessionUser, body: { 
   if (!p) throw new HttpError(404, 'Set up your profile first.');
   const vis = toVisibility(body.locationVisibility, p.locationVisibility);
   const map = typeof body.showOnMap === 'boolean' ? body.showOnMap : p.showOnMap;
-  const status = body.unpublish === true ? 'draft' : p.status;
+  const status = body.unpublish === true && p.status === 'published' ? 'draft' : p.status; // a page Opus hid stays hidden
   await db.prepare('UPDATE profiles SET location_visibility = ?, show_on_map = ?, status = ?, updated_at = ? WHERE id = ?').bind(vis, map ? 1 : 0, status, now(), p.id).run();
   if (typeof body.inWorld === 'boolean' && (await hasInWorld(db))) await db.prepare('UPDATE profiles SET in_world = ? WHERE id = ?').bind(body.inWorld ? 1 : 0, p.id).run();
   if (status !== p.status) await audit(db, user.id, 'profile.unpublished', { id: p.id });
@@ -293,8 +293,9 @@ export async function saveProfile(env: Env, user: SessionUser, body: SaveInput, 
   if (body.publish === true) {
     const missing = missingForPublish(saved, user.emailVerified);
     if (missing.length) throw new HttpError(400, `Saved. To publish, add: ${missing.join(', ')}.`);
+    if (saved.status === 'hidden') throw new HttpError(403, HIDDEN_PAGE);
     status = 'published';
-  } else if (body.publish === false) status = 'draft';
+  } else if (body.publish === false && saved.status === 'published') status = 'draft';
   let joined: Arrival | null = null;
   if (status === 'published' && saved.status !== 'published') { joined = await goLive(env, user.id, id); saved.status = status; }
   else if (status !== saved.status) {
@@ -309,8 +310,9 @@ export async function saveProfile(env: Env, user: SessionUser, body: SaveInput, 
  * The moment a page goes public, for every way of publishing. Two presses at once publish once: only the request that
  * really changed the row is told that Opus grew (src/server/population.ts), and only the first time for each member.
  */
+const HIDDEN_PAGE = 'Opus has hidden this page after a report, so it can’t be published. Write to us from Help.';
 async function goLive(env: Env, userId: string, id: string): Promise<Arrival | null> {
-  const r = await env.DB.prepare("UPDATE profiles SET status = 'published', updated_at = ? WHERE id = ? AND status <> 'published'").bind(now(), id).run();
+  const r = await env.DB.prepare("UPDATE profiles SET status = 'published', updated_at = ? WHERE id = ? AND status = 'draft'").bind(now(), id).run();
   if (!r.meta.changes) return null;
   await audit(env.DB, userId, 'profile.published', { id });
   await joinCollective(env.DB, userId);
@@ -323,6 +325,7 @@ export async function publishProfile(env: Env, user: SessionUser) {
   await limit(db, `profile-save:${user.id}`, 60, 10 * 60_000);
   const p = await getMyProfile(db, user.id);
   if (!p) throw new HttpError(400, 'Set up your profile first.');
+  if (p.status === 'hidden') throw new HttpError(403, HIDDEN_PAGE);
   const missing = missingForPublish(p, user.emailVerified);
   if (missing.length) throw new HttpError(400, `To publish, add: ${missing.join(', ')}.`);
   const joined = p.status === 'published' ? null : await goLive(env, user.id, p.id);

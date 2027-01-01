@@ -69,6 +69,17 @@ export async function getMemberPage(env: Env, profileId: string): Promise<PageCo
 }
 
 /** Settings, Profile visibility: the city switch there is Everyone or Only me, so an earlier "Connections" does not outlive it. */
+/** Saves the basics (setup, the older screens). Who may see the city is kept in two places; both follow a change here. */
+export async function saveMemberProfile(env: Env, user: SessionUser, body: SaveInput) {
+  const p = body.locationVisibility === undefined ? null : await getMyProfile(env.DB, user.id);
+  const was = p && (await identityReady(env.DB)) ? await readIdentity(env, p) : null;
+  const r = await saveProfile(env, user, body);
+  if (p && was && r.profile.locationVisibility !== p.locationVisibility) {
+    const location = r.profile.locationVisibility === 'hidden' ? 'me' as const : 'all' as const;
+    await writeChanges(env, p.id, { facts: { place: was.place }, vis: { location } }, { page: was.page, vis: { ...was.vis, location } });
+  }
+  return r;
+}
 export async function saveMemberVisibility(env: Env, user: SessionUser, body: Record<string, unknown>) {
   const p = await getMyProfile(env.DB, user.id), was = p && (await identityReady(env.DB)) ? await readIdentity(env, p) : null;
   const r = await saveVisibility(env.DB, user, body);

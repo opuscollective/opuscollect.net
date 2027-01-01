@@ -175,7 +175,7 @@ export function mountStart(form: HTMLFormElement, api: StartApi = startApi): voi
     const isNow = now(), rem = remote();
     const body = { title: val('title'), note: val('note'), lookingFor: val('lookingFor'), now: isNow, date: val('date'), time: val('time'), endTime: val('endTime'), spots: String((Number(val('people')) || 5) - 1),
       where: rem ? 'remote' : 'place', studioId: rem ? '' : studio?.id ?? '', placeId: typed ? val('placeId') : '', studio: typed ? val('studio') : '', address: typed && val('studio') ? val('address') : '',
-      visibility: radio('visibility') || 'public', invite: [...invited.keys()], demoId: seed?.id ?? '', demoRequest: seed?.requestId ?? '', key: once };
+      visibility: radio('visibility') || 'public', invite: [...invited.keys()], demoId: seed?.id ?? '', demoRequest: seed?.requestId ?? '', key: once, tz: when.tz() };
     quiet(true); go.querySelector('span')!.textContent = isNow ? 'Opening your room' : 'Saving';
     let d: Created;
     try { d = await api.create(body); } catch { d = { ok: false, error: 'You’re offline. Nothing was started.' }; }

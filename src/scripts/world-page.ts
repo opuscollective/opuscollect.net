@@ -197,7 +197,7 @@ export async function initWorld(root: HTMLElement) {
   // was scrolled. Coming back with the browser's Back to the same address puts it all back without the arrival flight
   // (the page is reloaded: World is no-store, so the browser keeps no copy of it). Kept for this tab only.
   const BACK_KEY = 'opus.world.back.v1';
-  type Snap = { href: string; at: number; camera: Camera | null; landmark?: boolean; scroll: Record<string, number>; rows?: Record<string, number> };
+  type Snap = { href: string; at: number; camera: Camera | null; landmark?: boolean; view?: View; scroll: Record<string, number>; rows?: Record<string, number> };
   const SCROLLERS: Record<string, () => Element | null> = {
     panel: () => root.querySelector('[data-panel]'), guide: () => root.querySelector('[data-guide]'),
     results: () => root.querySelector('[data-results]'), page: () => document.scrollingElement,
@@ -219,7 +219,7 @@ export async function initWorld(root: HTMLElement) {
     // Each row of portraits keeps its own horizontal place too (by its shelf, e.g. "spec-producer").
     const rows: Record<string, number> = {};
     root.querySelectorAll<HTMLElement>('.prow[data-prow]').forEach((r) => { if (r.scrollLeft > 0) rows[r.dataset.prow!] = Math.round(r.scrollLeft); });
-    try { sessionStorage.setItem(BACK_KEY, JSON.stringify({ href: here(), at: Date.now(), camera: map?.getCamera() ?? camera, landmark: landmarkOpen, scroll, rows } satisfies Snap)); } catch { /* private mode */ }
+    try { sessionStorage.setItem(BACK_KEY, JSON.stringify({ href: here(), at: Date.now(), camera: map?.getCamera() ?? camera, landmark: landmarkOpen, view, scroll, rows } satisfies Snap)); } catch { /* private mode */ }
   });
   /** Put each list back where it was, once its content is drawn; stops as soon as the member scrolls themselves. */
   function restoreScroll() {
@@ -302,8 +302,8 @@ export async function initWorld(root: HTMLElement) {
   // A member's home (/world) opens centred, as one column: the hello, the search, then the directory (Bogo 2026-11-29).
   // The map is one tap away in the view switch, and a view they pick here is remembered for home on its own.
   // Phones open on the content (people, studios, sessions); the map is one tap away, full screen, and is never the
-  // opening view unless a link asked for it (Bogo 2026-12-12: "mobile World should make that world feel within reach").
-  let view: View = fit((['map', 'split', 'list'] as const).find((v) => v === askedView) ?? (mobile.matches ? 'list' : readPref()[device()]));
+  // opening view unless a link asked for it, or Back returns to it (Bogo 2026-12-12: "mobile World should make that world feel within reach").
+  let view: View = fit((['map', 'split', 'list'] as const).find((v) => v === askedView) ?? (mobile.matches ? restore?.view ?? 'list' : readPref()[device()]));
 
   function setView(v: View, save = true) {
     v = fit(v);
@@ -628,7 +628,7 @@ export async function initWorld(root: HTMLElement) {
       return;
     }
     // The Collective in the list: where there is no map to stand on, or when it is what was asked for.
-    collectiveRow.hidden = !(f.text ? asksForCollective(f.text) : view === 'list' && !filterCount() && !f.kinds.length && (!place || place.name === COLLECTIVE.founded.city));
+    collectiveRow.hidden = !(f.text ? asksForCollective(f.text) : view === 'list' && !filterCount() && !f.kinds.length && (!place || (place.name === COLLECTIVE.founded.city && kmBetween(place, COLLECTIVE.founded) < 60)));
     const ls = visible();
     const ids = ls.map((l) => l.id).join(',');
     if (ids !== lastIds || !results.firstElementChild || results.querySelector('.wt--skeleton')) {
@@ -654,7 +654,10 @@ export async function initWorld(root: HTMLElement) {
     const where = inReach() ? `within ${miles()} mi${reachAt!.name !== 'here' ? ` of ${reachAt!.name}` : ''}` : inArea() ? (place ? `near ${place.name}` : 'in this area') : nearPlace() ? `near ${place!.name}` : 'worldwide';
     count.textContent = ALL.length === 0 ? '' : ls.length ? `${tally(ls)} ${where}` : '';
 
-    if (ALL.length === 0) {
+    if (!collectiveRow.hidden && !ls.length && f.text) {
+      // What was asked for is the row above: nothing here says that nothing was found.
+      count.textContent = '';
+    } else if (ALL.length === 0) {
       showEmpty('World is just opening.', 'Members appear here as soon as they publish a profile.', [{ label: 'Create your profile', primary: true, run: () => (location.href = '/sign-up') }]);
     } else if (!ls.length) {
       const anywhere = matching();
@@ -1823,7 +1826,7 @@ export async function initWorld(root: HTMLElement) {
     return booting;
   }
   // Left without a reload (src/scripts/soft-nav.ts): the map and its drawing context are given back.
-  addEventListener('opus:going', () => { try { map?.destroy(); } catch { /* already gone */ } map = null; }, { once: true });
+  addEventListener('opus:going', () => { if (map) camera = map.getCamera(); /* where Back returns to */ try { map?.destroy(); } catch { /* already gone */ } map = null; }, { once: true });
   /** List view: remember the camera, then free the map entirely. */
   function suspendMap() {
     if (!map) return;

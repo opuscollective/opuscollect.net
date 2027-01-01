@@ -219,7 +219,7 @@ export async function worldDetail(env: Env, id: string, viewerId?: string | null
     if (env.SHOW_SAMPLE_DATA !== '1' || env.SITE_ENV === 'production') return null;
     const { SAMPLE_LISTINGS } = await import('@/data/sample-world');
     const l = SAMPLE_LISTINGS.find((x) => x.id === id);
-    return l ? { listing: l, detail: sampleDetail(l) } : null;
+    return l && (GROUPS_ENABLED || l.kind !== 'organization') ? { listing: l, detail: sampleDetail(l) } : null;
   }
   const hide = await hiddenOwners(env, viewerId);
   const [m, s, c] = await Promise.all([publicMusicians(env.DB, id, hide), publicStudios(env.DB, id, hide), publicClans(env.DB, id, sampleAllowed(env)).catch(() => [])]);
