@@ -13,7 +13,7 @@
  * - Nothing is stored about what a member looks at.
  * Safe before migration 0050 reaches a database (`socialReady`).
  */
-import { FEED, cleanText, decodeCursor, encodeCursor, rankFeed, type Candidate, type Cursor, type FeedTab } from '@/lib/feed';
+import { FEED, cleanText, decodeCursor, encodeCursor, momentIn, rankFeed, type Candidate, type Cursor, type FeedTab } from '@/lib/feed';
 import { FEED_ENABLED } from '@/lib/features';
 import { DEMO_AUDIO, parsePeaks } from '@/lib/demos';
 import { isLiveActivity, activityLine, ACTIVITIES, type ActivityKey } from '@/lib/activity';
@@ -25,6 +25,7 @@ import { postsReady } from './posts';
 import { attachablesOf, checkRef, resolveRefs, type Attachable, type FeedRef } from './feed-refs';
 export { checkRef, type Attachable, type FeedRef };
 import { revokedOwners } from './directory';
+import { momentsReady } from './schema';
 import { mediaUrl } from './profiles';
 import { notify } from './notify';
 import { track } from './track';
@@ -309,28 +310,37 @@ export async function setSave(env: Env, user: SessionUser, id: unknown, on: unkn
   return { saved: !!on };
 }
 
-export interface FeedComment { id: string; parent: string | null; body: string; at: number; by: FeedbackMember; mine: boolean; canRemove: boolean }
-type CommentRow = MemberRow & { id: string; user_id: string; parent_id: string | null; body: string; created_at: number };
+export interface FeedComment { id: string; parent: string | null; body: string; at: number; /** Where in the post's sound it points, in milliseconds. */ moment: number | null; by: FeedbackMember; mine: boolean; canRemove: boolean }
+type CommentRow = MemberRow & { id: string; user_id: string; parent_id: string | null; body: string; created_at: number; at_ms: number | null };
+
+/** How long the sound a post carries is, as this viewer may hear it; 0 when it has none. */
+async function soundOf(env: Env, viewer: SessionUser, postId: string): Promise<number> {
+  const v = await getPostView(env, viewer, postId);
+  return (v?.audio ?? v?.ref?.audio)?.ms ?? 0;
+}
 
 /** A post's comments, oldest first, replies in the same list under their parent's id. */
-export async function listComments(env: Env, viewer: SessionUser, postId: unknown, cursor?: unknown): Promise<{ comments: FeedComment[]; next: string | null }> {
+export async function listComments(env: Env, viewer: SessionUser, postId: unknown, cursor?: unknown): Promise<{ comments: FeedComment[]; next: string | null; /** Whether a comment here can point at a moment. */ timed: boolean }> {
   const db = env.DB;
   const p = await reachable(env, viewer, postId);
   const cur = decodeCursor(cursor) ?? { at: 0, id: '' };
-  const [{ results }, gone] = await Promise.all([
-    db.prepare(`SELECT c.id, c.user_id, c.parent_id, c.body, c.created_at, ${MEMBER_COLS} FROM post_comments c ${MEMBER_JOIN('c.user_id')}
+  const pinned = await momentsReady(db);
+  const [{ results }, gone, ms] = await Promise.all([
+    db.prepare(`SELECT c.id, c.user_id, c.parent_id, c.body, c.created_at, ${pinned ? 'c.at_ms' : 'NULL AS at_ms'}, ${MEMBER_COLS} FROM post_comments c ${MEMBER_JOIN('c.user_id')}
       WHERE c.post_id = ?2 AND c.status = 'visible' AND ${NOT_BLOCKED('c.user_id')} AND (c.created_at > ?3 OR (c.created_at = ?3 AND c.id > ?4))
       ORDER BY c.created_at, c.id LIMIT ${FEED.commentsPage + 1}`).bind(viewer.id, p.id, cur.at, cur.id).all<CommentRow>(),
     revokedOwners(env),
+    pinned ? soundOf(env, viewer, p.id) : 0,
   ]);
   const page = results.slice(0, FEED.commentsPage), last = page[page.length - 1];
   return {
-    comments: page.filter((r) => !gone.has(r.user_id)).map((r) => ({ id: r.id, parent: r.parent_id, body: r.body, at: r.created_at, by: member(r), mine: r.user_id === viewer.id, canRemove: r.user_id === viewer.id || p.user_id === viewer.id })),
+    comments: page.filter((r) => !gone.has(r.user_id)).map((r) => ({ id: r.id, parent: r.parent_id, body: r.body, at: r.created_at, moment: momentIn(r.at_ms, ms), by: member(r), mine: r.user_id === viewer.id, canRemove: r.user_id === viewer.id || p.user_id === viewer.id })),
     next: results.length > FEED.commentsPage && last ? encodeCursor({ at: last.created_at, id: last.id }) : null,
+    timed: ms > 0,
   };
 }
 
-export async function addComment(env: Env, user: SessionUser, postId: unknown, body: { body?: unknown; parent?: unknown }) {
+export async function addComment(env: Env, user: SessionUser, postId: unknown, body: { body?: unknown; parent?: unknown; moment?: unknown }) {
   const db = env.DB;
   const p = await reachable(env, user, postId);
   await actor(db, user);
@@ -344,11 +354,15 @@ export async function addComment(env: Env, user: SessionUser, postId: unknown, b
     if (!c || (c.user_id !== user.id && (await db.prepare('SELECT 1 FROM blocks WHERE (blocker_id = ?1 AND blocked_id = ?2) OR (blocker_id = ?2 AND blocked_id = ?1)').bind(user.id, c.user_id).first()))) throw new HttpError(404, 'That comment isn’t there any more.');
     parent = { id: c.parent_id ?? c.id, user_id: c.user_id };
   }
+  // A moment belongs to a comment of its own, on a post with a sound this member can hear. Anything else is a plain comment.
+  const moment = !parent && typeof body.moment === 'number' && (await momentsReady(db)) ? momentIn(body.moment, await soundOf(env, user, p.id)) : null;
   await limit(db, `comment:${user.id}`, 200, DAY);
   await limit(db, `comment:min:${user.id}`, 8, 60_000);
   const id = randomId(), at = now();
   await db.batch([
-    db.prepare('INSERT INTO post_comments (id, post_id, user_id, parent_id, body, created_at) VALUES (?, ?, ?, ?, ?, ?)').bind(id, p.id, user.id, parent?.id ?? null, words, at),
+    moment === null
+      ? db.prepare('INSERT INTO post_comments (id, post_id, user_id, parent_id, body, created_at) VALUES (?, ?, ?, ?, ?, ?)').bind(id, p.id, user.id, parent?.id ?? null, words, at)
+      : db.prepare('INSERT INTO post_comments (id, post_id, user_id, parent_id, body, created_at, at_ms) VALUES (?, ?, ?, NULL, ?, ?, ?)').bind(id, p.id, user.id, words, at, moment),
     COMMENTS(db, p.id),
   ]);
   const href = postHref(p.id);
@@ -357,7 +371,7 @@ export async function addComment(env: Env, user: SessionUser, postId: unknown, b
   if (parent && parent.user_id !== p.user_id) await notify(env, parent.user_id, 'post_reply', user.id, p.id, { href });
   const me = await db.prepare(`SELECT ${MEMBER_COLS} FROM profiles p WHERE p.owner_user_id = ? AND p.kind = 'musician' AND p.status = 'published'`).bind(user.id).first<MemberRow>();
   const n = await db.prepare('SELECT comment_count AS n FROM posts WHERE id = ?').bind(p.id).first<{ n: number }>();
-  const comment: FeedComment = { id, parent: parent?.id ?? null, body: words, at, by: member(me ?? { handle: null, display_name: null, photo_key: null, verification: null, place_id: null, location_visibility: null }), mine: true, canRemove: true };
+  const comment: FeedComment = { id, parent: parent?.id ?? null, body: words, at, moment, by: member(me ?? { handle: null, display_name: null, photo_key: null, verification: null, place_id: null, location_visibility: null }), mine: true, canRemove: true };
   return { comment, comments: Math.max(0, n?.n ?? 0) };
 }
 

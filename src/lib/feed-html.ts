@@ -20,7 +20,7 @@ export interface PostLike {
   liked: boolean; saved: boolean; reposted: boolean; mine: boolean; following: boolean;
 }
 export interface EntryLike { key: string; post: PostLike; via: Who | null; viaMine: boolean; why: string }
-export interface CommentLike { id: string; parent: string | null; body: string; at: number; by: Who; mine: boolean; canRemove: boolean }
+export interface CommentLike { id: string; parent: string | null; body: string; at: number; /** Where in the post's sound it points, in milliseconds. */ moment?: number | null; by: Who; mine: boolean; canRemove: boolean }
 
 const cssUrl = (u: string) => u.replace(/["\\()\s]/g, (c) => '%' + c.charCodeAt(0).toString(16));
 const SEAL = '<svg class="fp__seal" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="var(--verified, #2f7bf6)" d="M12 1.800l2.500 1.900 3.100-.300 1.200 2.900 2.900 1.200-.300 3.100 1.900 2.500-1.900 2.500.300 3.100-2.900 1.200-1.200 2.900-3.100-.300-2.500 1.900-2.500-1.900-3.100.300-1.200-2.900-2.900-1.200.300-3.100L.700 13.100l1.900-2.500-.300-3.100 2.900-1.200 1.200-2.900 3.100.300z"/><path fill="none" stroke="#fff" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" d="M7.800 12.400l2.900 2.900 5.600-6"/></svg><span class="sr-only">Opus Verified</span>';
@@ -50,7 +50,9 @@ export function bodyHtml(text: string): string {
   });
 }
 
-const WAVE_WIDE = 96, WAVE_NARROW = 40;
+/** How many strokes a feed draws, by the width of its panel; `WAVE_ALL` is every measurement there is, for a sound that was opened. */
+const WAVE_WIDE = 120, WAVE_NARROW = 48;
+export const WAVE_ALL = 160;
 /** `n` vertical strokes from measured peaks (0 to 100): each stroke is the loudest measurement in its slice, never an invented one. */
 export function strokes(peaks: number[], n: number): string {
   let d = '';
@@ -64,36 +66,38 @@ export function strokes(peaks: number[], n: number): string {
   return d;
 }
 
+export const waveHtml = (peaks: number[], n: number, size: 'w' | 'n' | 'x', cls = ''): string =>
+  `<svg class="fa__bars fa__bars--${size} ${cls}" viewBox="0 0 ${n * 4} 100" preserveAspectRatio="none" aria-hidden="true"><path d="${strokes(peaks, n)}"/></svg>`;
+
 /**
  * One sound that plays in place, the feed's signature object: its artwork, its name, one play control and the measured
  * waveform as the seek bar, on a quiet panel lit by the artwork's own colours. `link` makes the name a door (a shared
  * Sound); a post's own audio needs none.
  */
-export function audioHtml(a: Audio, o: { id: string; by: string; cover: string | null; href: string; sub?: string; link?: boolean }): string {
+export function audioHtml(a: Audio, o: { id: string; by: string; cover: string | null; href: string; sub?: string; link?: boolean; /** Opened: every measurement is drawn. */ full?: boolean }): string {
   const cover = o.cover || soundArtUrl('demo', o.id);
   const title = a.title || 'Audio';
   const art = `url(&quot;${esc(cssUrl(cover))}&quot;)`;
   // Fine strokes, evenly spaced, never so many that they close up: one set for a wide panel, a sparser one for a phone.
-  const wave = (n: number, cls: string) => `<svg class="fa__bars fa__bars--${n === WAVE_WIDE ? 'w' : 'n'} ${cls}" viewBox="0 0 ${n * 4} 100" preserveAspectRatio="none" aria-hidden="true"><path d="${strokes(a.peaks!, n)}"/></svg>`;
-  const bars = (cls: string) => a.peaks ? wave(WAVE_WIDE, cls) + wave(WAVE_NARROW, cls) : `<span class="fa__line ${cls}" aria-hidden="true"></span>`;
+  const bars = (cls: string) => a.peaks ? waveHtml(a.peaks, WAVE_WIDE, 'w', cls) + waveHtml(a.peaks, WAVE_NARROW, 'n', cls) + (o.full ? waveHtml(a.peaks, WAVE_ALL, 'x', cls) : '') : `<span class="fa__line ${cls}" aria-hidden="true"></span>`;
   const name = o.link ? `<a href="${esc(o.href)}"><b>${esc(title)}</b></a>` : `<b>${esc(title)}</b>`;
-  return `<div class="fa" data-audio data-state="idle" data-src="${esc(a.src)}" data-title="${esc(title)}" data-by="${esc(o.by)}" data-cover="${esc(cover)}" data-ms="${a.ms}" data-href="${esc(o.href)}" style="--fa-art:${art}">
+  return `<div class="fa" data-audio data-state="idle" data-src="${esc(a.src)}" data-title="${esc(title)}" data-by="${esc(o.by)}" data-cover="${esc(cover)}" data-ms="${a.ms}"${a.peaks ? ` data-peaks="${a.peaks.join(',')}"` : ''} data-href="${esc(o.href)}" style="--fa-art:${art}">
   <button class="fa__cover" type="button" data-fa-play tabindex="-1" aria-hidden="true" style="background-image:${art}"></button>
   <div class="fa__t">
     <div class="fa__title">${name}${o.sub ? `<span>${esc(o.sub)}</span>` : ''}</div>
     <div class="fa__row">
       <button class="fa__ctl" type="button" data-fa-play aria-label="Play ${esc(title)}">${FEED_ICON.play}</button>
       <div class="fa__wave" data-fa-seek role="slider" tabindex="0" aria-label="Position in ${esc(title)}" aria-valuemin="0" aria-valuemax="${Math.round(a.ms / 1000)}" aria-valuenow="0">${bars('')}<span class="fa__on" data-fa-on>${bars('fa__bars--on')}</span></div>
-      <span class="fa__time" data-fa-time>${clock(a.ms)}</span>
+      <span class="fa__time"><span class="fa__cur" data-fa-cur>0:00</span><span class="fa__tot">${clock(a.ms)}</span></span>
     </div>
   </div>
 </div>`;
 }
 
 /** The thing a post points at: playable when it carries audio, otherwise its cover and two lines. Any kind draws the same way. */
-function refHtml(p: PostLike): string {
+function refHtml(p: PostLike, full = false): string {
   const r = p.ref!;
-  if (r.audio) return audioHtml(r.audio, { id: p.id, by: r.sub, cover: r.cover, href: r.href, sub: r.sub, link: true });
+  if (r.audio) return audioHtml(r.audio, { id: p.id, by: r.sub, cover: r.cover, href: r.href, sub: r.sub, link: true, full });
   const art = r.cover ? `url(&quot;${esc(cssUrl(r.cover))}&quot;)` : '';
   return `<a class="fr" href="${esc(r.href)}"${art ? ` style="--fa-art:${art}"` : ''}>
   <span class="fr__cover${r.cover ? '' : ' st-blank'}"${art ? ` style="background-image:${art}"` : ''} aria-hidden="true"></span>
@@ -131,6 +135,23 @@ const videoHtml = (v: NonNullable<ReturnType<typeof postVideo>>) => `<div class=
 const act = (name: string, label: string, icon: string, n: number, on = false) =>
   `<button class="fp__act fp__act--${name}" type="button" data-act="${name}" aria-label="${label}"${name === 'comment' || name === 'share' ? '' : ` aria-pressed="${on}"`}>${icon}<span class="fp__n" data-n>${countLabel(n)}</span></button>`;
 
+/**
+ * Who made it and when: the one identity row of a post, wherever a post stands (Home, a profile, its own page, the opened
+ * post). Anything that is true of the person right now belongs on `.fp__meta`, here and nowhere else.
+ */
+export function identityHtml(p: PostLike, t: number, menu = ''): string {
+  const by = p.by;
+  const face = by.handle
+    ? `<a class="fp__face" href="${esc(profileHref(by))}" tabindex="-1" aria-hidden="true"${by.pid ? ` data-pid="${esc(by.pid)}"` : ''}>${facePic(by.photo, '', !!by.pid)}</a>`
+    : `<span class="fp__face" aria-hidden="true">${facePic(by.photo)}</span>`;
+  return `${face}
+  <header class="fp__head">
+    ${nameHtml(by, 'fp__name')}
+    <span class="fp__meta">${by.handle ? '@' + esc(by.handle) + ' · ' : ''}<a href="${esc(p.href)}" data-open title="${esc(new Date(p.at).toISOString())}">${shortAgo(p.at, t)}</a></span>
+    ${menu ? `<details class="fp__more"><summary class="icon-btn" aria-label="More">${FEED_ICON.more}</summary><div class="menu">${menu}</div></details>` : ''}
+  </header>`;
+}
+
 /** One post in a feed. */
 export function postHtml(e: EntryLike, t: number, o: { single?: boolean } = {}): string {
   const p = e.post, by = p.by;
@@ -140,44 +161,40 @@ export function postHtml(e: EntryLike, t: number, o: { single?: boolean } = {}):
     !p.mine ? `<button class="menu__row" type="button" data-report-kind="post" data-report-id="${esc(p.id)}" data-report-name="${esc(by.name)}’s post">Report</button>` : '',
     p.mine ? `<button class="menu__row menu__row--danger" type="button" data-act="delete">Delete post</button>` : '',
   ].join('');
-  const face = by.handle
-    ? `<a class="fp__face" href="${esc(profileHref(by))}" tabindex="-1" aria-hidden="true"${by.pid ? ` data-pid="${esc(by.pid)}"` : ''}>${facePic(by.photo, '', !!by.pid)}</a>`
-    : `<span class="fp__face" aria-hidden="true">${facePic(by.photo)}</span>`;
   const via = e.via ? `<p class="fp__via">${FEED_ICON.repost}<span>${e.viaMine ? 'You reposted' : esc(e.via.name) + ' reposted'}</span></p>`
     : p.activity ? `<p class="fp__via"><span>${esc(p.activity)}</span></p>` : '';
   const vid = p.pics.length || p.audio || p.ref ? null : postVideo(p.body);
-  const media = (p.pics.length ? picsHtml(p) : '') + (vid ? videoHtml(vid) : '') + (p.audio ? audioHtml(p.audio, { id: p.id, by: by.name, cover: null, href: p.href, sub: by.name }) : '') + (p.ref ? refHtml(p) : '');
+  const media = (p.pics.length ? picsHtml(p) : '') + (vid ? videoHtml(vid) : '') + (p.audio ? audioHtml(p.audio, { id: p.id, by: by.name, cover: null, href: p.href, sub: by.name, full: o.single }) : '') + (p.ref ? refHtml(p, o.single) : '');
   return `<article class="fp${o.single ? ' fp--single' : ''}" data-post="${esc(p.id)}" data-key="${esc(e.key)}" data-href="${esc(p.href)}"${p.mine ? ' data-mine' : ''}>
   ${via}
-  ${face}
-  <header class="fp__head">
-    ${nameHtml(by, 'fp__name')}
-    <span class="fp__meta">${by.handle ? '@' + esc(by.handle) + ' · ' : ''}<a href="${esc(p.href)}" title="${esc(new Date(p.at).toISOString())}">${shortAgo(p.at, t)}</a></span>
-    <details class="fp__more"><summary class="icon-btn" aria-label="More">${FEED_ICON.more}</summary><div class="menu">${menu}</div></details>
-  </header>
+  ${identityHtml(p, t, menu)}
   ${p.body ? `<div class="fp__body">${bodyHtml(p.body)}</div>` : ''}
   ${media ? `<div class="fp__media">${media}</div>` : ''}
   <div class="fp__acts">
+    ${act('like', p.liked ? 'Unlike' : 'Like', FEED_ICON.like, p.likes, p.liked)}
     ${act('comment', 'Comment', FEED_ICON.comment, p.comments)}
     ${p.mine ? `<span class="fp__act fp__act--repost" aria-hidden="true">${FEED_ICON.repost}<span class="fp__n">${countLabel(p.reposts)}</span></span>` : act('repost', p.reposted ? 'Undo repost' : 'Repost', FEED_ICON.repost, p.reposts, p.reposted)}
-    ${act('like', p.liked ? 'Unlike' : 'Like', FEED_ICON.like, p.likes, p.liked)}
-    ${act('save', p.saved ? 'Remove from saved' : 'Save', FEED_ICON.save, 0, p.saved)}
     ${act('share', 'Share', FEED_ICON.share, 0)}
+    ${act('save', p.saved ? 'Remove from saved' : 'Save', FEED_ICON.save, 0, p.saved)}
   </div>
 </article>`;
 }
 
 /** One comment. A reply carries its parent's id and is drawn indented under it. */
 export function commentHtml(c: CommentLike, t: number): string {
+  // What is offered here is only an offer: the server decides again who may take a comment down (removeComment).
+  const menu = (c.mine ? '' : `<button class="menu__row" type="button" data-report-kind="comment" data-report-id="${esc(c.id)}" data-report-name="${esc(c.by.name)}’s comment">Report</button>`)
+    + (c.canRemove ? '<button class="menu__row menu__row--danger" type="button" data-c-remove>Delete</button>' : '');
   return `<div class="fc${c.parent ? ' fc--reply' : ''}" data-c="${esc(c.id)}"${c.parent ? ` data-parent="${esc(c.parent)}"` : ''}>
   ${c.by.handle ? `<a class="fc__face" href="${esc(profileHref(c.by))}" tabindex="-1" aria-hidden="true">${facePic(c.by.photo)}</a>` : `<span class="fc__face" aria-hidden="true">${facePic(c.by.photo)}</span>`}
   <div class="fc__t">
     <div class="fc__head">${nameHtml(c.by, 'fc__name')}<span class="fc__meta">${shortAgo(c.at, t)}</span></div>
-    <div class="fc__body">${bodyHtml(c.body)}</div>
-    <div class="fc__acts"><button type="button" data-c-reply data-name="${esc(c.by.name)}">Reply</button>${c.canRemove ? '<button type="button" data-c-remove>Delete</button>' : ''}${c.mine ? '' : `<button type="button" data-report-kind="comment" data-report-id="${esc(c.id)}" data-report-name="${esc(c.by.name)}’s comment">Report</button>`}</div>
+    <div class="fc__body">${typeof c.moment === 'number' ? `<button class="fc__at" type="button" data-c-at="${c.moment}" aria-label="Play from ${clock(c.moment)}">${clock(c.moment)}</button> ` : ''}${bodyHtml(c.body)}</div>
+    <div class="fc__acts"><button type="button" data-c-reply data-name="${esc(c.by.name)}">Reply</button></div>
   </div>
+  ${menu ? `<details class="fp__more fc__more"><summary class="icon-btn" aria-label="More for ${esc(c.by.name)}’s comment">${FEED_ICON.more}</summary><div class="menu">${menu}</div></details>` : ''}
 </div>`;
 }
 
 /** Loading: the shape of two posts. */
-export const feedSkeleton = (n = 3) => Array.from({ length: n }, () => '<div class="fp fp--skel" aria-hidden="true"><span class="fp__face"><span class="person__pic skel"></span></span><div class="fp__head"><span class="skel fp__sk fp__sk--name"></span></div><div class="fp__body"><span class="skel fp__sk"></span><span class="skel fp__sk fp__sk--short"></span></div></div>').join('');
+export const feedSkeleton = (n = 3) => Array.from({ length: n }, () => '<div class="fp fp--skel" aria-hidden="true"><span class="fp__face"><span class="person__pic skel"></span></span><div class="fp__head"><span class="skel fp__sk fp__sk--name"></span><span class="skel fp__sk fp__sk--meta"></span></div><div class="fp__body"><span class="skel fp__sk"></span><span class="skel fp__sk fp__sk--short"></span></div></div>').join('');

@@ -585,6 +585,15 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - The sticky tabs stand at z-index 20 and the header's menus at 30; a new menu in the header goes at 30 too.
 - Checks: `scripts/qa-profiles/blueprint.mjs`, `blueprint-review.mjs`, `menus.mjs`. Chromium only.
 
+## Posts: the foundation kept, the opened post from B (Bogo 2026-12-31; PREVIEW ONLY until he approves; full detail `docs/post-viewer.md`)
+- His decision on the three directions: none is approved as a whole. "Preserve the existing production foundation and refine it"; no "automatically generated oversized headlines", "masonry Home feed" or "oversized motivational text tiles". From B he kept the opened-post viewer, the conversation beside it, the symmetrical waveform, and media apart from conversation. `/lab/posts` and `docs/post-directions.md` are reference only: do not bring A, B or C back whole.
+- **One identity row** (`identityHtml`, `feed-html.ts`): add to a name there and nowhere else. Content uses the full width; no picture column. Order: like, comment, repost, share, save.
+- **Opening is on purpose** (`post-viewer.ts`, 961px and up): the real article moves into the dialog and back, never a copy. Playing, scrubbing, turning pictures and answering never open it. Phones use the post's page, the comments sheet and the picture alone.
+- **Comments at a moment** in a post's sound: `post_comments.at_ms`, migration **0059**, hidden without it. A moment is attached only when pressed.
+- **Refined 2026-12-31** (his release brief, section 07): a comment shows Reply; Report and Delete are in its "···" and the server decides who may delete (its writer or the post's author). Comments closer than a picture's width are one picture with a count (`groupMoments`). Hover, focus or a tap shows the words; choosing one plays from that exact moment (`playFrom(el, { ms })`, never a part of the stored length). Elapsed left, total right. Phones: the comments sheet has two heights (`data-sheet-tall`, `rubber.ts`).
+- My choices, unconfirmed: what phones open; moments only on top-level comments; the dark stage in the light theme.
+- `.ln` and `.op` are taken by `motion.css` and the profile: never reuse a short class name without a search.
+
 ## Native integration (Bogo 2026-12-25; long-term roadmap, NOTHING BUILT; `docs/native-integration.md`)
 - Dynamic Island, Live Activities, widgets, push, calendar and deep links will read **one activity lifecycle** (requested, upcoming, active, ending, completed, canceled), derived from start, end, status and now, with one adapter per kind. Never a separate system per feature.
 - **Rule for new work now**: anything with a time has a start, an end where known, a zone, a status and a permanent address, announces itself through `notify()`, and appears in the calendar feed.
@@ -592,6 +601,7 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 
 # Part 2 — Reference and decision history
 
+- 2026-12-31 (8:12 PM CT): Bogo's refinement brief: none of the three post directions approved whole; the production feed and grid are refined and B's opened post, sidebar and waveform kept, with timed comments to explore. Built on a preview (Part 1, "Posts"). Migration 0059.
 - 2026-12-31 (8:47 PM CT): Bogo: `/sessions/new` must fit the window "like opening a native session lobby", and the Opus Native Experience becomes a permanent principle (Part 1). Built: the lobby and the open room fit every size checked; Where and Session settings are sheets; the settings line is a control above Start. My choices, unconfirmed: settings above the button, two tiles for where and when, other people's clocks only in the time picker, the portrait leaving In person on the smallest phones. Found on the way and fixed: on tablets the side bar folded to one icon while a Session ran.
 
 - 2026-12-26 (5:03 PM CT): Bogo: "The new profile direction is significantly better. Preserve this foundation and refine it further." Three numbers, no About, text posts designed, two ways to read Posts. Supersedes the four numbers and the About sheet. My choices, unconfirmed: one view button instead of a pair, carousels in Home too, old About facts kept in Edit profile, the linked Spotify artist as a plain icon without "Self-reported".

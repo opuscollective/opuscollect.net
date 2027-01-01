@@ -44,3 +44,12 @@ export function mediumsReady(db: D1Database): Promise<boolean> {
 
 /** `r.medium` in a query, or an empty one before migration 0054 is on the database. */
 export const mediumCol = async (db: D1Database) => ((await mediumsReady(db)) ? 'r.medium' : "'' AS medium");
+
+let moments: Promise<boolean> | null = null;
+/** Whether a comment can point at a moment in a post's sound (migration 0059). */
+export function momentsReady(db: D1Database): Promise<boolean> {
+  moments ??= db.prepare('PRAGMA table_info(post_comments)').all<{ name: string }>()
+    .then((r) => r.results.some((c) => c.name === 'at_ms')).catch(() => false);
+  void moments.then((ok) => { if (!ok) moments = null; });
+  return moments;
+}

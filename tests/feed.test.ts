@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FEED, cleanText, countLabel, decodeCursor, encodeCursor, isEmerging, rankFeed, scorePost, shortAgo, type Candidate } from '../src/lib/feed.ts';
+import { FEED, cleanText, countLabel, decodeCursor, encodeCursor, groupMoments, isEmerging, momentIn, rankFeed, scorePost, shortAgo, type Candidate } from '../src/lib/feed.ts';
 
 const T = Date.UTC(2026, 11, 21, 12);
 const DAY = 86_400_000;
@@ -87,4 +87,23 @@ test('comment text is plain', () => {
   assert.equal(cleanText('  hi\u0000 there\n\n\n\nok ', 500), 'hi there\n\nok');
   assert.equal(cleanText('x'.repeat(900), 500).length, 500);
   assert.equal(cleanText(5, 500), '');
+});
+
+test('a comment points only at a moment that is in the sound', () => {
+  assert.equal(momentIn(9200.4, 48_000), 9200);
+  assert.equal(momentIn(0, 48_000), 0);
+  for (const bad of [-1, 48_001, NaN, Infinity, '9200', null, undefined]) assert.equal(momentIn(bad, 48_000), null);
+  assert.equal(momentIn(0, 0), null);
+});
+
+test('comments that would cover each other on the waveform are one place, in order', () => {
+  const at = (...ms: number[]) => ms.map((m, i) => ({ id: 'c' + i, ms: m }));
+  // 100 seconds on 1000 pixels: 10 pixels a second, 28 pixels of room.
+  assert.deepEqual(groupMoments(at(50_000, 10_000, 12_000), 100_000, 1000, 28), [{ ms: 10_000, ids: ['c1', 'c2'] }, { ms: 50_000, ids: ['c0'] }]);
+  // Measured from the first, so a long run of them never becomes one.
+  assert.equal(groupMoments(at(0, 2000, 4000, 6000), 100_000, 1000, 28).length, 2);
+  // The same comments on a phone stand closer together.
+  assert.equal(groupMoments(at(10_000, 14_000), 100_000, 1000, 28).length, 2);
+  assert.equal(groupMoments(at(10_000, 14_000), 100_000, 340, 28).length, 1);
+  assert.deepEqual(groupMoments([], 100_000, 340, 28), []);
 });

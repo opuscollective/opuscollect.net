@@ -1,0 +1,127 @@
+/*
+ * A post, opened (docs/post-viewer.md; Bogo 2026-12-31: "The immersive opened-post viewer. The dedicated conversation
+ * sidebar. The symmetrical, detailed audio waveform. The separation between media and conversation."). Wide screens:
+ * the work on a dark stage in both themes, the conversation beside it on the page's own colour. The same arrangement
+ * serves a post's own address (.fpg--one). Behaviour: src/scripts/post-viewer.ts.
+ */
+dialog.pov { --pov-side: clamp(360px, 29vw, 440px); width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; padding: 0; border: 0; overflow: hidden; background: #09090b; color: var(--text); }
+dialog.pov::backdrop { background: transparent; }
+dialog.pov:focus-visible { outline: none; }
+.pov__in { width: 100%; height: 100%; }
+.pov-hold { visibility: hidden; }
+
+.fp.fp--open { display: grid; grid-template-columns: minmax(0, 1fr) var(--pov-side); grid-template-rows: minmax(0, 1fr); gap: 0; width: 100%; height: 100%; padding: 0; border: 0; cursor: default; }
+.fp.fp--open > * { grid-column: auto; grid-row: 1; margin: 0; }
+
+/* The stage. Everything on it reads as light on dark, whatever the page's theme. */
+.pov__stage { --text: #f5f5f6; --text-2: rgb(245 245 246 / .72); --text-3: rgb(245 245 246 / .56); --bg: #0b0b0d; --fill: rgb(255 255 255 / .08); position: relative; isolation: isolate; display: grid; place-items: center; min-width: 0; min-height: 0; padding: 44px 76px; color: var(--text); overflow: hidden; }
+.pov__stage::before { content: ''; position: absolute; z-index: -1; inset: 0; background: var(--light, none) center / cover no-repeat; opacity: .3; -webkit-mask: radial-gradient(90% 90% at 50% 42%, #000, transparent); mask: radial-gradient(90% 90% at 50% 42%, #000, transparent); }
+.is-closing .pov__stage::before { opacity: 0; transition: opacity var(--m-hover) var(--m-ease); }
+.pov__stage .fp__media { display: grid; place-items: center; width: 100%; height: 100%; min-height: 0; margin: 0; }
+/* Pictures stand whole, in the shape they had in the feed, as large as the stage allows. */
+.pov__stage .fp__pics { max-width: 100%; margin: 0; border-radius: 6px; }
+.pov__stage .fp__pics--1 .fp__pic { max-height: none; background: none; }
+.pov__stage .fp__pics--1 .fp__pic img { width: auto; height: auto; max-width: min(100%, calc(100vw - var(--pov-side) - 152px)); max-height: calc(100dvh - 88px); object-fit: contain; }
+.pov__stage .fp__car { width: min(100%, calc((100dvh - 88px) * var(--ar, 1))); margin: 0; border-radius: 6px; background: none; }
+.pov__stage .fp__cars img { object-fit: contain; }
+.pov__stage .fp__vid { width: min(100%, calc((100dvh - 88px) * 16 / 9)); } .pov__stage .fp__vid--tall { width: auto; } .pov__stage .fp__vid--tall .hl__frame { height: calc(100dvh - 88px); width: auto; max-width: 100%; }
+
+/* A sound, opened: its cover, its name, and every measurement of it. */
+:is(.pov__stage, .fpg--one) .fa { overflow: visible; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 26px; width: min(100%, 860px); padding: 0; border-radius: 0; background: none; }
+:is(.pov__stage, .fpg--one) :is(.fa, .fr)::before { content: none; }
+/* Opened, a sound has no panel: !important because the look's own sheet gives every .fa a pane and an edge. */
+:is(.pov__stage, .fpg--one) :is(.fa, .fr) { background: none !important; box-shadow: none !important; }
+:is(.pov__stage, .fpg--one) .fa__cover { width: min(340px, 40vh, 70vw); height: auto; aspect-ratio: 1; border-radius: 10px; box-shadow: 0 24px 70px rgb(0 0 0 / .34); }
+:is(.pov__stage, .fpg--one) .fa__t { width: 100%; gap: 22px; padding: 0; }
+:is(.pov__stage, .fpg--one) .fa__title { text-align: center; gap: 4px; }
+:is(.pov__stage, .fpg--one) .fa__title b { font-size: 22px; letter-spacing: -.02em; }
+:is(.pov__stage, .fpg--one) .fa__title span { font-size: 15px; }
+:is(.pov__stage, .fpg--one) .fa__row { grid-template: 'wave wave wave' auto 'marks marks marks' auto 'cur ctl tot' auto / minmax(0, 1fr) auto minmax(0, 1fr); gap: 0 16px; }
+:is(.pov__stage, .fpg--one) .fa__wave { grid-area: wave; height: clamp(84px, 15vh, 132px); }
+:is(.pov__stage, .fpg--one) .fa__ctl { grid-area: ctl; width: 56px; height: 56px; margin-top: 18px; }
+:is(.pov__stage, .fpg--one) .fa__ctl svg { width: 24px; height: 24px; }
+:is(.pov__stage, .fpg--one) .fa__time { display: contents; } :is(.pov__stage, .fpg--one) .fa__cur::after { content: none; }
+:is(.pov__stage, .fpg--one) :is(.fa__cur, .fa__tot) { grid-area: cur; display: inline; align-self: start; margin-top: 10px; font-size: 14px; text-align: left; } :is(.pov__stage, .fpg--one) .fa__tot { grid-area: tot; text-align: right; }
+:is(.pov__stage, .fpg--one) .fa__bars:is(.fa__bars--w, .fa__bars--n) { display: none; }
+:is(.pov__stage, .fpg--one) .fa__bars--x { display: block; }
+:is(.pov__stage, .fpg--one) .fa__bars path { stroke-width: 2; }
+/* A phone: 160 strokes would close up into a block, and the play control has to stand above the tab bar. */
+@media (max-width: 640px) {
+  .fpg--one .fa { gap: 18px; } .fpg--one .fa__t { gap: 14px; }
+  .fpg--one .fa__cover { width: min(56vw, 30vh); } .fpg--one .fa__wave { height: 76px; }
+  .fpg--one .fa__bars--x { display: none; } .fpg--one .fa__bars.fa__bars--w { display: block; } .fpg--one .fa__bars path { stroke-width: 1.4; }
+}
+/* Who said something, and where in the sound. */
+.fa__marks { grid-area: marks; position: relative; height: 24px; margin-top: 8px; } .fa__marks:empty { display: none; }
+.fa__mark { position: absolute; top: 0; width: 24px; height: 24px; margin-left: -12px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; transition: transform var(--m-control) var(--m-ease); }
+.fa__mark::before { content: ''; position: absolute; left: 50%; bottom: 100%; width: 1.5px; height: 8px; margin-left: -.75px; background: var(--text); opacity: .5; }
+.fa__mark .person__pic { display: block; width: 24px; height: 24px; border-radius: 50%; background-size: cover; background-position: center 25%; }
+.fa__mark[data-now] { z-index: 2; transform: scale(1.25); } .fa__mark[data-now]::before { opacity: 1; }
+.fa__mark:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+/* Several at one place: one picture, and how many. */
+.fa__many { position: absolute; top: -5px; left: 14px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--text); color: var(--bg); font-size: 11px; font-weight: 600; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; }
+@media (pointer: coarse) { .fa__mark::after { content: ''; position: absolute; inset: -6px -8px -14px; } }
+/* What was said there, at a glance. It rises from the picture, over the waveform, and never under the play control. */
+.fa__peek { position: absolute; z-index: 6; bottom: calc(100% + 10px); width: max-content; min-width: 180px; max-width: min(300px, 100%); max-height: 216px; padding: 6px; border-radius: 14px; overflow: hidden auto; overscroll-behavior: contain; background: #1b1b1f; color: #f5f5f6; box-shadow: 0 12px 36px rgb(0 0 0 / .4); animation: fa-peek var(--m-control) var(--m-ease); }
+@keyframes fa-peek { from { opacity: 0; transform: translateY(4px) scale(.97); } }
+.fa__marks:has(.fa__peek)::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: 12px; }
+.fa__said { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 0 10px; width: 100%; padding: 8px; border: 0; border-radius: 9px; background: none; color: inherit; font: inherit; font-size: 13px; line-height: 1.4; text-align: left; cursor: pointer; }
+.fa__said .person__pic { grid-row: 1 / span 2; width: 24px; height: 24px; border-radius: 50%; background-size: cover; background-position: center 25%; }
+.fa__who { overflow: hidden; font-weight: var(--fw-title); text-overflow: ellipsis; white-space: nowrap; } .fa__when { color: rgb(245 245 246 / .6); font-variant-numeric: tabular-nums; }
+.fa__words { grid-column: 2 / -1; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; color: rgb(245 245 246 / .82); }
+@media (hover: hover) { .fa__said:hover { background: rgb(255 255 255 / .08); } }
+@media (hover: hover) { .fa__mark:hover { z-index: 3; transform: scale(1.25); } }
+
+/* A shared release: the cover leads to its page. */
+:is(.pov__stage, .fpg--one) .fr { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 22px; width: min(100%, 560px); padding: 0; border-radius: 0; background: none; text-align: center; overflow: visible; }
+:is(.pov__stage, .fpg--one) .fr__cover { width: min(480px, 58vh, 100%); height: auto; aspect-ratio: 1; border-radius: 10px; box-shadow: 0 24px 70px rgb(0 0 0 / .34); }
+:is(.pov__stage, .fpg--one) .fr__t { max-width: 100%; gap: 4px; } :is(.pov__stage, .fpg--one) .fr__t b { font-size: 22px; letter-spacing: -.02em; } :is(.pov__stage, .fpg--one) .fr__t span { font-size: 15px; }
+
+/* The conversation: who, what they said, what was answered, and the field that stays in reach. */
+.pov__side { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-width: 0; min-height: 0; background: var(--bg); color: var(--text); }
+.pov__who { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 12px; padding: 18px 20px 14px 24px; }
+.pov__who .fp__face { grid-column: 1; grid-row: 1; } .pov__who .fp__head { grid-column: 2; }
+.pov__talk { min-height: 0; padding: 4px 24px 24px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.pov__say:not(:empty) { padding-bottom: 22px; } .pov__say .fp__body { margin: 0; cursor: auto; }
+.pov__side .fcs__list { gap: 20px; padding: 0 0 8px; } .pov__say:not(:empty) + .fcs__list:not(:empty) { padding-top: 22px; border-top: 1px solid var(--line-faint); }
+.pov__side .fcs__none { padding: 28px 0; } [data-comments][data-state='loading'] .fcs__none { visibility: hidden; }
+.pov__foot { padding: 4px 24px max(18px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line-faint); }
+.pov__foot .fp__acts { margin: 0 -10px 4px; }
+.pov__foot .fcs__form { padding: 0; border: 0; } .pov__foot .fcs__to { padding: 0 0 6px; }
+
+/* Words alone have no stage: they stand in the middle, with the conversation under them. */
+.fp.fp--words { grid-template-columns: minmax(0, 640px); place-content: center; justify-items: stretch; height: 100%; grid-template-rows: minmax(0, auto); padding: 40px 76px; }
+.fp--words .pov__side { background: var(--surface-raised); max-height: calc(100dvh - 80px); border-radius: var(--r-xl, 20px); overflow: hidden; }
+.fp--words .pov__say .fp__body { font-size: 18px; line-height: 1.5; }
+
+.pov__b { position: absolute; z-index: 5; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgb(255 255 255 / .1); color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color var(--m-hover) var(--m-ease), opacity var(--m-hover) var(--m-ease); }
+.pov__b svg { width: 20px; height: 20px; } .pov__b[hidden] { display: none; }
+.pov__b:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+.pov__x { top: 16px; left: 16px; }
+.pov__go { top: 50%; left: 16px; margin-top: -22px; } .pov__go[data-pov-go='1'] { left: auto; right: calc(var(--pov-side) + 16px); } .pov:has(.fp--words) .pov__go[data-pov-go='1'] { right: 16px; }
+.pov.is-closing .pov__b { opacity: 0; }
+@media (hover: hover) { .pov__b:hover { background: rgb(255 255 255 / .2); } }
+.pov .toasts { position: fixed; }
+
+/* A window made narrow with a post open: the same parts, one under the other. */
+@media (max-width: 960px) {
+  .fp.fp--open:not(.fp--words) { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 46%) minmax(0, 1fr); } .fp.fp--open:not(.fp--words) > .pov__side { grid-row: 2; }
+  .pov__stage { padding: 20px; } .pov__stage .fp__pics--1 .fp__pic img { max-width: calc(100vw - 40px); max-height: calc(46dvh - 40px); } .pov__stage .fp__car { width: min(100%, calc((46dvh - 40px) * var(--ar, 1))); }
+  .pov__stage .fa__cover { width: 16vh; } .pov__go { display: none; } .fp.fp--words { padding: 16px; }
+}
+
+/* ---------- a post's own address ---------- */
+.fpg--one .fa__cover { box-shadow: 0 16px 44px rgb(0 0 0 / .2); }
+.fpg--one .fa { width: 100%; padding: 8px 0 4px; }
+@media (min-width: 1100px) {
+  .pg.fpg--wide { max-width: 1160px; display: grid; grid-template-columns: minmax(0, 1fr) 380px; grid-template-rows: auto auto auto auto 1fr; gap: 0 48px; }
+  .fpg--wide > .fpg__top, .fpg--wide > h1 { grid-column: 1 / -1; }
+  .fpg--wide > .fpg__post, .fpg--wide .fp--single { display: contents; }
+  .fpg--wide .fp__media { grid-column: 1; grid-row: 2 / span 4; position: sticky; top: 24px; align-self: start; margin: 0; }
+  .fpg--wide .fp--single > :not(.fp__media, .fp__face) { grid-column: 2; }
+  .fpg--wide .fp--single > .fp__via { grid-row: 2; }
+  .fpg--wide .fp__head { grid-row: 2; padding-left: 52px; } .fpg--wide .fp--single > .fp__face { grid-column: 2; grid-row: 2; align-self: start; }
+  .fpg--wide .fp__via { display: none; }
+  .fpg--wide .fp__body { grid-row: 3; } .fpg--wide .fp__acts { grid-row: 4; }
+  .fpg--wide .fcs { grid-column: 2; grid-row: 5; align-self: start; }
+}

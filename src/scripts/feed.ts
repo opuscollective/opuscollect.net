@@ -10,7 +10,7 @@
 import { postGone } from '@/scripts/interact/profile-place';
 import { POSTS } from '@/lib/posts';
 import { glide } from '@/lib/motion';
-import { FEED } from '@/lib/feed';
+import { FEED, groupMoments } from '@/lib/feed';
 import { clock } from '@/lib/demos';
 import { confirmSheet } from './confirm-sheet';
 import { wish, type Wish } from '@/lib/interact';
@@ -19,11 +19,13 @@ import { draft } from './interact/drafts';
 import { sendBody } from './interact/busy';
 import { pop, turn } from './interact/small';
 import { viewer } from './interact/object';
+import { closePost, initTiles, openPost, roomy } from './post-viewer';
 
 interface Track { src: string; title: string; by: string; cover: string; href: string; ms: number }
 interface PlayerState { src: string; playing: boolean; loading: boolean; t: number; d: number; error: string }
 interface Player { play(t: Track): void; pause(): void; toggle(t?: Track): void; seek(f: number): void; close(): void; state(): PlayerState }
 type W = Window & { opusPlayer?: Player; opusToast?: (t: string, o?: { error?: boolean }) => void; __feedPlayerWired?: boolean };
+export const playing = () => w.opusPlayer?.state() ?? null;
 const w = window as W;
 const toast = (t: string, error = false) => w.opusToast?.(t, error ? { error: true } : undefined);
 
@@ -42,23 +44,39 @@ const closeMenus = (root: ParentNode) => root.querySelectorAll<HTMLDetailsElemen
 
 /* ---------- audio: every sound on the page mirrors the shell's player ---------- */
 const trackOf = (el: HTMLElement): Track => ({ src: new URL(el.dataset.src ?? '', location.href).pathname + new URL(el.dataset.src ?? '', location.href).search, title: el.dataset.title ?? '', by: el.dataset.by ?? '', cover: el.dataset.cover ?? '', href: el.dataset.href ?? '', ms: Number(el.dataset.ms) || 0 });
-function paintAudio(s: PlayerState) {
+export function paintAudio(s: PlayerState) {
   document.querySelectorAll<HTMLElement>('[data-audio]').forEach((el) => {
     const mine = !!s.src && trackOf(el).src === s.src;
     el.dataset.state = mine ? (s.playing ? 'playing' : s.loading ? 'loading' : 'paused') : 'idle';
-    const on = el.querySelector<HTMLElement>('[data-fa-on]'), time = el.querySelector<HTMLElement>('[data-fa-time]'), seek = el.querySelector<HTMLElement>('[data-fa-seek]');
+    const on = el.querySelector<HTMLElement>('[data-fa-on]'), time = el.querySelector<HTMLElement>('[data-fa-time]'), cur = el.querySelector<HTMLElement>('[data-fa-cur]'), seek = el.querySelector<HTMLElement>('[data-fa-seek]');
     const total = (Number(el.dataset.ms) || 0) / 1000;
     const f = mine && s.d ? Math.min(1, s.t / s.d) : 0;
     if (on) on.style.clipPath = `inset(0 ${(100 - f * 100).toFixed(2)}% 0 0)`;
+    if (cur) cur.textContent = clock((mine ? s.t : 0) * 1000);
     if (time) time.textContent = mine && (s.t > 0 || s.playing) ? clock(s.t * 1000) : clock(total * 1000);
     if (seek) { seek.setAttribute('aria-valuenow', String(Math.round(mine ? s.t : 0))); seek.setAttribute('aria-valuetext', clock((mine ? s.t : 0) * 1000) + ' of ' + clock(total * 1000)); }
     el.querySelector('.fa__ctl, [data-fa-ctl]')?.setAttribute('aria-label', (mine && s.playing ? 'Pause ' : 'Play ') + (el.dataset.title ?? ''));
   });
 }
+/**
+ * Plays a post's sound from a place in it: a part of the whole (0 to 1), or a moment in milliseconds, which is turned into a
+ * part by the length the player itself measured. One that has not started yet starts, and moves as soon as that is known.
+ */
+function playFrom(el: HTMLElement, to: number | { ms: number }) {
+  const p = w.opusPlayer; if (!p) return;
+  const part = (d: number) => (typeof to === 'number' ? to : Math.min(1, to.ms / 1000 / d));
+  const t = trackOf(el), s = p.state();
+  if (s.src === t.src && s.d) { p.seek(part(s.d)); if (!s.playing) p.play(t); return; }
+  const on = (e: Event) => { const n = (e as CustomEvent<PlayerState>).detail; if (n.src !== t.src) off(); else if (n.d) { off(); p.seek(part(n.d)); } };
+  const off = () => { removeEventListener('opus:player', on); clearTimeout(end); }, end = setTimeout(() => off(), 8000);
+  addEventListener('opus:player', on);
+  p.play(t);
+}
+type Talk = HTMLElement & { loadComments?: (post: string) => void; tick?: (s: PlayerState) => void };
 function wirePlayer() {
   if (w.__feedPlayerWired) return;
   w.__feedPlayerWired = true;
-  window.addEventListener('opus:player', (e) => paintAudio((e as CustomEvent<PlayerState>).detail));
+  window.addEventListener('opus:player', (e) => { const s = (e as CustomEvent<PlayerState>).detail; paintAudio(s); document.querySelectorAll<Talk>('[data-comments]').forEach((b) => b.tick?.(s)); });
   window.addEventListener('opus:going', keepPlace);
   window.addEventListener('opus:page', () => { shownAt = here(); });
   window.addEventListener('opus:put', (e) => { if ((e as CustomEvent<{ how: string }>).detail.how === 'pop') putBack(); });
@@ -129,14 +147,28 @@ function audioClick(t: HTMLElement, e: MouseEvent): boolean {
   const seek = t.closest<HTMLElement>('[data-fa-seek]');
   if (seek) {
     const r = seek.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)));
-    const tr = trackOf(el);
-    if (w.opusPlayer.state().src !== tr.src) w.opusPlayer.play(tr);
-    // A sound that has not started yet cannot be moved; it starts, then moves once it knows its length.
-    const go = () => w.opusPlayer!.seek(f);
-    if (w.opusPlayer.state().d) go(); else setTimeout(go, 400);
+    if (scrubbed) { scrubbed = false; return true; } // already taken there by the drag that ends in this click
+    const s = w.opusPlayer.state();
+    // A paused sound is only moved; one that is not the sound in hand starts there.
+    if (s.src === trackOf(el).src && s.d) w.opusPlayer.seek(f); else playFrom(el, f);
     return true;
   }
   return false;
+}
+/** The waveform follows a pointer that is held down and drawn along it, for the sound that is already in hand. */
+let scrubbed = false;
+function audioDrag(e: PointerEvent) {
+  const seek = (e.target as Element | null)?.closest?.<HTMLElement>('[data-fa-seek]'), el = seek?.closest<HTMLElement>('[data-audio]'), p = w.opusPlayer;
+  scrubbed = false;
+  if (!seek || !el || !p || e.button !== 0 || p.state().src !== trackOf(el).src || !p.state().d) return;
+  const x0 = e.clientX, life = new AbortController(), o = { signal: life.signal };
+  seek.addEventListener('pointermove', (m) => {
+    if (!scrubbed && Math.abs(m.clientX - x0) < 4) return;
+    if (!scrubbed) { scrubbed = true; try { seek.setPointerCapture(m.pointerId); } catch { /* gone */ } }
+    const r = seek.getBoundingClientRect(); p.seek(Math.max(0, Math.min(1, (m.clientX - r.left) / Math.max(1, r.width))));
+  }, o);
+  const end = () => { life.abort(); setTimeout(() => { scrubbed = false; }); };
+  addEventListener('pointerup', end, o); addEventListener('pointercancel', end, o);
 }
 function audioKey(e: KeyboardEvent) {
   const seek = (e.target as Element | null)?.closest?.<HTMLElement>('[data-fa-seek]');
@@ -153,7 +185,7 @@ function audioKey(e: KeyboardEvent) {
 }
 
 /* ---------- a picture, whole ---------- */
-function openPicture(src: string, from: HTMLElement) {
+export function openPicture(src: string, from: HTMLElement) {
   const d = document.createElement('dialog');
   d.className = 'fpv';
   d.innerHTML = '<img alt="" /><button class="fpv__x" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/></svg></button>';
@@ -220,7 +252,7 @@ export function follow(handle: string, on: boolean, done?: (on: boolean) => void
 }
 
 /* ---------- comments ---------- */
-interface CommentItem { id: string; parent: string | null; html: string }
+interface CommentItem { id: string; parent: string | null; moment: number | null; html: string }
 function place(list: HTMLElement, c: CommentItem) {
   const tpl = document.createElement('template');
   tpl.innerHTML = c.html.trim();
@@ -234,32 +266,122 @@ function place(list: HTMLElement, c: CommentItem) {
   list.append(node);
 }
 /** Wires one comments block (`[data-comments]`) to a post. Used by the sheet and by the post's own page. */
-function bindComments(box: HTMLElement) {
+export function bindComments(box: Talk) {
   if (box.dataset.bound) return;
   box.dataset.bound = '1';
   const list = box.querySelector<HTMLElement>('[data-c-list]')!, more = box.querySelector<HTMLButtonElement>('[data-c-more]')!;
   const form = box.querySelector<HTMLFormElement>('[data-c-form]')!, input = form.querySelector<HTMLTextAreaElement>('textarea')!, send = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
   const to = box.querySelector<HTMLElement>('[data-c-to]')!, toName = to.querySelector<HTMLElement>('[data-c-to-name]')!;
+  const pin = form.querySelector<HTMLButtonElement>('[data-c-pin]')!;
   let next: string | null = null, parent = '';
+  // A comment can point at a moment in the post's sound. The moment offered is the one being heard, and it holds still from
+  // the first letter typed: what someone is writing about has passed by the time they finish the sentence.
+  let timed = false, held: number | null = null, pinned = false;
+  const sound = () => document.querySelector<HTMLElement>(`article[data-post="${CSS.escape(id())}"] [data-audio]`);
+  const heard = (s = w.opusPlayer?.state()) => { const el = sound(); return el && s?.src && s.src === trackOf(el).src ? Math.round(s.t * 1000) : 0; };
+  const paintPin = (s?: PlayerState) => {
+    pin.hidden = !timed || !!parent || !sound() || (!pinned && !(held ?? heard(s))); // nothing heard yet = no moment to name
+    if (pin.hidden) return;
+    const t = clock(held ?? heard(s));
+    if (pin.textContent !== 'At ' + t) { pin.textContent = 'At ' + t; pin.setAttribute('aria-label', 'Pin this comment to ' + t); }
+    pin.setAttribute('aria-pressed', String(pinned));
+  };
+  const unpin = () => { pinned = false; held = null; paintPin(); };
+  /** Where comments point, under the waveform of the post that is open. A feed's own sounds stay as they are. */
+  const marks = () => {
+    const row = sound()?.closest('.pov, .fpg--one') ? sound()!.querySelector('.fa__row') : null;
+    return row ? row.querySelector<HTMLElement>('.fa__marks') ?? row.appendChild(Object.assign(document.createElement('div'), { className: 'fa__marks' })) : null;
+  };
+  /**
+   * Draws every pointed comment as its writer's picture under the waveform. Ones that would stand on each other are one
+   * picture with a count, and its preview holds them all. Read from the list each time, so the two never disagree.
+   */
+  let peek: HTMLElement | null = null, peekT = 0, seen = 0;
+  const hush = () => { clearTimeout(peekT); peek?.remove(); peek = null; };
+  const rowOf = (cid: string) => list.querySelector<HTMLElement>(`[data-c="${CSS.escape(cid)}"]`);
+  const go = (cid: string) => {
+    const row = rowOf(cid), el = sound(); if (!row || !el) return;
+    playFrom(el, { ms: Number(row.querySelector<HTMLElement>('[data-c-at]')?.dataset.cAt) || 0 });
+    // Beside the waveform the list goes to the comment; under it, the page stays where the waveform can be seen.
+    const scroller = row.closest<HTMLElement>('.pov__talk'); if (!scroller) return;
+    const a = row.getBoundingClientRect(), b = scroller.getBoundingClientRect();
+    scroller.scrollBy({ top: a.top - b.top - (b.height - a.height) / 2, behavior: glide() });
+    row.animate([{ backgroundColor: 'var(--fill-2)', boxShadow: '0 0 0 8px var(--fill-2)' }, { backgroundColor: 'transparent', boxShadow: '0 0 0 8px transparent' }], { duration: 1200, easing: 'ease-out' });
+  };
+  /** What was said there, over the waveform. The words are in the list for everyone; this is the same thing at a glance. */
+  const show = (b: HTMLElement, m: HTMLElement) => {
+    if (peek?.dataset.of === b.dataset.mark) { clearTimeout(peekT); return; }
+    hush();
+    peek = Object.assign(document.createElement('div'), { className: 'fa__peek' }); peek.dataset.of = b.dataset.mark; peek.setAttribute('aria-hidden', 'true');
+    for (const cid of b.dataset.mark!.split(' ')) {
+      const row = rowOf(cid); if (!row) continue;
+      const one = Object.assign(document.createElement('button'), { type: 'button', className: 'fa__said', tabIndex: -1 }), face = row.querySelector('.fc__face')?.firstElementChild?.cloneNode(true);
+      const words = row.querySelector('.fc__body')!.cloneNode(true) as HTMLElement; words.querySelector('.fc__at')?.remove();
+      const add = (cls: string, text: string) => one.append(Object.assign(document.createElement('span'), { className: cls, textContent: text }));
+      if (face) one.append(face);
+      add('fa__who', row.querySelector('.fc__name__n')?.textContent ?? ''); add('fa__when', clock(Number(row.querySelector<HTMLElement>('[data-c-at]')?.dataset.cAt))); add('fa__words', words.textContent?.trim() ?? '');
+      one.addEventListener('click', (e) => { e.stopPropagation(); go(cid); });
+      peek.append(one);
+    }
+    m.append(peek);
+    const half = peek.offsetWidth / 2, x = b.offsetLeft + b.offsetWidth / 2;
+    peek.style.left = Math.max(half, Math.min(m.clientWidth - half, x)) - half + 'px';
+    peek.style.transformOrigin = `${Math.max(0, Math.min(half * 2, x - Number.parseFloat(peek.style.left)))}px 100%`;
+  };
+  const later = () => { clearTimeout(peekT); peekT = window.setTimeout(hush, 140); };
+  const mark = () => {
+    const said = [...list.querySelectorAll<HTMLElement>('.fc [data-c-at]')].map((n) => ({ id: n.closest<HTMLElement>('[data-c]')!.dataset.c!, ms: Number(n.dataset.cAt) }));
+    const m = sound()?.querySelector('.fa__marks') || said.length ? marks() : null, ms = Number(sound()?.dataset.ms) || 0;
+    if (!m || !ms) return;
+    hush(); m.replaceChildren();
+    if (!said.length) return;
+    m.append(document.createElement('i')); // holds the row's height while it is measured
+    seen = m.clientWidth;
+    const room = matchMedia('(pointer: coarse)').matches ? 40 : 28;
+    for (const g of groupMoments(said, ms, seen, room)) {
+      const b = document.createElement('button'), names = g.ids.map((c) => rowOf(c)?.querySelector('.fc__name__n')?.textContent ?? 'Comment'), face = rowOf(g.ids[0]!)?.querySelector('.fc__face')?.firstElementChild?.cloneNode(true);
+      b.type = 'button'; b.className = 'fa__mark'; b.dataset.mark = g.ids.join(' '); b.dataset.at = String(g.ms); b.style.left = Math.min(100, (g.ms / ms) * 100) + '%';
+      b.setAttribute('aria-label', g.ids.length > 1 ? `${g.ids.length} comments from ${clock(g.ms)}` : `${names[0]} at ${clock(g.ms)}`);
+      if (face) b.append(face);
+      if (g.ids.length > 1) b.append(Object.assign(document.createElement('span'), { className: 'fa__many', textContent: g.ids.length > 9 ? '9+' : String(g.ids.length) }));
+      b.addEventListener('click', (e) => { e.stopPropagation(); show(b, m); go(g.ids[0]!); });
+      b.addEventListener('focus', () => { if (b.matches(':focus-visible')) show(b, m); }); b.addEventListener('blur', later);
+      m.append(b);
+    }
+    if (m.dataset.wired) return; m.dataset.wired = '1';
+    // A pointer that rests on a picture shows its words, and may move on to them. A finger shows them with the press, until it touches elsewhere.
+    m.addEventListener('pointerover', (e) => { if (e.pointerType !== 'mouse') return; const b = (e.target as Element).closest<HTMLElement>('.fa__mark'); if (b) show(b, m); else if ((e.target as Element).closest('.fa__peek')) clearTimeout(peekT); });
+    m.addEventListener('pointerout', (e) => { if (e.pointerType === 'mouse' && !(e.relatedTarget as Element | null)?.closest?.('.fa__mark, .fa__peek')) later(); });
+    const away = (e: Event) => { if (!m.isConnected) { document.removeEventListener('pointerdown', away, true); return; } if (!m.contains(e.target as Node)) hush(); };
+    document.addEventListener('pointerdown', away, true);
+    new ResizeObserver(() => { if (m.isConnected && m.clientWidth && Math.abs(m.clientWidth - seen) > 8) mark(); }).observe(m);
+  };
+  box.tick = (s) => {
+    if (!timed) return;
+    if (!pinned) paintPin(s);
+    const t = heard(s); sound()?.querySelectorAll<HTMLElement>('.fa__mark').forEach((m) => { const d = t - Number(m.dataset.at); m.toggleAttribute('data-now', s.playing && d >= 0 && d < 3500); });
+  };
+  pin.addEventListener('click', () => { held ??= heard(); pinned = !pinned; if (!pinned && !input.value.trim()) held = null; paintPin(); input.focus(); });
   const id = () => box.dataset.post ?? '', uid = () => box.closest<HTMLElement>('[data-uid]')?.dataset.uid ?? document.querySelector<HTMLElement>('#fd-comments')?.dataset.uid;
   const grow = () => { input.style.height = 'auto'; input.style.height = Math.min(140, input.scrollHeight) + 'px'; send.disabled = !input.value.trim(); };
   const kept = () => { input.value = draft.get(uid(), 'comment.' + id()); grow(); };
-  const setReply = (cid: string, name: string) => { parent = cid; to.hidden = !cid; toName.textContent = name; if (cid) input.focus(); };
+  const setReply = (cid: string, name: string) => { parent = cid; to.hidden = !cid; toName.textContent = name; if (cid) { pinned = false; input.focus(); } paintPin(); };
   const load = async (first: boolean) => {
     if (!id()) return;
     const post = id();
     try {
-      const r = await api<{ items: CommentItem[]; next: string | null }>(`/api/posts/${encodeURIComponent(post)}/comments${!first && next ? '?cursor=' + encodeURIComponent(next) : ''}`);
+      const r = await api<{ items: CommentItem[]; next: string | null; timed: boolean }>(`/api/posts/${encodeURIComponent(post)}/comments${!first && next ? '?cursor=' + encodeURIComponent(next) : ''}`);
       if (post !== id()) return; // the sheet moved on to another post
       if (first) list.innerHTML = '';
-      r.items.forEach((c) => place(list, c));
-      next = r.next; more.hidden = !next;
-    } catch (e) { toast((e as Error).message, true); }
+      timed = r.timed; paintPin();
+      r.items.forEach((c) => place(list, c)); mark();
+      next = r.next; more.hidden = !next; delete box.dataset.state;
+    } catch (e) { if (post === id()) delete box.dataset.state; toast((e as Error).message, true); }
   };
-  (box as HTMLElement & { loadComments?: (post: string) => void }).loadComments = (post: string) => { box.dataset.post = post; list.innerHTML = ''; next = null; more.hidden = true; setReply('', ''); kept(); void load(true); };
+  box.loadComments = (post: string) => { box.dataset.post = post; list.innerHTML = ''; timed = false; unpin(); box.dataset.state = 'loading'; next = null; more.hidden = true; setReply('', ''); kept(); void load(true); };
   more.addEventListener('click', () => void load(false));
   to.querySelector('button')?.addEventListener('click', () => setReply('', ''));
-  input.addEventListener('input', () => { grow(); draft.set(uid(), 'comment.' + id(), input.value); });
+  input.addEventListener('input', () => { if (!pinned) { held = input.value.trim() ? held ?? heard() : null; paintPin(); } grow(); draft.set(uid(), 'comment.' + id(), input.value); });
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); form.requestSubmit(); } });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -267,9 +389,9 @@ function bindComments(box: HTMLElement) {
     if (!body || send.dataset.busy) return;
     send.dataset.busy = '1';
     try {
-      const r = await api<CommentItem & { comments: number }>(`/api/posts/${encodeURIComponent(id())}/comments`, { json: { body, parent: parent || undefined } });
-      place(list, r);
-      draft.set(uid(), 'comment.' + id(), ''); input.value = ''; input.style.height = 'auto'; send.disabled = true; setReply('', '');
+      const r = await api<CommentItem & { comments: number }>(`/api/posts/${encodeURIComponent(id())}/comments`, { json: { body, parent: parent || undefined, moment: pinned && !parent ? held ?? undefined : undefined } });
+      place(list, r); mark();
+      draft.set(uid(), 'comment.' + id(), ''); input.value = ''; input.style.height = 'auto'; send.disabled = true; unpin(); setReply('', '');
       list.querySelector(`[data-c="${CSS.escape(r.id)}"]`)?.scrollIntoView({ block: 'nearest', behavior: glide() });
       document.querySelectorAll(`[data-post="${CSS.escape(id())}"] [data-act="comment"]`).forEach((b) => setCount(b, r.comments));
     } catch (err) { toast((err as Error).message, true); }
@@ -278,6 +400,9 @@ function bindComments(box: HTMLElement) {
   list.addEventListener('click', async (e) => {
     const t = e.target as HTMLElement, row = t.closest<HTMLElement>('[data-c]');
     if (!row) return;
+    const at = t.closest<HTMLElement>('[data-c-at]'), el = at && sound();
+    if (at) { if (el) playFrom(el, { ms: Number(at.dataset.cAt) }); return; }
+    if (t.closest('.menu__row')) row.querySelectorAll('details').forEach((m) => { m.open = false; });
     if (t.closest('[data-c-reply]')) { setReply(row.dataset.parent || row.dataset.c!, 'Replying to ' + (t.closest<HTMLElement>('[data-c-reply]')!.dataset.name ?? '')); return; }
     if (t.closest('[data-c-remove]')) {
       if (!(await confirmSheet({ title: 'Delete this comment?', text: 'Replies to it are removed with it.', yes: 'Delete' }))) return;
@@ -285,6 +410,7 @@ function bindComments(box: HTMLElement) {
         const r = await api<{ comments: number }>(`/api/posts/${encodeURIComponent(id())}/comments?c=${encodeURIComponent(row.dataset.c!)}`, { method: 'DELETE' });
         void leave([row, ...list.querySelectorAll<HTMLElement>(`[data-parent="${CSS.escape(row.dataset.c!)}"]`)]);
         document.querySelectorAll(`[data-post="${CSS.escape(id())}"] [data-act="comment"]`).forEach((b) => setCount(b, r.comments));
+        list.querySelectorAll(`[data-c="${CSS.escape(row.dataset.c!)}"] .fc__at`).forEach((n) => n.remove()); mark();
       } catch (err) { toast((err as Error).message, true); }
     }
   });
@@ -292,20 +418,33 @@ function bindComments(box: HTMLElement) {
 }
 
 /* ---------- a list of posts: answering them, and more as the end nears ---------- */
-function bindList(root: HTMLElement) {
+export function bindList(root: HTMLElement) {
   if (root.dataset.bound) return;
   root.dataset.bound = '1';
   root.addEventListener('keydown', audioKey);
+  root.addEventListener('pointerdown', audioDrag);
   root.addEventListener('click', async (e) => {
     const t = e.target as HTMLElement;
     if (audioClick(t, e)) return;
     const pic = t.closest<HTMLElement>('[data-pic]');
-    if (pic) { openPicture(pic.dataset.pic!, pic); return; }
+    const art = t.closest<HTMLElement>('article[data-post]');
+    // In a feed on a wide screen a post opens where it stands (post-viewer.ts). On its own page, in the viewer and on phones a picture opens alone.
+    const opens = !!art && !art.matches('.fp--single') && !art.closest('dialog');
+    if (pic) { if (opens && roomy()) openPost(art!); else openPicture(pic.dataset.pic!, pic); return; }
     const fbtn = t.closest<HTMLElement>('[data-follow]');
     if (fbtn) { follow(fbtn.dataset.handle!, fbtn.getAttribute('aria-pressed') !== 'true'); return; }
     const btn = t.closest<HTMLElement>('[data-act]');
-    const post = t.closest<HTMLElement>('[data-post]');
-    if (!btn || !post) { if (!t.closest('details.fp__more')) closeMenus(root); return; }
+    const post = art;
+    if (!btn || !post) {
+      const menus = !!root.querySelector('details.fp__more[open]');
+      if (!t.closest('details.fp__more')) closeMenus(root);
+      // The time, the words or the quiet space of a post opens it. A press that was putting a menu away, or choosing words, does only that.
+      const door = t.closest<HTMLAnchorElement>('a[data-open]');
+      if (!opens || menus || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || (!door && (t.closest('a, button, summary, details, input, iframe, [data-audio], .hl, .fp__acts') || String(getSelection() ?? '')))) return;
+      if (roomy()) { e.preventDefault(); openPost(art!); }
+      else if (!door && !(window as unknown as { opusGo?: (h: string) => boolean }).opusGo?.(art!.dataset.href!)) location.href = art!.dataset.href!;
+      return;
+    }
     const id = post.dataset.post!, href = post.dataset.href ?? '/p/' + id, act = btn.dataset.act;
     if (btn.dataset.busy) return;
     const pressed = btn.getAttribute('aria-pressed') === 'true';
@@ -322,6 +461,7 @@ function bindList(root: HTMLElement) {
       } else if (act === 'comment') {
         const inline = document.querySelector<HTMLElement>(`[data-comments][data-post="${CSS.escape(id)}"][data-auto] textarea`);
         if (inline) { inline.focus(); return; }
+        if (opens && roomy()) { openPost(post, { write: true }); return; }
         const sheet = document.querySelector<HTMLDialogElement>('#fd-comments');
         const box = sheet?.querySelector<HTMLElement & { loadComments?: (p: string) => void }>('[data-comments]');
         if (!sheet || !box) { location.href = href; return; }
@@ -341,7 +481,7 @@ function bindList(root: HTMLElement) {
         btn.dataset.busy = '1';
         await api(`/api/posts/${encodeURIComponent(id)}`, { method: 'DELETE' });
         if (post.classList.contains('fp--single')) { location.href = document.querySelector<HTMLAnchorElement>('.fpg__back')?.getAttribute('href') ?? '/account/world'; return; }
-        kept.clear(); postGone(id);
+        kept.clear(); postGone(id); await closePost();
         for (const x of document.querySelectorAll<HTMLElement>(`article[data-post="${CSS.escape(id)}"]`)) void leave([x]);
         document.querySelector(`[data-tiles="posts"] [data-key="${CSS.escape(id)}"]`)?.remove();
         toast('Post deleted');
@@ -565,6 +705,7 @@ function bindComposer(sheet: HTMLDialogElement) {
 export function initFeed(): void {
   wireCarousels();
   wirePlayer();
+  initTiles();
   document.querySelectorAll<HTMLElement>('[data-feed]').forEach((root) => { bindList(root); bindTabs(root); });
   document.querySelectorAll<HTMLElement>('[data-comments]').forEach(bindComments);
   const composer = document.querySelector<HTMLDialogElement>('#fd-new');

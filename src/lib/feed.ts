@@ -118,6 +118,24 @@ export function shortAgo(at: number, t: number): string {
 /** A count as it is shown: nothing at zero, "1.2K" past a thousand. */
 export const countLabel = (n: number): string => (n <= 0 ? '' : n < 1000 ? String(n) : n < 10_000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'K' : n < 1_000_000 ? Math.round(n / 1000) + 'K' : (n / 1_000_000).toFixed(1).replace(/\.0$/, '') + 'M');
 
+/** A moment a comment points at, kept inside the sound (whole milliseconds); null when it points nowhere real. */
+export function momentIn(v: unknown, soundMs: number): number | null {
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= soundMs && soundMs > 0 ? Math.round(v) : null;
+}
+
 /** Comment text: plain, line breaks kept, control characters dropped. */
 export const cleanText = (v: unknown, max: number): string =>
   (typeof v === 'string' ? v : '').slice(0, max * 2).replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
+
+/**
+ * Comments that point into a sound, as places under its waveform. Two that would stand closer than `room` pixels on a
+ * waveform `width` pixels wide are one place, at the earliest of them, so no picture ever covers another.
+ */
+export function groupMoments(said: { id: string; ms: number }[], length: number, width: number, room: number): { ms: number; ids: string[] }[] {
+  const out: { ms: number; ids: string[] }[] = [], x = (ms: number) => (length > 0 ? (Math.min(ms, length) / length) * width : 0);
+  for (const s of [...said].sort((a, b) => a.ms - b.ms)) {
+    const last = out[out.length - 1];
+    if (last && x(s.ms) - x(last.ms) < room) last.ids.push(s.id); else out.push({ ms: s.ms, ids: [s.id] });
+  }
+  return out;
+}

@@ -114,20 +114,16 @@ html .pft__on[style*='--d']:not(.is-settling) { transition: none; } html .pft__o
 .pt__f b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 550; } .pt__f small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; opacity: .8; }
 .pt__w { display: block; width: 100%; height: 30px; margin-bottom: 6px; } .pt__w path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; vector-effect: non-scaling-stroke; } .pt__w--flat { height: 1px; background: currentColor; opacity: .5; }
 /* A post that is only words is set as words. */
-/* Words alone, on near-black in both themes, with one soft light that falls differently on each post. The type is sized
-   by the tile it stands in, from how much there is to say (src/lib/say-tile.ts): a short thought stands large at the
-   foot, a long one reads from the top and dissolves into the edge instead of being cut. */
+/* Words alone, on near-black in both themes, with one soft light. They are read, not displayed (Bogo 2026-12-31: "No
+   oversized motivational text tiles"): every tile starts at the top, in nearly one size, and a short thought is only a
+   little larger than a long one. What does not fit dissolves into the edge instead of being cut. */
 .pt--say .pt__p { container-type: inline-size; background: radial-gradient(130% 95% at var(--lx, 18%) var(--ly, 0%), rgb(255 255 255 / .115), rgb(255 255 255 / .03) 46%, transparent 72%), linear-gradient(#161618, #0f0f11); color: #f4f4f4; }
 .pt--l1 { --lx: 88%; --ly: 8%; } .pt--l2 { --lx: 50%; --ly: 104%; } .pt--l3 { --lx: 4%; --ly: 62%; } .pt--l4 { --lx: 98%; --ly: 78%; }
-.pt__say { --p: clamp(11px, 7.5cqw, 26px); position: absolute; inset: var(--p) var(--p) 0; display: flex; align-items: flex-end; overflow: hidden; padding-bottom: var(--p); font-weight: 500; line-height: 1.16; letter-spacing: -.024em; overflow-wrap: anywhere; text-wrap: pretty; white-space: pre-line; }
-.pt__say > span { min-width: 0; }
-.pt__say[data-n='xl'] { font-size: clamp(20px, 6px + 11cqw, 40px); line-height: 1.06; letter-spacing: -.034em; }
-.pt__say[data-n='l'] { font-size: clamp(16px, 5px + 8.4cqw, 31px); line-height: 1.12; letter-spacing: -.028em; }
-.pt__say[data-n='m'] { font-size: clamp(14px, 8px + 4.7cqw, 23px); line-height: 1.24; letter-spacing: -.02em; }
-.pt__say:is([data-n='s'], [data-n='xs']) { align-items: flex-start; padding-bottom: 0; font-weight: 450; line-height: 1.38; letter-spacing: -.012em; -webkit-mask: linear-gradient(#000 calc(100% - 3.4em), transparent calc(100% - .5em)); mask: linear-gradient(#000 calc(100% - 3.4em), transparent calc(100% - .5em)); }
-.pt__say[data-n='s'] { font-size: clamp(13px, 9.5px + 2.9cqw, 18.5px); } .pt__say[data-n='xs'] { font-size: clamp(13px, 10.5px + 1.9cqw, 16.5px); }
-.pt__say b { display: block; margin-bottom: .5em; font-size: 1.16em; font-weight: 600; line-height: 1.2; letter-spacing: -.02em; } .pt__say:has(b) { color: rgb(244 244 244 / .78); } .pt__say b { color: #f4f4f4; }
-.pt__p:has(.pt__m) > .pt__say:is([data-n='s'], [data-n='xs']) { top: calc(var(--p) + 18px); }
+.pt__say { --p: clamp(11px, 7.5cqw, 24px); position: absolute; inset: var(--p) var(--p) 0; overflow: hidden; font-weight: 450; line-height: 1.36; letter-spacing: -.012em; overflow-wrap: anywhere; text-wrap: pretty; white-space: pre-line; -webkit-mask: linear-gradient(#000 calc(100% - 3.4em), transparent calc(100% - .5em)); mask: linear-gradient(#000 calc(100% - 3.4em), transparent calc(100% - .5em)); }
+.pt__say:is([data-n='xl'], [data-n='l']) { font-size: clamp(15px, 8.5px + 4.2cqw, 22px); font-weight: 500; line-height: 1.28; letter-spacing: -.018em; }
+.pt__say[data-n='m'] { font-size: clamp(14px, 9px + 3.6cqw, 19px); } .pt__say[data-n='s'] { font-size: clamp(13px, 9.5px + 2.6cqw, 17px); } .pt__say[data-n='xs'] { font-size: clamp(13px, 10.5px + 1.7cqw, 16px); }
+.pt__say b { display: block; margin-bottom: .4em; font-weight: 600; } .pt__say:has(b) { color: rgb(244 244 244 / .78); } .pt__say b { color: #f4f4f4; }
+.pt__p:has(.pt__m) > .pt__say { top: calc(var(--p) + 18px); }
 .pt__say--t { font-size: clamp(14px, 6px + 6cqw, 24px); }
 .pt__o { position: absolute; z-index: 3; inset: 0; display: flex; align-items: center; justify-content: center; gap: 22px; background: rgb(0 0 0 / .46); color: #fff; font-size: 15px; font-weight: 600; opacity: 0; transition: opacity var(--m-hover) var(--m-ease); }
 .pt__o span { display: inline-flex; align-items: center; gap: 7px; } .pt__o svg { width: 20px; height: 20px; }

@@ -15,7 +15,14 @@ function place(d: HTMLDetailsElement, m: HTMLElement) {
   const b = d.querySelector('summary')!.getBoundingClientRect(), r = m.getBoundingClientRect();
   const bar = document.querySelector<HTMLElement>('#app-rail');
   const foot = bar && innerWidth <= 640 ? Math.max(0, innerHeight - bar.getBoundingClientRect().top) : 0;
-  const up = sideFor({ top: b.top, bottom: b.bottom, h: m.offsetHeight, viewTop: 56, viewBottom: innerHeight - foot }) === 'up';
+  // Inside a list that scrolls on its own, the room is the list's, less whatever stands on its foot.
+  let top = 56, bottom = innerHeight - foot;
+  for (let e = d.parentElement; e; e = e.parentElement) {
+    if (e.scrollHeight <= e.clientHeight || !/auto|scroll/.test(getComputedStyle(e).overflowY) || e === document.documentElement || e === document.body) continue;
+    const s = e.getBoundingClientRect(), pinned = [...e.querySelectorAll('[data-sheet-foot]')].map((n) => n.getBoundingClientRect()).filter((n) => n.height);
+    top = Math.max(s.top, 0); bottom = Math.min(bottom, s.bottom, ...pinned.map((n) => n.top)); break;
+  }
+  const up = sideFor({ top: b.top, bottom: b.bottom, h: m.offsetHeight, viewTop: top, viewBottom: bottom }) === 'up';
   m.classList.toggle('is-up', up);
   // The corner nearest the button is where it grows from.
   const x = Math.max(0, Math.min(m.offsetWidth, b.left + b.width / 2 - r.left));
