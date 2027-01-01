@@ -1,7 +1,7 @@
 /** The landmark in a browser. LOCAL ONLY: node scripts/qa-collective/landmark.mjs <storage-state.json> (server on 8787, fixtures seeded). */
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(new URL('../qa-profiles/login.mjs', import.meta.url))('playwright');
-const B = 'http://localhost:8787', state = process.argv[2];
+const B = process.env.BASE || 'http://localhost:8787', state = process.argv[2];
 const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
 let pass = 0, fail = 0; const ok = (c, w) => { if (c) pass++; else { fail++; console.log('FAIL', w); } };
 const open = async (o = {}) => { const c = await b.newContext({ viewport: { width: 1440, height: 900 }, storageState: state, ...o }); const p = await c.newPage(); p.on('pageerror', (e) => ok(false, 'page error ' + e.message)); return p; };

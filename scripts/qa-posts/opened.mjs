@@ -50,10 +50,10 @@ await Promise.all([
     const order1 = await a.evaluate((n) => [...n.children].map((c) => c.className).join('|')); ok(order1 === await p.evaluate((h) => { const d = document.createElement('div'); d.innerHTML = h; return [...d.children].map((c) => c.className).join('|'); }, html0), 'put back in order', order1);
     ok(!(await a.locator('.fa__marks, .fa__bars--x').count()), 'nothing of the viewer left behind'); ok(await p.evaluate(() => opusPlayer.state().playing), 'plays on after closing');
     // carousel: place is kept both ways
-    const car = p.locator('[data-feed-list] .fp__car').first(); await car.scrollIntoViewIfNeeded(); await car.hover(); await car.locator('[data-car-go="1"]').click(); await p.waitForTimeout(600);
-    await car.locator('.fp__pic').nth(1).click(); await settle(p); ok(await p.locator('dialog.pov [data-car-n]').textContent() === '2/2', 'opens at the same picture'); await shot(p, 'pictures-dark');
-    await p.keyboard.press('ArrowLeft'); await p.waitForTimeout(500); ok(await p.locator('dialog.pov [data-car-n]').textContent() === '1/2', 'arrow turns it');
-    await p.keyboard.press('Escape'); await settle(p); ok(!(await open(p)) && await car.locator('[data-car-n]').textContent() === '1/2', 'returns at the picture it was on');
+    const car = p.locator('[data-feed-list] .fp__car').first(); await car.scrollIntoViewIfNeeded(); const many = await car.locator('.fp__pic').count(); await car.hover(); await car.locator('[data-car-go="1"]').click(); await p.waitForTimeout(600);
+    await car.locator('.fp__pic').nth(1).click(); await settle(p); ok(await p.locator('dialog.pov [data-car-n]').textContent() === '2/' + many, 'opens at the same picture'); await shot(p, 'pictures-dark');
+    await p.keyboard.press('ArrowLeft'); await p.waitForTimeout(500); ok(await p.locator('dialog.pov [data-car-n]').textContent() === '1/' + many, 'arrow turns it');
+    await p.keyboard.press('Escape'); await settle(p); ok(!(await open(p)) && await car.locator('[data-car-n]').textContent() === '1/' + many, 'returns at the picture it was on');
     ok(p.url().endsWith('/account/world'), 'address restored after Escape', p.url());
     // comment button opens with the field ready; a link inside leads on without stopping the sound
     const words = p.locator('[data-feed-list] article:not(:has(.fp__media))').first(); await words.scrollIntoViewIfNeeded(); await words.locator('.fp__act--comment').click(); await settle(p);

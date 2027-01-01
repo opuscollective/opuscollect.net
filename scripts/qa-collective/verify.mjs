@@ -5,7 +5,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-const B = 'http://localhost:8787', root = new URL('../..', import.meta.url).pathname;
+const B = process.env.BASE || 'http://localhost:8787', root = new URL('../..', import.meta.url).pathname;
 const state = JSON.parse(fs.readFileSync(process.argv[2]));
 const cookie = state.cookies.map((c) => c.name + '=' + c.value).join('; ');
 const sql = (q) => JSON.parse(execFileSync('npx', ['wrangler', 'd1', 'execute', 'opus-db', '--local', '--json', '--command', q], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })).at(-1).results;
@@ -26,7 +26,7 @@ ok(/private/.test(r0.headers.get('cache-control')) && /no-store/.test(r0.headers
 ok(Object.keys(f0).sort().join() === 'birmingham,countries,live,members,online' && Object.values(f0).every(Number.isInteger), 'only counts: ' + JSON.stringify(f0));
 
 const shown = (await (await go('/api/world')).json()).stats;
-if (!fs.readFileSync(root + '.dev.vars', 'utf8').includes('SHOW_SAMPLE_DATA="1"')) {
+if (!/SHOW_SAMPLE_DATA="?1/.test(fs.readFileSync(root + '.dev.vars', 'utf8'))) {
   // World leaves out whoever is blocked either way, in its list and its number alike; /collective says one number to everybody.
   const pop = await (await go('/api/population')).json();
   ok(pop.world === shown.musicians, 'World says as many as it lists: ' + pop.world + ' / ' + shown.musicians);

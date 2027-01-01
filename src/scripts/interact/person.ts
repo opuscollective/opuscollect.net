@@ -6,8 +6,8 @@ import { dur, motion } from '@/lib/motion';
 import { arriveFrom, onScreen, spot, type Spot } from './object';
 
 const FACE = '.ptr__pic, .person__pic, .on-p__pic, .ms-pic, .fp__av, .wt__pic, img';
-const PORTRAIT = '.pf-hd__av:not(.st-blank)';
-const faceIn = (a: Element) => { const f = a.matches(FACE) ? a : a.querySelector(FACE); return f instanceof HTMLElement && !f.matches('.st-blank, .skel') ? f : null; };
+const PORTRAIT = '.pf-hd__av:not(.st-blank:not([data-i]))'; // initials travel like a photograph does; the bare mark does not
+const faceIn = (a: Element) => { const f = a.matches(FACE) ? a : a.querySelector(FACE); return f instanceof HTMLElement && !f.matches('.st-blank:not([data-i]), .skel') ? f : null; };
 /** Two pictures of one shape can be one picture on its way: a person is a circle on both pages. */
 const alike = (a: Spot, b: Spot) => Math.abs(a.w / a.h - b.w / b.h) < 0.05;
 
