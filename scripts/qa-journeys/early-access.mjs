@@ -27,10 +27,12 @@ await step('account made, code asked for', me, async () => { await me.fill('[dat
 await step('a wrong code is refused in words', me, async () => { await vis(me, '.otp input').fill('000000'); await vis(me, '.otp.is-bad, [data-cc-msg]:has-text("code")').waitFor(); });
 await step('the right code goes on to setup', me, async () => { await vis(me, '.otp input').fill(code); await me.waitForURL(/\/start/); });
 await step('setup: photo, name, role, city', me, async () => {
-  await me.setInputFiles('[data-photo]', '/tmp/qa-img/cover-01.jpg'); await vis(me, '[data-done]').click(); await vis(me, '[data-photo-status]:has-text("Looks good")').waitFor();
-  await me.fill('input[name=displayName]', NAME); await vis(me, 'label.chip:has-text("Producer")').click(); await me.fill('[data-cf-text]', 'Birmingham'); await vis(me, '[data-cf-list] li').click(); await shot(me, 'setup'); await vis(me, '[data-basics] [data-go]').click();
-  await me.waitForURL((u) => /\/start$|works\/spotify/.test(u.href), { timeout: 15000 }); if (/spotify/.test(me.url())) { await shot(me, 'releases'); await vis(me, 'text=Do it later').click(); }
-  await vis(me, '[data-live]').waitFor(); await me.waitForTimeout(1800); await shot(me, 'live'); handle = (await me.textContent('.st__live-u')).split('/').pop().trim(); return handle;
+  await me.setInputFiles('[data-photo]', '/tmp/qa-img/cover-01.jpg'); await me.waitForTimeout(600); const done = vis(me, 'dialog[open] [data-done], [data-done]'); if (await done.count()) await done.click();
+  await me.fill('[name=displayName]', NAME); await me.waitForTimeout(900); handle = await me.inputValue('[name=handle]'); await shot(me, 'who'); await vis(me, '[data-s=who] [type=submit]').click();
+  await vis(me, '[data-s=what] [data-role=producer]').click(); await shot(me, 'what'); await vis(me, '[data-s=what] [type=submit]').click();
+  await vis(me, '[data-search]').click(); await me.fill('[data-cf-text]', 'Birmingham'); await vis(me, '.cf__list li').click(); await shot(me, 'where'); await vis(me, '[data-s=where] [type=submit]').click();
+  await vis(me, '[data-s=city] [data-to-world]').waitFor(); await me.waitForTimeout(2200); await shot(me, 'city'); await vis(me, '[data-to-world]').click(); await vis(me, '[data-enter]').waitFor(); await me.waitForTimeout(2600); await shot(me, 'welcome');
+  await vis(me, '[data-enter]').click(); await me.waitForURL('**/account/world'); return handle;
 });
 await step('Home opens for a brand-new member', me, async () => { await me.goto(BASE + '/account/world'); await me.waitForTimeout(1500); await shot(me, 'home-new'); await hints(me); return !/undefined|NaN/.test(await me.innerText('main')); });
 await step('own profile is live', me, async () => { await me.goto(BASE + '/' + handle); await shot(me, 'own-profile'); const t = await me.innerText('main'); return t.includes(NAME) && /Birmingham/.test(t); });
