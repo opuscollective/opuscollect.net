@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { atStreets, whoIsHere } from '../src/lib/world-geo.ts';
+import type { Listing } from '../src/types/directory.ts';
 import { AERIALS, DOCK_ZOOM, aerialAt, arrival, finest, handStops, handover, hasTile, lookPaint, picturePaint, readLook, tileAt, type EarthIndex } from '../src/lib/world-looks.ts';
 import type { MapPalette } from '../src/lib/map-vector.ts';
 
@@ -33,4 +35,12 @@ test('after the handover the street map is itself again', () => assert.deepEqual
 test('the camera arrives above the point where people leave the map, and flat when asked', () => {
   for (const look of ['opus', 'satellite', 'standard'] as const) assert.ok(arrival({ look, labels: false, tilt: true }, false).zoom < DOCK_ZOOM);
   assert.equal(arrival({ look: 'opus', labels: false, tilt: false }, false).pitch, 0);
+});
+
+test('close to the streets only a public exact point stays: a city-level studio is never stood on a corner', () => {
+  const at = (id: string, kind: 'musician' | 'studio', precision: 'exact' | 'approximate') => ({ id, kind, name: id, location: { city: 'Atlanta', country: 'US', lat: 33.749, lng: -84.388, precision } }) as unknown as Listing;
+  const { stays, away } = atStreets([at('p', 'musician', 'approximate'), at('odd', 'musician', 'exact'), at('s', 'studio', 'approximate'), at('open', 'studio', 'exact')]);
+  assert.deepEqual(stays.flatMap((a) => a.ids), ['open']);
+  assert.equal(away.length, 1); assert.deepEqual(away[0]!.ids.sort(), ['odd', 'p', 's']);
+  assert.equal(whoIsHere(9, 1), '9 creatives · 1 studio'); assert.equal(whoIsHere(0, 2), '2 studios'); assert.equal(whoIsHere(1, 0), '1 creative');
 });

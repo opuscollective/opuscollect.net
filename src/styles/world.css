@@ -39,6 +39,7 @@
 .world .maplibregl-ctrl-attrib { background: var(--glass) !important; color: var(--text-2); font-size: 10px; }
 .world .maplibregl-ctrl-attrib :is(a, .maplibregl-ctrl-attrib-inner) { color: var(--text-2); }
 .world .maplibregl-ctrl-attrib-button { filter: invert(1); }
+:root[data-theme='light'] .world .maplibregl-ctrl-attrib-button { filter: none; }
 
 /* ---------- Markers ---------- */
 .wm { display: grid; place-items: center; padding: 0; border: 0; background: none; cursor: pointer; }

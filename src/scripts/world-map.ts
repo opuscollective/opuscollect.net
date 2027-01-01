@@ -25,7 +25,7 @@ import { DOCK_ZOOM, type LookState } from '@/lib/world-looks';
 import { NAME, vectorLayers, type MapPalette } from '@/lib/map-vector';
 import { mountGround } from './world-ground';
 import { mountLandmark, type LandmarkOpts } from './world-landmark';
-import { aggregate, levelForZoom, type Aggregate, type GeoLevel } from '@/lib/world-geo';
+import { aggregate, atStreets, levelForZoom, whoIsHere, type Aggregate, type GeoLevel } from '@/lib/world-geo';
 
 const OFM = 'https://tiles.openfreemap.org';
 
@@ -251,12 +251,12 @@ export async function mountWorldMap(
   let data = initial;
   let level: GeoLevel = levelForZoom(map.getZoom());
   const groups = new Map<string, Aggregate>();
-  /** At street level a city's people leave the map: their point is the city's, and a picture standing on a street would read as an address. */
+  /** At street level whoever is known by their city alone leaves the map (`atStreets`): a mark on a street would read as an address. */
   let docked = !!opts.cinema && map.getZoom() >= DOCK_ZOOM, away: Aggregate[] = [];
   function toGeo(): GeoJSON.FeatureCollection {
     groups.clear();
-    const all = aggregate(data, level), aggs = docked ? all.filter((a) => !a.people) : all;
-    away = docked ? all.filter((a) => a.people) : [];
+    const near = docked ? atStreets(data) : null, aggs = near ? near.stays : aggregate(data, level);
+    away = near?.away ?? [];
     for (const a of aggs) groups.set(a.key, a);
     return {
       type: 'FeatureCollection',
@@ -465,9 +465,9 @@ export async function mountWorldMap(
     const c = map.getCenter(), a = away.map((g) => ({ g, d: c.distanceTo(new maplibregl.LngLat(g.lng, g.lat)) })).filter((x) => x.d < 40_000).sort((x, y) => x.d - y.d)[0]?.g;
     chip.hidden = !a; chipFor = a ? { name: a.cities[0]?.name ?? a.name, lat: a.lat, lng: a.lng } : null;
     if (!a) return;
-    const i = base(); chip.style.setProperty('--dx', i.left / 2 + 'px'); chip.style.bottom = i.bottom + 48 + 'px';
-    chip.innerHTML = faces(a.ids, 0) + `<span>${attr(chipFor!.name)}</span><em>${a.people.toLocaleString('en-US')} ${a.people === 1 ? 'creative' : 'creatives'}</em>`;
-    chip.setAttribute('aria-label', `${a.people} ${a.people === 1 ? 'creative' : 'creatives'} in ${chipFor!.name}. Open ${chipFor!.name}`);
+    const who = whoIsHere(a.people, a.ids.filter((id) => byId.get(id)?.kind === 'studio').length), i = base(); chip.hidden = !who; chip.style.setProperty('--dx', i.left / 2 + 'px'); chip.style.bottom = i.bottom + 48 + 'px';
+    chip.innerHTML = faces(a.ids, 0) + `<span>${attr(chipFor!.name)}</span><em>${who}</em>`;
+    chip.setAttribute('aria-label', `${who} in ${chipFor!.name}. Open ${chipFor!.name}`);
   }
   map.on('moveend', () => { if (docked) dock(); });
   let byHand = false;

@@ -68,3 +68,17 @@ export function aggregate(ls: Listing[], level: GeoLevel): Aggregate[] {
   }
   return out;
 }
+
+/**
+ * Close to the streets. Every listing known by its city alone leaves the map and is told at its foot, people and
+ * studios alike: the city's point is some street corner, and a mark standing there would read as an address.
+ * Only a place whose own exact point is public may stay.
+ */
+export function atStreets(ls: Listing[]): { stays: Aggregate[]; away: Aggregate[] } {
+  const exact = (l: Listing) => l.kind !== 'musician' && l.location.precision === 'exact';
+  return { stays: aggregate(ls.filter(exact), 'place'), away: aggregate(ls.filter((l) => !exact(l)), 'metro') };
+}
+
+/** "9 creatives · 1 studio", leaving out whichever there are none of. */
+export const whoIsHere = (people: number, places: number): string =>
+  [people && `${people.toLocaleString('en-US')} ${people === 1 ? 'creative' : 'creatives'}`, places && `${places.toLocaleString('en-US')} ${places === 1 ? 'studio' : 'studios'}`].filter(Boolean).join(' · ');
