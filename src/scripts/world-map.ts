@@ -20,8 +20,8 @@ import type { Topology, GeometryCollection } from 'topojson-specification';
 import { hasPoint, type Listing } from '@/types/directory';
 import { sunAt, sunlight, dayAmount } from '@/lib/sun';
 import { GLOBE_LABELS, globeLabelEl } from '@/data/globe-labels';
-import { mountEarth, fetchAhead, type EarthApi } from '@/scripts/world-earth';
-import { DOCK_ZOOM, type LookState } from '@/lib/world-looks';
+import { mountEarth, fetchAhead, landOf, lightDevice, type EarthApi, type SatelliteState } from '@/scripts/world-earth';
+import { DOCK_ZOOM, LEAN, arrivalZoom } from '@/lib/world-looks';
 import { NAME, vectorLayers, type MapPalette } from '@/lib/map-vector';
 import { mountGround } from './world-ground';
 import { mountLandmark, type LandmarkOpts } from './world-landmark';
@@ -97,17 +97,18 @@ const ground = (water: string): maplibregl.ExpressionSpecification =>
   ['interpolate', ['linear'], ['zoom'], 3.1, sunlight(88, 0, sunAt(new Date())) > 0 ? '#c8d2d9' : '#06080d', 3.9, water] as maplibregl.ExpressionSpecification;
 
 /** Repaints an existing map in the current theme, keeping its data, markers and camera. */
-function applyPalette(map: maplibregl.Map, C: Palette, before?: (C: Palette) => LayerSpecification[]) {
+function applyPalette(map: maplibregl.Map, C: Palette) {
   map.setPaintProperty('bg', 'background-color', ground(C.water)); map.setPaintProperty('land', 'fill-color', C.land);
-  for (const l of (before ?? vectorLayers)(C)) if (map.getLayer(l.id)) for (const [k, v] of Object.entries(l.paint ?? {})) if (k.endsWith('color')) map.setPaintProperty(l.id, k as 'fill-color', v);
+  for (const l of vectorLayers(C)) if (map.getLayer(l.id)) for (const [k, v] of Object.entries(l.paint ?? {})) if (k.endsWith('color')) map.setPaintProperty(l.id, k as 'fill-color', v);
   map.setSky(sky(C));
 }
 
-function buildStyle(countries: GeoJSON.FeatureCollection, before?: (C: Palette) => LayerSpecification[]): StyleSpecification {
+function buildStyle(countries: GeoJSON.FeatureCollection): StyleSpecification {
   const C = readPalette();
   return {
     version: 8,
-    projection: { type: 'globe' },
+    // A globe from space, flat by the time a city is near: past about zoom 11 MapLibre's globe drops tiles at the edge of the screen.
+    projection: { type: ['interpolate', ['linear'], ['zoom'], 8.5, 'vertical-perspective', 10, 'mercator'] },
     // Lights the atmosphere around the globe, so it has the same blue rim as the homepage Earth.
     light: { anchor: 'map', position: [1.5, 90, 80] },
     glyphs: `${OFM}/fonts/{fontstack}/{range}.pbf`,
@@ -120,7 +121,7 @@ function buildStyle(countries: GeoJSON.FeatureCollection, before?: (C: Palette) 
       { id: 'bg', type: 'background', paint: { 'background-color': ground(C.water) } },
       { id: 'land', type: 'fill', source: 'countries', paint: { 'fill-color': C.land } },
       // Streets, water, green and names, from zoom 4 down (src/lib/map-vector.ts).
-      ...(before ?? vectorLayers)(C),
+      ...vectorLayers(C),
     ],
   };
 }
@@ -149,8 +150,10 @@ export interface WorldMapApi {
   /** The Opus Collective landmark's card (src/scripts/world-landmark.ts). The landmark itself is always on the map. */
   landmark: { open(focus?: boolean): void; close(focus?: boolean): void; isOpen(): boolean };
   zoomOut(): void;
-  /** How the ground is drawn, where this build offers it (world-looks.ts). */
-  look: { get(): LookState; set(s: LookState): void } | null;
+  /** Satellite on or off, where this build offers it: only the ground changes (world-looks.ts). */
+  satellite: { wanted(): boolean; set(on: boolean): void } | null;
+  /** Leans the map to see the land in perspective, or puts it back: north up, seen from above. */
+  lean(): void;
   /** One more control among the map's own. */
   addControl(el: HTMLElement): void;
   /** A flight with its own distance, lean and length (the comparison). */
@@ -189,13 +192,16 @@ export interface MapCallbacks {
   onCity: (p: { name: string; lat: number; lng: number }) => void;
   /** A marker holding several cities was opened: the map goes closer, the list stays. */
   onGroup?: () => void;
+  onSatellite?: (s: SatelliteState) => void;
+  /** Whether the map leans or is turned, and whether it is close enough for perspective to mean something. */
+  onView?: (v: { leaning: boolean; near: boolean }) => void;
 }
 
 export async function mountWorldMap(
   el: HTMLElement,
   initial: Listing[],
   cb: MapCallbacks,
-  opts: { cinema?: LookState | null; /** The comparison only: the street map as it was. */ before?: (C: Palette) => LayerSpecification[]; padBottom?: number; inset?: () => { left: number; bottom: number }; camera?: Camera | null; pad?: { top: number; bottom: number; left?: number; right?: number }; landmark?: LandmarkOpts } = {},
+  opts: { /** Satellite is offered here, and whether it starts on (world-looks.ts). */ satellite?: { on: boolean } | null; padBottom?: number; inset?: () => { left: number; bottom: number }; camera?: Camera | null; pad?: { top: number; bottom: number; left?: number; right?: number }; landmark?: LandmarkOpts } = {},
 ): Promise<WorldMapApi> {
   // Phones get the 2048 px Earth: a 4096 px canvas is near the limit some phone browsers allow.
   const earthP = earthCanvas(el.clientWidth < 700 ? 2048 : 4096).catch((err) => { console.warn('Earth imagery unavailable; showing the plain map.', err); return null; });
@@ -217,7 +223,7 @@ export async function mountWorldMap(
 
   const map = new maplibregl.Map({
     container: el,
-    style: buildStyle(countries, opts.before),
+    style: buildStyle(countries),
     center: opts.camera?.center ?? [-40, 28],
     zoom: opts.camera?.zoom ?? home,
     // The opening view is as far out as World goes (Bogo 2026-11-24): the Earth never shrinks to a dot.
@@ -234,10 +240,10 @@ export async function mountWorldMap(
   // Coming from the homepage: the globe sits exactly where the homepage camera left it (see world-entry.ts).
   if (opts.pad) map.setPadding({ top: opts.pad.top, left: opts.pad.left ?? 0, right: opts.pad.right ?? 0, bottom: (opts.padBottom ?? 0) + opts.pad.bottom });
   const firstIdle = new Promise<void>((res) => map.once('idle', () => res()));
-  map.addControl(new maplibregl.NavigationControl({ showCompass: !!opts.cinema, visualizePitch: true }), 'bottom-right');
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
   let ground: ReturnType<typeof mountGround> | null = null;
   let earthly: EarthApi | null = null;
-  const repaint = () => { const C = readPalette(); applyPalette(map, C, opts.before); ground?.recolor(C); earthly?.recolor(); };
+  const repaint = () => { const C = readPalette(); applyPalette(map, C); ground?.recolor(C); earthly?.recolor(); };
   const onTheme = () => { if (map.isStyleLoaded()) repaint(); else map.once('load', repaint); };
   window.addEventListener('opus:theme', onTheme);
 
@@ -252,7 +258,7 @@ export async function mountWorldMap(
   let level: GeoLevel = levelForZoom(map.getZoom());
   const groups = new Map<string, Aggregate>();
   /** At street level whoever is known by their city alone leaves the map (`atStreets`): a mark on a street would read as an address. */
-  let docked = !!opts.cinema && map.getZoom() >= DOCK_ZOOM, away: Aggregate[] = [];
+  let docked = !!opts.satellite && map.getZoom() >= DOCK_ZOOM, away: Aggregate[] = [];
   function toGeo(): GeoJSON.FeatureCollection {
     groups.clear();
     const near = docked ? atStreets(data) : null, aggs = near ? near.stays : aggregate(data, level);
@@ -305,15 +311,22 @@ export async function mountWorldMap(
     map.addLayer({ id: 'earth', type: 'raster', source: 'earth',
       paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 0, 1, 3.1, 1, 3.9, 0], 'raster-fade-duration': 0, 'raster-resampling': 'linear' } }, 'omt-water');
   }
-  // Satellite ground, relief and standing buildings (world-earth.ts). If they cannot load, World is the street map.
-  if (opts.cinema) earthly = await mountEarth(map, readPalette, opts.cinema).catch((err) => { console.warn('Satellite pictures unavailable; showing the street map.', err); return null; });
-  // Turned or leaning: the compass appears, and puts north back up and the camera back overhead.
-  const plain = () => map.getContainer().classList.toggle('is-plain', !earthly?.pictured());
-  if (earthly) { map.on('moveend', plain); plain(); }
-  // The credits open by themselves, then fold to their button on a small screen, where they would stand over the city.
-  if (earthly && el.clientWidth < 861) setTimeout(() => { const c = el.querySelector('.maplibregl-ctrl-attrib.maplibregl-compact-show'); c?.classList.remove('maplibregl-compact-show'); }, 5000);
-  const turned = () => map.getContainer().classList.toggle('is-turned', Math.abs(map.getBearing()) > 0.5 || map.getPitch() > 1);
-  if (earthly) { map.getContainer().classList.add('is-cine'); map.on('rotate', turned); map.on('pitch', turned); }
+  // The satellite ground (world-earth.ts): nothing of it is loaded until someone turns it on.
+  if (opts.satellite) {
+    earthly = mountEarth(map, readPalette, landOf(countries));
+    const box = map.getContainer(), plain = () => box.classList.toggle('is-plain', !earthly!.pictured());
+    box.classList.add('is-cine'); map.on('moveend', plain);
+    earthly.onState((s) => { plain(); cb.onSatellite?.(s); }); plain();
+    if (opts.satellite.on) earthly.set(true);
+    // Perspective is there for whoever wants it: two fingers, or the right button and a drag.
+    map.dragRotate.enable(); map.touchZoomRotate.enableRotation(); map.touchPitch.enable(); map.keyboard.enableRotation();
+    // The credits open by themselves, then fold to their button on a small screen, where they would stand over the city.
+    if (el.clientWidth < 861) setTimeout(() => { const c = el.querySelector('.maplibregl-ctrl-attrib.maplibregl-compact-show'); c?.classList.remove('maplibregl-compact-show'); }, 5000);
+  }
+  /** Turned or leaning, so the way back to north and overhead is offered. */
+  const leaning = () => Math.abs(map.getBearing()) > 0.5 || map.getPitch() > 1;
+  const view = () => cb.onView?.({ leaning: leaning(), near: map.getZoom() > 9 });
+  if (earthly) { map.on('rotate', view); map.on('pitch', view); map.on('zoomend', view); }
   // Keep the night side where it really is: repaint the Earth every five minutes.
   const sunTimer = earth ? setInterval(() => {
     earth.paint();
@@ -330,7 +343,7 @@ export async function mountWorldMap(
   // Invisible layer so querySourceFeatures has something to read; markers are HTML for full styling control.
   map.addLayer({ id: 'listings-hit', type: 'circle', source: 'listings', paint: { 'circle-radius': 0, 'circle-opacity': 0 } });
   // Keeps the map's own names out from under people: an unseen word the size of a group, placed before every other name.
-  if (!opts.before) map.addLayer({ id: 'listings-room', type: 'symbol', source: 'listings', layout: { 'text-field': 'MMMMMM\nMMMMMM\nMMMMMM', 'text-font': ['Noto Sans Regular'], 'text-size': 15, 'text-allow-overlap': true, 'text-line-height': 1.5, 'text-offset': [0, 0.35] }, paint: { 'text-opacity': 0 } });
+  map.addLayer({ id: 'listings-room', type: 'symbol', source: 'listings', layout: { 'text-field': 'MMMMMM\nMMMMMM\nMMMMMM', 'text-font': ['Noto Sans Regular'], 'text-size': 15, 'text-allow-overlap': true, 'text-line-height': 1.5, 'text-offset': [0, 0.35] }, paint: { 'text-opacity': 0 } });
 
   // ---- MapMarker: HTML markers for listings, groups and clusters ----
   const markers = new Map<string, maplibregl.Marker>();
@@ -445,8 +458,7 @@ export async function mountWorldMap(
   /** A city with a mark of Opus's own is named by it; the map does not say the name a second time underneath. */
   let unsaid = '';
   function nameOnce() {
-    if (opts.before) return;
-    const list = docked ? [] : [...new Set([...groups.values()].flatMap((a) => (a.people || a.count ? a.cities.map((c) => c.name) : [])).concat(placeName || []))].sort(), key = list.join('|');
+    const list = docked ? [placeName].filter(Boolean) : [...new Set([...groups.values()].flatMap((a) => (a.people || a.count ? a.cities.map((c) => c.name) : [])).concat(placeName || []))].sort(), key = list.join('|');
     if (key === unsaid) return; unsaid = key;
     for (const l of vectorLayers(readPalette())) if ((l.id === 'omt-place' || l.id === 'omt-city-major') && map.getLayer(l.id) && 'filter' in l)
       map.setFilter(l.id, (list.length ? ['all', l.filter, ['!', ['in', NAME, ['literal', list]]]] : l.filter) as maplibregl.FilterSpecification);
@@ -455,13 +467,14 @@ export async function mountWorldMap(
   // Throttle (not debounce): during continuous animation a debounce would never fire.
   const schedule = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; renderMarkers(); }); };
   map.on('render', () => { if (map.isSourceLoaded('listings')) schedule(); });
-  map.on('zoom', () => { const l = levelForZoom(map.getZoom()); const d = !!opts.cinema && map.getZoom() >= DOCK_ZOOM; if (l !== level || d !== docked) { level = l; docked = d; refreshData(); dock(); } });
+  map.on('zoom', () => { const l = levelForZoom(map.getZoom()); const d = !!opts.satellite && map.getZoom() >= DOCK_ZOOM; if (l !== level || d !== docked) { level = l; docked = d; refreshData(); dock(); } });
   // Who is in this city, said once at the foot of the map while the map itself is showing streets.
   const chip = document.createElement('button'); chip.type = 'button'; chip.className = 'wm-dock'; chip.hidden = true;
   let chipFor: { name: string; lat: number; lng: number } | null = null;
   chip.addEventListener('click', () => { if (chipFor) { stop(); cb.onCity(chipFor); } });
-  if (opts.cinema) el.append(chip);
+  if (opts.satellite) el.append(chip);
   function dock() {
+    el.classList.toggle('is-docked', docked);
     const c = map.getCenter(), a = away.map((g) => ({ g, d: c.distanceTo(new maplibregl.LngLat(g.lng, g.lat)) })).filter((x) => x.d < 40_000).sort((x, y) => x.d - y.d)[0]?.g;
     chip.hidden = !a; chipFor = a ? { name: a.cities[0]?.name ?? a.name, lat: a.lat, lng: a.lng } : null;
     if (!a) return;
@@ -485,6 +498,29 @@ export async function mountWorldMap(
   };
   map.on('moveend', () => spinning && spin());
   const stop = () => { spinning = false; };
+  /** The flight down to a city under way: a newer move of any kind ends its claim. */
+  let falling = 0, falls = 0;
+  const phone = () => el.clientWidth < 700;
+  const soft = (t: number) => (1 - Math.cos(Math.PI * Math.min(1, Math.max(0, t)))) / 2;
+  /**
+   * From space down to a city, in one move: the Earth turns to face the place while still far off, then comes closer, and
+   * the lean rises and levels on the way. (flyTo moves and falls together, so most of the way down was over whatever lay
+   * between: an empty sea.) It is one ordinary ease, so a touch or a newer move ends it where it is.
+   */
+  function descend(lat: number, lng: number, zoom: number, ms: number) {
+    const c = map.getCenter(), z = map.getZoom(), p = map.getPitch(), lean = earthly ? LEAN.fall(phone()) : 0;
+    const east = ((lng - c.lng + 540) % 360) - 180;
+    let t = 0;
+    const way: NonNullable<typeof map.transformCameraUpdate> = () => {
+      const fall = soft((t - 0.1) / 0.9), to = z + (zoom - z) * fall;
+      // What is left to turn shrinks with the height too, so on screen the place only ever comes closer to the middle.
+      const left = (1 - soft(t / 0.75)) * 2 ** (z - to);
+      return { center: new maplibregl.LngLat(c.lng + east * (1 - left), lat + (c.lat - lat) * left), zoom: to, pitch: p * (1 - fall) + lean * Math.sin(Math.PI * fall) };
+    };
+    map.stop(); map.transformCameraUpdate = way;
+    map.once('moveend', () => { if (map.transformCameraUpdate === way) map.transformCameraUpdate = null; });
+    map.easeTo({ center: [lng, lat], zoom, pitch: 0, bearing: 0, padding: base(), duration: ms, easing: (k) => (t = k), essential: true });
+  }
   const onMotionChange = () => { if (motion() !== 'fluid') stop(); };
   window.addEventListener('opus:motion', onMotionChange);
   // It also holds still as soon as a pointer is over it: nobody should have to press a marker that is moving away.
@@ -540,9 +576,10 @@ export async function mountWorldMap(
   return {
     landmark,
     setData(ls) { data = ls; byId = new Map(ls.map((l) => [l.id, l])); refreshData(); dock(); },
-    look: earthly && { get: earthly.get, set(s) { earthly!.set(s); plain(); const level = !s.tilt && (map.getPitch() || map.getBearing()); if (level) map.easeTo({ pitch: 0, bearing: 0, duration: dur(450), essential: true }); } },
+    satellite: earthly && { wanted: earthly.wanted, set: earthly.set },
+    lean() { stop(); falling = 0; map.easeTo({ ...(leaning() ? { pitch: 0, bearing: 0 } : { pitch: LEAN.view(phone()) }), duration: dur(600), essential: true }); },
     addControl(el) { map.addControl({ onAdd: () => el, onRemove: () => el.remove() }, 'bottom-right'); },
-    fly(lat, lng, o) { stop(); if (earthly && earthly.get().look !== 'standard') void fetchAhead(lat, lng); map.flyTo({ center: [lng, lat], padding: base(), curve: 1.42, essential: true, ...o, duration: motion() === 'fluid' ? o.duration : motion() === 'off' ? 0 : 400 }); earthly?.aim(lat, lng); },
+    fly(lat, lng, o) { stop(); falling = 0; if (earthly?.wanted() && !lightDevice()) void fetchAhead(lat, lng); map.flyTo({ center: [lng, lat], padding: base(), curve: 1.42, essential: true, ...o, duration: motion() === 'fluid' ? o.duration : motion() === 'off' ? 0 : 400 }); earthly?.aim(lat, lng); },
     flyToCity(lat, lng) {
       stop();
       // Settled = the move that ends at the city, not an earlier move this fly interrupted.
@@ -553,14 +590,20 @@ export async function mountWorldMap(
         map.on('moveend', check);
       });
       // Fluid: one continuous flight, a little longer the further it goes and never long enough to wait for. A touch or a
-      // new choice takes over from wherever it is. Reduced: a short direct move. Off: a cut.
+      // new choice takes over from wherever it is. Reduced: a short move nearby, a cut when it is far (four tenths of a second across an ocean is no calmer). Off: a cut.
       const m = motion(), far = map.getCenter().distanceTo(new maplibregl.LngLat(lng, lat)) / 1000;
-      const to = earthly?.pose() ?? { zoom: 10.2, pitch: 0 }, pictures = !!earthly && earthly.get().look !== 'standard';
-      if (pictures) void fetchAhead(lat, lng);
-      // Down through the pictures the flight is a little longer, because there is more to see on the way; never past 2.6 s.
-      if (m === 'fluid') map.flyTo({ center: [lng, lat], padding: base(), ...to, bearing: 0, duration: pictures ? Math.min(2600, 1500 + far / 6) : Math.min(1900, 1100 + far / 8), curve: 1.5, essential: true });
-      else map.easeTo({ center: [lng, lat], padding: base(), zoom: to.zoom, pitch: 0, bearing: 0, duration: m === 'off' ? 0 : 400, essential: true });
+      const pictures = !!earthly?.wanted(), zoom = earthly ? arrivalZoom(pictures) : 10.2, mine = ++falls; falling = mine;
+      if (pictures && !lightDevice()) void fetchAhead(lat, lng);
+      if (m !== 'fluid') map.easeTo({ center: [lng, lat], padding: base(), zoom, pitch: 0, bearing: 0, duration: m === 'off' || far > 400 ? 0 : 400, essential: true });
+      else if (map.getZoom() < 5) descend(lat, lng, zoom, Math.min(3200, 2400 + far / 12));
+      else {
+        map.flyTo({ center: [lng, lat], padding: base(), zoom, pitch: earthly ? LEAN.fall(phone()) : 0, bearing: 0, duration: Math.min(3200, 1500 + far / 5), curve: 1.5, easing: soft, essential: true });
+        // From city to city the map leans on the way and comes level as it lands. Whoever took over meanwhile keeps what they have.
+        if (earthly) void settled.then(() => { if (falling === mine && !map.isMoving() && Math.abs(map.getZoom() - zoom) < 0.05) map.easeTo({ pitch: 0, duration: dur(900), easing: (t) => 1 - (1 - t) ** 3, essential: true }); });
+      }
       earthly?.aim(lat, lng);
+      // The city's card waits for the landing: on the way down it would hang over the Earth, half off the screen.
+      if (map.isMoving()) { el.classList.add('is-falling'); void settled.then(() => { if (falls === mine) el.classList.remove('is-falling'); }); map.once('moveend', () => { if (falls === mine) el.classList.remove('is-falling'); }); }
       return settled;
     },
     ensureVisible(l) {
@@ -620,7 +663,7 @@ export async function mountWorldMap(
       for (const ev of ['mousedown', 'touchstart', 'dblclick', 'wheel'] as const) box.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
       cityCard = new maplibregl.Marker({ element: box, anchor: 'bottom', offset: [0, -58] }).setLngLat([p.lng, p.lat]).addTo(map);
     },
-    resetView() { stop(); rehome(); map.flyTo({ padding: base(), zoom: home, pitch: 0, bearing: 0, duration: dur(1100), essential: true }); },
+    resetView() { stop(); falling = 0; rehome(); map.flyTo({ padding: base(), zoom: home, pitch: 0, bearing: 0, duration: dur(Math.min(2000, 900 + Math.max(0, map.getZoom() - home) * 130)), easing: soft, essential: true }); },
     frameRadius(lat, lng, km) {
       stop();
       const dLat = km / 111, dLng = km / (111 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)));

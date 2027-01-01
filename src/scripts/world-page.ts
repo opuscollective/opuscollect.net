@@ -9,7 +9,7 @@
  *   and remounted at the same camera position when you come back.
  * Profiles open in a preview (panel, drawer or bottom sheet) without leaving the page.
  */
-import { readLook, type LookState } from '@/lib/world-looks';
+import { readSatellite, satelliteControl, takeSatellite } from '@/scripts/world-satellite';
 import { worldLooksHere } from '@/lib/features';
 import { SHEET_LIMIT, stretch } from './rubber';
 import { decorate, onlineAmong, watchLive } from './live-status';
@@ -288,7 +288,7 @@ export async function initWorld(root: HTMLElement) {
   const known = member ? readJson(OPEN_KEY) : null;
   takeOpen(known);
   /** The member's choice as Opus holds it. It corrects this device's copy, and only a device without one waits for it. */
-  const asked = member ? fetch('/api/world-default', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).then((v) => { if (v) { takeOpen(v); keepJson(OPEN_KEY, v); } drawMenu(); }).catch(() => undefined) : Promise.resolve();
+  const asked = member ? fetch('/api/world-default', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).then((v) => { if (v) { takeOpen(v); keepJson(OPEN_KEY, v); takeSatellite(v.satellite, map); } drawMenu(); }).catch(() => undefined) : Promise.resolve();
   const settled = known || !plain || popped ? Promise.resolve() : Promise.race([asked, new Promise<void>((r) => setTimeout(r, 2500))]);
   /** The city World opens on: what the address says, else the member's choice. */
   const firstPlace = (): Spot | undefined => cityAsked(params, PLACES) ?? (plain && !popped && member ? opensOn(pref, home, lastSpot()) ?? undefined : undefined);
@@ -1689,13 +1689,8 @@ export async function initWorld(root: HTMLElement) {
     booting = (async () => {
       try {
         const { mountWorldMap } = await import('@/scripts/world-map');
-        // Satellite looks, where this build offers them. Anything that cannot show them gets the street map.
-        let cinema: LookState | null = null;
-        if (worldLooksHere(location.hostname)) {
-          const { lightDevice, readsEarth } = await import('@/scripts/world-earth');
-          let raw: string | null = null; try { raw = localStorage.getItem('opus.world.look'); } catch { /* private window */ }
-          if (await readsEarth()) cinema = readLook(raw, lightDevice());
-        }
+        // Satellite, where this build offers it. The street map is the default and the fallback.
+        const sat = worldLooksHere(location.hostname) ? satelliteControl(member) : null;
         if (view === 'list') return; // switched away while loading
         // A city in the URL (from the homepage globe, a link or a search): World opens over it at the same
         // framing the homepage globe stops at, then flies down into the city. Every way in looks the same.
@@ -1711,15 +1706,16 @@ export async function initWorld(root: HTMLElement) {
           onSelect: (id) => select(id, 'map'),
           onMove: (byHand) => frame(byHand),
           onCity: (p) => { if (place && same(place, p)) { if (sheetActive()) setSheet('half'); toTop(); } else goPlace(p); },
+          onSatellite: sat?.onSatellite, onView: sat?.onView,
           onGroup: () => {
             // A grouped marker shows the members in that area: open the list in Map view or the sheet on phones.
             if (view === 'map' && !mobile.matches) { root.setAttribute('data-results-open', ''); }
             if (sheetActive()) setSheet('half');
           },
-        }, { padBottom: sheetActive() ? mapInset().bottom : 0, cinema, inset: mapInset, camera, pad: hand?.pad, landmark: { onToggle: (on) => { landmarkOpen = on; if (on && sheetActive()) setSheet('peek'); root.toggleAttribute('data-landmark', on); if (on && previewId) closePreview(); } } });
+        }, { padBottom: sheetActive() ? mapInset().bottom : 0, satellite: sat && { on: readSatellite() }, inset: mapInset, camera, pad: hand?.pad, landmark: { onToggle: (on) => { landmarkOpen = on; if (on && sheetActive()) setSheet('peek'); root.toggleAttribute('data-landmark', on); if (on && previewId) closePreview(); } } });
         if ((view as View) === 'list') { m.destroy(); return; } // switched to List while the map loaded
         map = m;
-        if (cinema) (await import('@/scripts/world-appearance')).mountAppearance(host, m);
+        sat?.mount(m);
         root.classList.add('is-ready');
         $('[data-map-loading]').hidden = true;
         if (place) map.setPlace(place);

@@ -120,7 +120,7 @@ export const SELF_ACHIEVEMENTS_SHOWN = false;
 export const LOOK_ENABLED = true;
 
 /**
- * World's satellite looks and Map appearance (Bogo 2027-01-01, docs/world-cinematic.md). While false they are on previews
+ * World's Satellite switch (Bogo 2027-01-01, docs/world-cinematic.md). While false they are on previews
  * and local builds only: the real site keeps the street map. Flip it only when he approves.
  */
 export const WORLD_LOOKS_ENABLED = false;

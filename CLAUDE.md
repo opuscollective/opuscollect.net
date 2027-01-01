@@ -701,14 +701,18 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - Example people are previews only: `?people=none|1|50|many` (`src/data/lab/world.ts`).
 - Checks: `scripts/qa-world/scope.mjs`, `privacy.mjs`, `scripts/qa-collective/`. Chromium only.
 
-## World: the cinematic map (Bogo 2027-01-01; PREVIEW ONLY until he approves, and NOT in the January 3 candidate; no migration; full detail `docs/world-cinematic.md`)
-- His words: "When I zoom into Paris, I want to feel like I'm actually looking at Paris." A refinement of the map inside World, never a redesign of World.
-- **PR 152 must not be merged as it is**: about 48 MB of pictures sit in the repository and belong in R2 first. Only its first commit (the refined street map) is made to travel alone.
-- **Three looks of one map**: Opus (default), Satellite, Standard. Standard is the fallback for everything.
+## World: the map (Bogo 2027-01-01, direction APPROVED; still PREVIEW ONLY until he has reviewed it, and NOT in the January 3 candidate; no migration; full detail `docs/world-cinematic.md`)
+- His decision: **"B, Refined Vector for everyday usability. D, Natural Satellite for geographic immersion. One intuitive control connecting the two."** Not E. Do not bring back the five looks, a style picker, or a graded, darkened or desaturated satellite.
+- **Refined Vector is the default and the fallback for everything.** Satellite is one switch, remembered on the device and with the account. Off, nothing of it is downloaded.
+- **Turning it on or off changes the ground and nothing else**: place, distance, lean, chosen city, search, filters, panel and scroll stay; the old map stays until the new one is there.
+- **The globe is the same for both.** Down to a city the Earth turns to face it first, then comes closer (`descend` in `world-map.ts`); never a flight across an empty sea.
+- **Satellite never makes a person's place more exact.** People stand at their public city, then become one line ("Paris · 2 creatives") at street level. An exact point is only for a public studio, venue or Opus place that authorised it.
+- **No picture here = the map, a short line saying so, and the choice kept.** UK, Kenya and most countries have no free licensed aerials, so Satellite ends at about 10 m a pixel there.
+- **World connects the digital and the physical**: someone travels to Atlanta, finds a studio and a producer, and meets them. Studios, venues, events and official Opus places may come later as layers on this map; none is built now.
+- **PR 152 must not be merged as it is**: about 48 MB of pictures belong in R2 first. Only commit `fb58283` is made to travel alone.
 - **Licensed pictures only**, credit shown, never implied to be live. No paid provider without his yes.
-- **Distance never reveals more about a person**: near the streets people leave the map.
-- My choices, unconfirmed: E as the recommendation, the slight tilt, Opus as the default look, where people leave the map.
-- Checks: `tests/world-looks.test.ts`, `tests/map-vector.test.ts`, `scripts/qa-world/scope.mjs`. Chromium without a graphics chip only.
+- My choices, unconfirmed: a labelled "Satellite" switch rather than an icon; a 3D / 2D button that appears near a city; the lean on the way down, level on arrival; no roads over pictures; the city's card steps aside at street level.
+- Checks: `tests/world-looks.test.ts`, `tests/map-vector.test.ts`, `scripts/qa-world/satellite.mjs`, `scope.mjs`. Chromium without a graphics chip only.
 
 ## Posts: the foundation kept, the opened post from B (Bogo 2026-12-31; PREVIEW ONLY until he approves; full detail `docs/post-viewer.md`)
 - His decision on the three directions: none is approved as a whole. "Preserve the existing production foundation and refine it"; no "automatically generated oversized headlines", "masonry Home feed" or "oversized motivational text tiles". From B he kept the opened-post viewer, the conversation beside it, the symmetrical waveform, and media apart from conversation. `/lab/posts` and `docs/post-directions.md` are reference only: do not bring A, B or C back whole.
@@ -737,7 +741,9 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - 2026-12-31 (7:30 PM CT): Bogo asked for an independent assessment of the side bar ("Do not blindly implement my observations") with four versions in real pages, and made "60Hz to 240Hz" a permanent principle. Nothing to production until he has reviewed the comparison. My choices, unconfirmed: D's numbers, the empty space under Create staying, pages arriving in a quarter of a second instead of 0.6.
 
 - 2026-12-31 (8:12 PM CT): Bogo's refinement brief: none of the three post directions approved whole; the production feed and grid are refined and B's opened post, sidebar and waveform kept, with timed comments to explore. Built on a preview (Part 1, "Posts"). Migration 0059.
-- 2027-01-01: Bogo's cinematic cartography brief built on a preview (Part 1, "World: the cinematic map"), five directions at `/lab/world`. He set it behind January 3: "do not allow advanced geographic rendering... to unnecessarily delay January 3."
+- 2027-01-01 (5:03 PM CT): Bogo chose B, Refined Vector, as World's default and D, Natural Satellite, as its one optional view (Part 1, "World: the map"). `/lab/world` now opens World itself. Found on the way: MapLibre's globe drops tiles at the screen's edge past zoom 11, so the map is flat by zoom 10.
+
+- 2027-01-01: Bogo's cinematic cartography brief built on a preview (now Part 1, "World: the map"), five directions at `/lab/world`. He set it behind January 3: "do not allow advanced geographic rendering... to unnecessarily delay January 3."
 
 - 2027-01-01: what Opus hides after a report stays hidden: an owner can neither publish nor redraft a hidden profile or studio, nor publish a work taken down after a report; Home says "Your page is hidden" with a way to Help. Moderation has no "Show again" button yet: undoing a Hide is a database edit, and for a work the report's `resolution` must change too. Check: `scripts/qa-access/hidden.mjs`.
 - 2027-01-01: early-access audit (Bogo's posting brief, section 09). An invited artist confirmed their email, left setup through the desktop side bar and never published. Setup (`/start`) now has no bar at any width and one quiet "Finish later"; an unpublished member's Home opens on "Finish your profile" (phones drew nothing before); every "Publish your profile" refusal carries a way to `/start` (`needsProfile` in `ui.ts`, `status` in `form.ts`). My choices, unconfirmed: the wording, keeping "Finish later". Check: `scripts/qa-onboarding/unfinished.mjs`.

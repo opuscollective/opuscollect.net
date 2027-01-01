@@ -1,32 +1,16 @@
 /**
- * How World looks (Bogo 2027-01-01, "Cinematic cartography"; preview only until he approves; docs/world-cinematic.md).
- * Pure rules, no DOM: what each look draws, where satellite pictures stop being sharp, and how the map hands over there.
+ * World's two maps (Bogo 2027-01-01: "B, Refined Vector for everyday usability. D, Natural Satellite for geographic
+ * immersion. One intuitive control connecting the two."; preview only until he approves; docs/world-cinematic.md).
+ * Pure rules, no DOM: where there are pictures, where they stop being sharp, and how the street map takes over there.
  * world-earth.ts puts them on the map; tests/world-looks.test.ts holds them to it.
  *
- *   opus       satellite ground graded to Opus, with names and quiet roads: for exploring
- *   satellite  the same pictures as they are, names optional
- *   standard   the street map (map-vector.ts): for finding your way, and the fallback for every device
- *   cinema     opus pushed as far as it goes (3D ground, steeper camera): the comparison only, not offered in World
+ * Satellite is the pictures as they are: no grade, no veil, no roads, and only the names that help.
  */
 import type { ExpressionSpecification } from 'maplibre-gl';
 import { vectorLayers, type MapPalette } from './map-vector.ts';
 
-export const LOOKS = ['opus', 'satellite', 'standard'] as const;
-export type WorldLook = (typeof LOOKS)[number] | 'cinema';
-export const LOOK_NAMES: Record<(typeof LOOKS)[number], [string, string]> = {
-  opus: ['Opus', 'Satellite with names and roads'], satellite: ['Satellite', 'The pictures as they are'], standard: ['Standard', 'Streets and neighborhoods'],
-};
-export interface LookState { look: WorldLook; /** Names over Satellite. */ labels: boolean; /** The camera may lean and turn. Off: always from above, north up. */ tilt: boolean }
-export const isImagery = (l: WorldLook) => l !== 'standard';
-
-/** What was saved, or the first answer. A device that asked for less data, or cannot read the pictures, starts on Standard. */
-export function readLook(raw: string | null, light: boolean): LookState {
-  const first: LookState = { look: light ? 'standard' : 'opus', labels: false, tilt: true };
-  try {
-    const s = JSON.parse(raw ?? '') as Partial<LookState>;
-    return { look: LOOKS.includes(s.look as never) ? s.look! : first.look, labels: s.labels === true, tilt: s.tilt !== false };
-  } catch { return first; }
-}
+/** Kept on this device, and with the account (/api/world-default). */
+export const SATELLITE_KEY = 'opus.world.satellite';
 
 // ---------- Where the pictures are ----------
 /** Opus's own tiles (public/data/earth/index.json): every tile to zoom 6, then boxes of whole tiles, `[x0, y0, x1, y1)`, per zoom. */
@@ -44,27 +28,32 @@ export function finest(ix: EarthIndex, lat: number, lng: number): number {
   return BASE;
 }
 
-/** Official aerial photographs, free to use with their name beside them, from where the satellite stops being sharp. */
-export interface Aerial { id: string; tiles: string; max: number; bounds: [number, number, number, number]; credit: string }
-export const AERIAL_FROM = 13;
+/** Official aerial photographs, free to use with their name beside them: the whole country each of them publishes. */
+export interface Aerial { id: string; /** Its name in countries-50m.json. */ land: string; tiles: string; max: number; bounds: [number, number, number, number]; credit: string }
 export const AERIALS: Aerial[] = [
-  { id: 'us', tiles: 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}', max: 16, bounds: [-125, 24.4, -66.8, 49.4], credit: '<a href="https://www.usgs.gov/programs/national-geospatial-program/national-map" target="_blank" rel="noopener">USGS The National Map</a>' },
-  { id: 'fr', tiles: 'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}', max: 19, bounds: [-5.2, 42.3, 8.3, 51.1], credit: '<a href="https://cartes.gouv.fr" target="_blank" rel="noopener">IGN</a>' },
-  { id: 'jp', tiles: 'https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg', max: 18, bounds: [128, 30, 146, 45.6], credit: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">GSI Japan</a>' },
+  { id: 'us', land: 'United States of America', tiles: 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}', max: 16, bounds: [-125, 24.4, -66.8, 49.4], credit: '<a href="https://www.usgs.gov/programs/national-geospatial-program/national-map" target="_blank" rel="noopener">USGS The National Map</a>' },
+  { id: 'fr', land: 'France', tiles: 'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}', max: 19, bounds: [-5.2, 42.3, 8.3, 51.1], credit: '<a href="https://cartes.gouv.fr" target="_blank" rel="noopener">IGN</a>' },
+  { id: 'jp', land: 'Japan', tiles: 'https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg', max: 18, bounds: [128, 30, 146, 45.6], credit: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">GSI Japan</a>' },
 ];
 const inside = (b: [number, number, number, number], lat: number, lng: number) => lng >= b[0] && lng <= b[2] && lat >= b[1] && lat <= b[3];
-/** The aerial pictures of a place, where the satellite leads down to them. `down`: services that did not answer. */
-export const aerialAt = (ix: EarthIndex, lat: number, lng: number, down: ReadonlySet<string> = new Set()): Aerial | undefined =>
-  finest(ix, lat, lng) < FINEST - 1 ? undefined : AERIALS.find((a) => inside(a.bounds, lat, lng) && !down.has(a.id));
-
+/** The country at a point, or null on water. Asked only inside a service's own box. */
+export type LandAt = (lat: number, lng: number) => string | null;
 /**
- * The distance at which the pictures of a place would begin to soften, so the street map takes over there: a little past
- * their own detail. Null where aerial photographs carry on to the street.
+ * The aerial photographs of a place and the distance they begin at: under Opus's own pictures where those are fine, else
+ * from where the far ones end. On the water the one in use stays. `down`: services that did not answer.
  */
-export const handover = (ix: EarthIndex, lat: number, lng: number, down?: ReadonlySet<string>): number | null =>
-  aerialAt(ix, lat, lng, down) ? null : finest(ix, lat, lng) + 1.2;
+export function aerialAt(ix: EarthIndex, lat: number, lng: number, o: { down?: ReadonlySet<string>; land?: LandAt; was?: string } = {}): { aerial: Aerial; from: number } | undefined {
+  const box = AERIALS.filter((a) => inside(a.bounds, lat, lng) && !o.down?.has(a.id)); if (!box.length) return undefined;
+  const f = finest(ix, lat, lng);
+  if (f >= FINEST - 1) return { aerial: box[0]!, from: FINEST };
+  const land = o.land?.(lat, lng), a = box.find((x) => (land ? x.land === land : land === null && x.id === o.was));
+  return a && { aerial: a, from: f + 1 };
+}
+/** The distance at which the pictures of a place would begin to soften, so the street map takes over there. Null where photographs carry on to the street. */
+export const handover = (ix: EarthIndex, lat: number, lng: number, o?: Parameters<typeof aerialAt>[3]): number | null =>
+  aerialAt(ix, lat, lng, o) ? null : finest(ix, lat, lng) + 1.2;
 
-// ---------- What each look draws ----------
+// ---------- What is drawn ----------
 type Stops = [number, number][];
 const ramp = (stops: Stops): number | ExpressionSpecification => (stops.length === 1 ? stops[0]![1] : (['interpolate', ['linear'], ['zoom'], ...stops.flat()] as unknown as ExpressionSpecification));
 const at = (stops: Stops, z: number): number => {
@@ -77,68 +66,57 @@ export function handStops(over: Stops, H: number | null, street: Stops): Stops {
   if (H === null) return over;
   return [...over.filter((s) => s[0] < H), [H, at(over, H)], [H + 1, at(street, H + 1)], ...street.filter((s) => s[0] > H + 1)];
 }
-const INK = { name: '#ffffff', soft: 'rgba(255,255,255,.94)', halo: 'rgba(5,9,17,.82)', water: '#cfe3f7', road: '#fff3dc', line: '#ffffff' };
+const INK = { name: '#ffffff', soft: 'rgba(255,255,255,.94)', halo: 'rgba(5,9,17,.82)', water: '#cfe3f7', line: '#ffffff' };
 const SHOW: Stops = [[0, 1]], NONE: Stops = [[0, 0]];
-/** Roads over pictures are a hint of light, and each rank waits longer than on the street map: the picture already shows them. */
+/** Over a picture: a trace of the borders from afar, and nothing else. The Earth is the map. */
 const OVER: Record<string, Stops> = {
-  'omt-building': NONE, 'omt-rail': NONE,
-  'omt-road-minor': NONE, 'omt-road-local': [[13, 0], [14, 0.16], [15.5, 0.06]], 'omt-road-mid': [[11.6, 0], [13, 0.24], [15, 0.1]],
-  'omt-road-main': [[9.6, 0], [11, 0.2], [13, 0.32], [15, 0.12]], 'omt-road-major': [[5.5, 0], [7, 0.26], [11, 0.4], [13, 0.4], [15, 0.14]],
-  borders: [[1.5, 0], [3, 0.22], [5, 0.42], [8, 0.25], [10, 0]], 'omt-region-line': [[4, 0], [5, 0.28], [8, 0.14], [10, 0]],
+  'omt-building': NONE, 'omt-rail': NONE, 'omt-road-minor': NONE, 'omt-road-local': NONE, 'omt-road-mid': NONE, 'omt-road-main': NONE, 'omt-road-major': NONE,
+  borders: [[1.5, 0], [3, 0.2], [5, 0.34], [8, 0.18], [10, 0]], 'omt-region-line': [[4, 0], [5, 0.2], [8, 0.08], [10, 0]],
 };
-const STREET_OPACITY = (paint: Record<string, unknown>, key: string): Stops => {
-  const v = paint[key];
+/** Names over a picture are for knowing where you are: countries, towns, water, then neighborhoods close in. Never streets. */
+const NAMES: Record<string, Stops> = { 'omt-quarter': [[12.2, 0], [12.5, 1]], 'omt-road-name': NONE };
+const streetOpacity = (v: unknown): Stops => {
   if (typeof v === 'number') return [[0, v]];
-  if (Array.isArray(v) && v[2] && Array.isArray(v[2]) && v[2][0] === 'zoom') { const s = v.slice(3) as number[], out: Stops = []; for (let i = 0; i < s.length; i += 2) if (typeof s[i + 1] === 'number') out.push([s[i]!, s[i + 1]!]); if (out.length) return out; }
+  if (Array.isArray(v) && Array.isArray(v[2]) && v[2][0] === 'zoom') { const s = v.slice(3) as number[], out: Stops = []; for (let i = 0; i < s.length; i += 2) if (typeof s[i + 1] === 'number') out.push([s[i]!, s[i + 1]!]); if (out.length) return out; }
   return SHOW;
 };
-
-/** The street map's paint in a look: `{ layer: { property: value } }`. Ground fills are under the pictures and keep theirs. */
-export function lookPaint(C: MapPalette, s: LookState, H: number | null): Record<string, Record<string, unknown>> {
+/** The street map's paint: its own, or what stands over the pictures. `{ layer: { property: value } }`. Ground fills are under the pictures and keep theirs. */
+export function mapPaint(C: MapPalette, satellite: boolean, H: number | null): Record<string, Record<string, unknown>> {
   const out: Record<string, Record<string, unknown>> = {};
   const swap = (a: string, b: unknown) => (H === null ? a : (['interpolate', ['linear'], ['zoom'], H, a, H + 1, b] as unknown));
-  const plain = s.look === 'satellite' && !s.labels;
   for (const l of vectorLayers(C)) {
     const paint = { ...(l.paint ?? {}) } as Record<string, unknown>;
     out[l.id] = paint;
-    if (!isImagery(s.look)) continue;
+    if (!satellite) continue;
     if (l.type === 'symbol') {
-      paint['text-color'] = swap(l.id === 'omt-water-name' ? INK.water : l.id === 'omt-quarter' || l.id === 'omt-road-name' ? INK.soft : INK.name, paint['text-color']);
+      paint['text-color'] = swap(l.id === 'omt-water-name' ? INK.water : l.id === 'omt-quarter' ? INK.soft : INK.name, paint['text-color']);
       paint['text-halo-color'] = swap(INK.halo, C.halo); paint['text-halo-width'] = 1.5;
-      const street = STREET_OPACITY(paint, 'text-opacity');
-      // Half-faded words over a picture read as smudges, so neighborhoods wait, then arrive quickly.
-      paint['text-opacity'] = ramp(handStops(plain ? NONE : l.id === 'omt-quarter' ? [[11.35, 0], [11.55, 1]] : street, H, street));
+      const street = streetOpacity(paint['text-opacity']);
+      paint['text-opacity'] = ramp(handStops(NAMES[l.id] ?? street, H, street));
     } else if (OVER[l.id]) {
-      const line = l.type === 'line', key = line ? 'line-opacity' : 'fill-opacity', street = STREET_OPACITY(paint, key);
-      if (line && l.id !== 'omt-rail') paint['line-color'] = swap(l.id.startsWith('omt-road') ? INK.road : INK.line, paint['line-color']);
-      paint[key] = ramp(handStops(plain ? NONE : OVER[l.id]!, H, street));
+      const line = l.type === 'line', key = line ? 'line-opacity' : 'fill-opacity', street = streetOpacity(paint[key]);
+      if (l.id === 'borders' || l.id === 'omt-region-line') paint['line-color'] = swap(INK.line, paint['line-color']);
+      paint[key] = ramp(handStops(OVER[l.id]!, H, street));
     }
   }
   return out;
 }
-
-/** The pictures themselves. Opus: deeper shadows, calmer colour, nothing burned out; a lift in the light theme, never a black veil. */
-export function picturePaint(s: LookState, light: boolean, H: number | null, from: [number, number]): Record<string, unknown> {
-  const grade = s.look === 'satellite' ? { 'raster-saturation': 0, 'raster-contrast': 0, 'raster-brightness-min': 0, 'raster-brightness-max': 1 }
-    : light ? { 'raster-saturation': -0.16, 'raster-contrast': -0.02, 'raster-brightness-min': 0.07, 'raster-brightness-max': 1 }
-    : { 'raster-saturation': -0.2, 'raster-contrast': 0.12, 'raster-brightness-min': 0.01, 'raster-brightness-max': s.look === 'cinema' ? 0.86 : 0.84 };
+/** How strongly a picture shows: in over `from`, out at the handover. Nothing else is ever done to it. */
+export function pictureOpacity(on: boolean, H: number | null, from: [number, number]): number | ExpressionSpecification {
+  if (!on) return 0;
   const stops: Stops = [[from[0], 0], [from[1], 1]];
-  if (H !== null) stops.push([Math.max(H, from[1] + 0.1), 1], [Math.max(H, from[1] + 0.1) + 0.9, 0]);
-  return { ...grade, 'raster-opacity': isImagery(s.look) ? ramp(stops) : 0 };
+  if (H !== null) { const h = Math.max(H, from[1] + 0.1); stops.push([h, 1], [h + 0.9, 0]); }
+  return ramp(stops);
 }
+/**
+ * The Earth from space stays until the ground below has arrived. Pictures take over at once. The dark street map comes
+ * through a long, thinning veil of the Earth's own land and sea; the light one takes over quickly, where a veil is only mud.
+ */
+export const earthOpacity = (on: boolean, light = false): ExpressionSpecification => ramp(on ? [[0, 1], [3.7, 1], [4.2, 0]] : light ? [[0, 1], [3.2, 1], [3.9, 0]] : [[0, 1], [3.2, 1], [4.3, 0.4], [6, 0]]) as ExpressionSpecification;
 
-/** Aerial photographs come brighter and bluer than the satellite above them; graded to meet it. Satellite leaves them as they are. */
-export const aerialGrade = (s: LookState, light: boolean, a: Pick<Aerial, 'id'>): Record<string, unknown> => (s.look === 'satellite' ? {}
-  : { 'raster-brightness-max': light ? 0.94 : a.id === 'us' ? 0.72 : 0.8, 'raster-saturation': a.id === 'us' ? -0.34 : -0.2, 'raster-contrast': light ? -0.04 : 0.06 });
-
-/** Light across the land, where there are pictures. The street map does without: it is the light choice, for any device and connection. */
-export function reliefPaint(s: LookState, light: boolean): Record<string, unknown> {
-  const k = s.look === 'cinema' ? 1.35 : 1;
-  const tone = { 'hillshade-shadow-color': '#03070f', 'hillshade-highlight-color': light ? 'rgba(255,244,224,.42)' : 'rgba(255,238,210,.34)', 'hillshade-accent-color': '#0a111f' };
-  return { ...tone, 'hillshade-exaggeration': ramp([[4, 0], [6, 0.3 * k], [9, 0.38 * k], [12, 0.26 * k], [14.5, 0.08 * k]]) };
-}
-
-/** How the camera stands when it arrives at a city. Never steeper on a phone, where the far half of a leaning map is mostly haze. */
-export const arrival = (s: LookState, phone: boolean) => ({ zoom: s.look === 'standard' ? 10.6 : s.look === 'cinema' ? 12.6 : 11.7, pitch: !s.tilt || s.look === 'standard' ? 0 : s.look === 'cinema' ? 56 : phone ? 26 : 36 });
+/** Where a flight to a city ends. Always overhead: the lean belongs to the way down (`LEAN`), and to whoever asks for it. */
+export const arrivalZoom = (satellite: boolean) => (satellite ? 11.7 : 11);
+/** On the way down; and when a person asks for perspective. Never steeper on a phone, where the far half of a leaning map is haze. */
+export const LEAN = { fall: (phone: boolean) => (phone ? 18 : 30), view: (phone: boolean) => (phone ? 45 : 54) };
 /** From here on a city's people are a name at the foot of the map, never a mark over a street or a building. */
 export const DOCK_ZOOM = 12.9;
