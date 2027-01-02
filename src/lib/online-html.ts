@@ -56,7 +56,7 @@ export function onlineItemHtml(p: OnlinePerson, viewer: { hosting: string | null
     `</button></li>`;
 }
 
-export interface MeView { name: string; photo: string | null; status: StatusDoc | null; invisible: boolean; /** Do Not Disturb is on. */ dnd?: boolean | null; canSet: boolean }
+export interface MeView { name: string; photo: string | null; status: StatusDoc | null; invisible: boolean; /** Do Not Disturb is on. */ dnd?: boolean | null; /** The live Session they host. */ hosting?: string | null; canSet: boolean }
 /** The member's own picture, first in the row: the door to their status. */
 export function onlineMeHtml(me: MeView, now: number): string {
   const line = me.invisible ? 'Invisible' : me.dnd ? 'Do Not Disturb' : me.hosting ? 'Hosting' : me.status ? statusShort(me.status) : me.canSet ? 'Set status' : '';

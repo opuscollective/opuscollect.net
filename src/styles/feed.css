@@ -13,7 +13,7 @@
 @media (min-width: 1180px) {
   .app:has(> .fd) { --page-x: clamp(40px, 4vw, 64px); }
   .pg.fd { max-width: calc(var(--fd-w) + 52px + 300px); grid-template-columns: minmax(0, var(--fd-w)) 300px; gap: 0 52px; }
-  .fd__side { display: block; position: sticky; top: 24px; align-self: start; max-height: calc(100vh - 48px); overflow-y: auto; scrollbar-width: none; padding-top: 58px; }
+  .fd__side { display: block; position: sticky; top: 60px; align-self: start; max-height: calc(100vh - 72px); overflow-y: auto; scrollbar-width: none; padding-top: 58px; }
   .fd__side::-webkit-scrollbar { display: none; }
 }
 

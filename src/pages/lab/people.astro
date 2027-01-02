@@ -20,7 +20,6 @@ const l = decode(PICK) ?? look('c'), q = Astro.url.searchParams, theme = q.get('
 const s = PEOPLE_STATES.find((x) => x[0] === q.get('s')) ?? PEOPLE_STATES[3], h = HEADINGS.find((x) => x === q.get('h')) ?? HEADING;
 const f = peopleFixture(env!.SITE_ENV, s[0])!;
 const me = { pid: 'me', handle: null, name: 'You', photo: '/images/placeholders/recording-artist.jpg', status: null, invisible: false, dnd: false, showSeen: true, shareListening: false, hosting: null, canSet: true, studio: s[0] === 'discord' ? 'app' as const : null, discord: s[0] === 'discord' };
-const meet = (f.total + f.away.length < 5 ? [['Nia Fox', 'Vocalist', 'vocalist.jpg'], ['Cal Rivers', 'Producer', 'producer.jpg'], ['Hana Ito', 'Mixing Engineer', 'mixing-engineer.jpg'], ['Leo Park', 'DJ', 'dj.jpg']] : [])
   .map(([name, role, p]) => ({ name, handle: '', href: '#', photo: '/images/placeholders/' + p, specialtyLabel: role, city: '' }) as PersonItem);
 const NOTE: Record<string, string> = {
   new: 'Nobody to show yet, so the section leads to real people who could be the first.', offline: 'Nobody is here, and the five of them still are. “Online” above five people who are offline is where that name stops being true.',
@@ -42,7 +41,7 @@ const url = (o: Record<string, string>) => '?' + new URLSearchParams({ s: s[0], 
       <nav class="rf__pick" aria-label="Name">{HEADINGS.map((x) => { const w = headingWords(x, f.total); return <a href={url({ h: x })} aria-current={x === h ? 'true' : undefined}>{w.title}{w.count && x !== 'online' ? ' · ' + w.count : ''}{x === 'live' ? ' (changes)' : ''}</a>; })}</nav>
     </header>
     <main class="rf__body">
-      <OnlineRow now={{ me, ...f }} t={Date.now()} example heading={h} meet={meet} canConnect />
+      <OnlineRow now={{ me, ...f }} t={Date.now()} example heading={h} />
       <p class="rf__say">Example people. {NOTE[s[0]] ?? 'Rest on a face, or press it, for what you can do with them.'}</p>
     </main>
     <OnlineKit me={me} />

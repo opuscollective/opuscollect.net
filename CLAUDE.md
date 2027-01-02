@@ -722,12 +722,16 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - My choices, unconfirmed: what phones open; moments only on top-level comments; the dark stage in the light theme.
 - `.ln` and `.op` are taken by `motion.css` and the profile: never reuse a short class name without a search.
 
-## Mobile first (Bogo 2027-01-01; PLAYGROUND ONLY; full detail `docs/mobile-first.md`)
-- His words: Opus "needs to feel like an application somebody would download from the App Store and use every day"; "I want to review the visual direction before committing to a platform-wide implementation."
-- `/lab/home` holds three phone Homes (A Familiar Social, B Opus Native, C Content First). **He has not picked**: do not build any of it into the product, and do not start the later phases, before he does.
-- **D, Connection Driven** (Bogo 2027-01-02, `/lab/connect`): people, presence and participation before content; one surface from a portrait to the whole profile. Built to be compared, **not chosen**: "Do not implement major architectural or relationship changes until we review the direction together."
-- Follow, connection and message request are independent in the code already; keep them so. No follow on accept unless he decides it.
-- My recommendation: D, with the two feeds under people. The audit, D's reasoning and what is real are in the doc.
+## Home is Connection Driven (D, chosen by Bogo 2027-01-01, 7:04 PM CT; PREVIEW ONLY until he approves; no migration; full detail `docs/mobile-first.md`)
+- His words: "turn the direction into genuine working Opus components"; "Avoid creating unnecessary parallel versions of the same feature"; "Never fabricate activity". Where this differs from any Home text in this file, it wins.
+- **Order**: Connections, For You / Following, then a waiting request, Live now and posts. Computers: quick creation, Continue, People to meet at the right. Phones: the plus makes things; no quick-action line.
+- **One person sheet** (`person-sheet.ts`, `person-card.ts`, `/api/people/<handle>`): any face with `data-person` opens it, and the profile preview is its second step. Never build another card. What it may say is decided on the server.
+- **Live now stands above the posts**, never after the third, arranged by how many there are. Its picture is who is in it; nothing is ever uploaded.
+- **Nothing below the first feed may hold Home up**: `/api/home/around`, each part failing alone. Continue is at most three real things, and what only this device knows never leaves it.
+- **Logo only** at the top of the side bar and the phone's Home ("No more like words, just a logo up there").
+- Accepting a connection follows nobody. Connections are never recommended.
+- My choices, unconfirmed: three in Continue; people, sounds and offers after posts 3, 6 and 9; the pencil at the top left on phones.
+- Checks: `scripts/qa-home/journey.mjs`. Chromium only. `/lab/home` and `/lab/connect` are deleted; do not bring A, B or C back.
 
 ## Native integration (Bogo 2026-12-25; long-term roadmap, NOTHING BUILT; `docs/native-integration.md`)
 - Dynamic Island, Live Activities, widgets, push, calendar and deep links will read **one activity lifecycle** (requested, upcoming, active, ending, completed, canceled), derived from start, end, status and now, with one adapter per kind. Never a separate system per feature.
@@ -735,6 +739,8 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - Do not start a native app or imitate system surfaces inside the website.
 
 # Part 2 — Reference and decision history
+
+- 2027-01-01 (7:04 PM CT): Bogo chose Direction D with refinements; built as real components on a preview (Part 1, "Home is Connection Driven"). At 7:18 PM: logo only, no words. Supersedes the Live Sessions row after the third post and Quick Actions on phones.
 
 - 2027-01-01 (6:27 PM CT): Bogo's Connection-Driven directive, Roblox as the functional reference. Direction D built on the private preview beside A, B and C. My choices, unconfirmed: feeds under people, one swiping row besides people, no automatic follow.
 
