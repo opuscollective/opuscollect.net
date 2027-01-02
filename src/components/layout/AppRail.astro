@@ -15,13 +15,12 @@ import { HAPPENING_ENABLED, DISCOVER_ENABLED } from '@/lib/features';
 import { DEMOS_ENABLED } from '@/lib/demos';
 import { SOUNDS_ENABLED } from '@/lib/sounds';
 import ThemeSwitch from '../ui/ThemeSwitch.astro';
-import { MEMBER_MORE, NAV_ICONS } from '@/data/site';
+import { MEMBER_MORE, NAV_ICONS, RAIL_BRAND } from '@/data/site';
 import SessionDock from './SessionDock.astro';
 import { FEED_ENABLED, SERVICES_ENABLED } from '@/lib/features';
 import { SCOPES } from '@/lib/discover-search';
 import { SEAL_SVG } from '@/lib/person';
 import QuickSheet from '../actions/QuickSheet.astro';
-import { menuHtml } from '@/lib/quick-actions-html';
 interface Props { discord?: boolean }
 /** Side bar icons: the line drawing, and the solid one for the place you are in (desktop; rail.css). `ln` = stays a
  *  line but heavier; `cut` = drawn in the page colour over the solid shape. */
@@ -50,7 +49,6 @@ const at = {
   future: under('/future'),
 };
 const cur = (on: boolean) => (on ? 'page' : undefined);
-const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: [], remote: true });
 ---
 {/* Whether the side bar is narrow, before it is drawn. The member's own choice is `opus.rail.state`. Messages and World
     (with Sessions) need the width, so there it is narrow by itself; opening it there is remembered for that place alone
@@ -59,9 +57,9 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
 <nav class="rail" id="app-rail" aria-label="Opus" data-rail>
   <span class="rail__lens" aria-hidden="true" data-rail-lens></span>
   <div class="rail__top rail__desk">
-    <a class="rail__i rail__brand" href="/" aria-label="Opus Collective home">
+    <a class="rail__i rail__brand" href="/" aria-label="Opus home">
       <span class="rail__ic"><OpusMark size={30} /></span>
-      <span class="rail__l rail__word wordmark">Opus Collective</span>
+      {RAIL_BRAND === 'opus' ? <span class="rail__l rail__word rail__word--opus">OPUS</span> : RAIL_BRAND === 'full' && <span class="rail__l rail__word wordmark">Opus Collective</span>}
     </a>
     <button class="rail__tog" type="button" aria-label="Collapse sidebar" aria-controls="app-rail" aria-expanded="true" data-tip="Expand" data-rail-toggle>
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3.5"/><path class="rail__pane" d="M7 4.500h2.500v15H7A3.500 3.500 0 0 1 3.500 16V8A3.500 3.500 0 0 1 7 4.500z"/><path d="M9.5 4.500v15"/></svg>
@@ -113,7 +111,7 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
     <b class="rail__b rail__n" data-hdr-home hidden></b>
   </button>
   {/* Create (desktop): one button for everything a member can make, from any page. */}
-  <button class="rail__create rail__desk" type="button" aria-label="Create" data-tip="Create" aria-haspopup="menu" aria-expanded="false" aria-controls="rail-create" data-rail-create>
+  <button class="rail__create rail__desk" type="button" aria-label="Create" data-tip="Create" aria-haspopup="menu" aria-expanded="false" aria-controls="create-menu" data-rail-create data-create>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="rail__create-l">Create</span>
   </button>
 
@@ -136,12 +134,6 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
     mark on it when they are on their page. On phones and tablets everything that is theirs (Settings, Works, Your Opus…)
     belongs to it too; the side bar keeps those under Home. */}
 <script is:inline>(function(w,d){var H=/^\/(account(?!\/world(\/|$))|works|business|bookings|clans\/(mine|new)|world\/cities|events|services|opportunities|projects|party)(\/|$)/;w.__railMe=function(handle){var r=d.getElementById('app-rail'),m=r&&r.querySelector('.rail__me');if(!m)return;var p=location.pathname.toLowerCase(),h='/'+String(handle||'').toLowerCase(),touch=w.matchMedia('(max-width: 960px)').matches,own=/^\/(network|me)(\/|$)/.test(p)||h!=='/'&&(p===h||p.indexOf(h+'/')===0&&!/^\/[^/]+\/(sounds|demos)\//.test(p)),home=r.querySelector('[data-go="home"]');if(touch&&H.test(p)){own=true;if(home)home.removeAttribute('aria-current')}else if(H.test(p)&&home)home.setAttribute('aria-current','page');d.documentElement.toggleAttribute('data-own',h!=='/'&&p===h);var s=r.querySelector('.rail__roomy[aria-current]'),g=r.querySelector('[data-go="search"]');if(s&&g&&w.matchMedia('(max-width: 640px)').matches)g.setAttribute('aria-current','page');if(own&&!r.querySelector('.rail__i[aria-current]:not(.rail__me):not(.rail__brand)'))m.setAttribute('aria-current','page');else m.removeAttribute('aria-current')};var x=null;try{x=JSON.parse(localStorage.getItem('opus.rail.me')||'null')}catch(e){}x=x&&x.me;if(d.cookie.indexOf('opus_in=1')<0)x=null;if(x&&x.handle)d.querySelector('.rail__me').href='/'+x.handle;w.__railMe(x&&x.handle);if(x&&x.photo){var f=d.querySelector('.rail__me [data-rail-face]');f.classList.remove('st-blank');f.style.backgroundImage='url("'+x.photo+'")'}})(window,document)</script>
-
-{/* Create's menu: the member's Quick Actions (src/lib/quick-actions.ts), theirs first. These four rows stand here until the
-    browser has their own list (src/scripts/quick-actions.ts); each is a link that works by itself. */}
-<div class="rcm" id="rail-create" role="menu" aria-label="Create" data-rail-create-menu hidden>
-  <Fragment set:html={START_ROWS} />
-</div>
 
 <QuickSheet />
 
@@ -169,6 +161,7 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
 <div class="railm" id="rail-menu" data-rail-menu role="group" aria-label="More" hidden>
   <div class="railm__view" data-view="main">
     <ul role="list">
+      <li><button type="button" class="railm__row railm__st" data-sheet-open="on-status" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" set:html={NAV_ICONS.presence} /><span>Status</span><small data-my-presence></small></button></li>
       {FEED_ENABLED && <li><a class="railm__row" href="/account/yours"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="9" rx="1.500"/><rect x="13" y="4" width="7" height="5" rx="1.500"/><rect x="13" y="11" width="7" height="9" rx="1.500"/><rect x="4" y="15" width="7" height="5" rx="1.500"/></svg><span>Your Opus</span></a></li>}
       {FEED_ENABLED && <li><a class="railm__row" href="/account/world?tab=saved"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.500 4.500h11v15.500l-5.500-4-5.500 4z"/></svg><span>Saved</span></a></li>}
       {MEMBER_MORE.map((l) => (
@@ -197,6 +190,7 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
 </div>
 
 <script>
+  import { setFace } from '@/lib/face';
   import { edges } from '@/lib/stretch';
   const rail = document.querySelector<HTMLElement>('#app-rail');
   // The look Opus wears (src/server/wear-look.ts) brings its own icons and Create.
@@ -294,7 +288,6 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
   // The navigation answers the tap itself (Bogo 2026-12-17: "Navigation should respond immediately"): the mark of
   // where you are goes to the tapped place at once, gliding where the browser can, while the next page is on its way.
   rail?.addEventListener('click', (e) => {
-    rail.classList.add('is-used');
     if (!own && Date.now() - swallow < 450) { e.preventDefault(); e.stopPropagation(); return; }
     const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a.rail__i[href]');
     if (!a || a.hasAttribute('aria-current') || a.classList.contains('rail__brand') || (a.classList.contains('rail__me') && !matchMedia('(max-width: 960px)').matches)) return;
@@ -302,6 +295,7 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
     // At once, in the same frame as the tap, as in the playground: it used to wait for the next page to arrive
     // (the page change handles the click itself, which this took for "handled in place"), so the mark left late and
     // moved while the new page was being put in.
+    rail.classList.add('is-used'); // from here the solid icon arrives; not for a press that only turns the bar
     rail.querySelectorAll('.rail__i[aria-current]').forEach((x) => x.removeAttribute('aria-current'));
     rail.querySelectorAll<HTMLAnchorElement>('a.rail__i[href]').forEach((x) => { if (x.getAttribute('href') === a.getAttribute('href')) x.setAttribute('aria-current', 'page'); });
   }, true);
@@ -371,7 +365,7 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
   const drawMe = (d: Me) => {
     mine = d.me?.handle ?? ''; if (mine) document.querySelector<HTMLAnchorElement>('.rail__me')!.href = '/' + mine; markMe(); // their own address, so a second tap goes to its top
     document.querySelectorAll<HTMLElement>('[data-rail-at]').forEach((n) => { n.textContent = mine ? '@' + mine : ''; });
-    document.querySelectorAll<HTMLElement>('[data-rail-face]').forEach((f) => { f.classList.toggle('st-blank', !d.me?.photo); f.style.backgroundImage = d.me?.photo ? `url("${d.me.photo}")` : ''; });
+    document.querySelectorAll<HTMLElement>('[data-rail-face]').forEach((f) => { f.classList.toggle('st-blank', !d.me?.photo); f.style.backgroundImage = d.me?.photo ? `url("${d.me.photo}")` : ''; setFace(f, d.me?.name, d.me?.photo); });
     document.querySelectorAll<HTMLElement>('[data-rail-name]').forEach((n) => { n.textContent = d.me?.name || 'Profile'; });
     document.querySelectorAll<HTMLElement>('[data-rail-seal]').forEach((n) => { n.hidden = !d.me?.verified; });
     const dc = document.querySelector<HTMLElement>('[data-rail-dc]');
@@ -381,7 +375,7 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
     document.querySelectorAll<HTMLElement>('[data-dc-hide]').forEach((b) => { b.hidden = !!d.discord; });
   };
   try { const saved = localStorage.getItem('opus.rail.me'); if (saved && document.cookie.split('; ').indexOf('opus_in=1') > -1) drawMe(JSON.parse(saved) as Me); } catch { /* private window */ }
-  window.addEventListener('opus:me', (e) => { const d = (e as CustomEvent<Me>).detail; drawMe(d); try { localStorage.setItem('opus.rail.me', JSON.stringify(d)); } catch { /* private window */ } });
+  window.addEventListener('opus:me', (e) => { const d = (e as CustomEvent<Me>).detail; drawMe(d); try { const was = (JSON.parse(localStorage.getItem('opus.rail.me') || '{}') as Partial<Me>).me?.handle; if (d.me && was !== d.me.handle) for (const k of ['opus.world.open.v1', 'opus.world.open.last']) localStorage.removeItem(k); /* another member on this browser: World opens their way */ localStorage.setItem('opus.rail.me', JSON.stringify(d)); } catch { /* private window */ } });
   // Setup or a photo change just finished: the member's own face is drawn now and remembered, not after the next page load.
   window.addEventListener('opus:me-patch', (e) => {
     const p = (e as CustomEvent<{ photo?: string | null; name?: string }>).detail ?? {};
@@ -395,11 +389,13 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
 </script>
 
 <script>
+  import { setFace } from '@/lib/face';
   // The desktop side bar's own pieces (Bogo 2026-12-23): collapse, the names beside a collapsed bar, Create, the Search
   // panel, and Notifications standing beside the bar.
   import { actionRows, initQuickActions } from '@/scripts/quick-actions';
-  import { gridStep } from '@/lib/quick-actions-html';
+  import { closeCreate, initCreate } from '@/scripts/create-menu';
   import { PIN, searchOpus, type Hit } from '@/scripts/search-client';
+  import { CURVES, TIMINGS, bezier } from '@/lib/motion-system';
   const root = document.documentElement;
   const rail = document.querySelector<HTMLElement>('#app-rail');
   const desk = matchMedia('(min-width: 961px)'), roomy = matchMedia('(min-width: 1280px)');
@@ -410,25 +406,53 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
     // ── Collapse: the member's choice, kept on this device. Under 1280px the bar is always the narrow one.
     const tog = $<HTMLButtonElement>('[data-rail-toggle]');
     const sayTog = () => { if (!tog) return; const c = root.dataset.rail === 'collapsed'; tog.setAttribute('aria-expanded', String(!c)); tog.setAttribute('aria-label', c ? 'Expand sidebar' : 'Collapse sidebar'); tog.dataset.tip = c ? 'Expand' : 'Collapse'; };
-    let moving = 0;
     sayTog();
-    /** Narrow or wide. The page is laid out once, at its final place; the bar's own width and the page's column glide there. */
+    /**
+     * Narrow or wide, answered in the frame of the press and free to be turned round at any moment.
+     * Everything is laid out once, at its final place. The bar is then held at its open width and covered or uncovered from
+     * the right (clip-path), and what has moved glides there (transform): no frame after the first lays anything out. A
+     * second press starts from what is on screen, not from either end.
+     */
+    let glides: Animation[] = [], turnNo = 0;
+    const EDGE = { duration: TIMINGS.find((t) => t.name === '--m-rail')!.ms, easing: bezier(CURVES.find((t) => t.name === '--m-spatial')!.at), fill: 'both' as const };
+    const cut = (el: Element) => Number(/inset\(0px ([\d.]+)px/.exec(getComputedStyle(el).clipPath)?.[1] ?? 0);
+    const turnNow = (c: boolean) => {
+      const make = $<HTMLElement>('[data-rail-create]'), lens = $<HTMLElement>('[data-rail-lens]'), acct = rail.querySelector<HTMLElement>('.rail__acct');
+      const cols = [...document.querySelectorAll<HTMLElement>('#main > .app > *, #main > .ms')].filter((n) => n.matches('.ms') || !['absolute', 'fixed'].includes(getComputedStyle(n).position));
+      const words = [...rail.querySelectorAll<HTMLElement>('.rail__l')], moved = make ? [make, ...cols] : cols;
+      // What is on screen now, in the middle of a turn or not.
+      const shown = rail.offsetWidth - cut(rail), x0 = moved.map((n) => n.getBoundingClientRect().left), ink = c ? Number(getComputedStyle(words[1]!).opacity) : rail.classList.contains('is-turning') ? Number(getComputedStyle(words[1]!).opacity) : 0;
+      let wide = rail.offsetWidth;
+      glides.forEach((a) => a.cancel()); glides = [];
+      rail.classList.remove('is-turning'); rail.style.width = '';
+      if (c) root.dataset.rail = 'collapsed'; else delete root.dataset.rail;
+      const end = rail.offsetWidth, x1 = moved.map((n) => n.getBoundingClientRect().left);
+      wide = Math.max(wide, end);
+      rail.classList.add('is-turning'); rail.style.width = wide + 'px';
+      // Held open, the circle stands in the middle of the open bar: it is carried to where it will be.
+      const heldAt = make?.getBoundingClientRect().left ?? 0;
+      const clip = (el: Element | null, from: number, to: number, r = '') => { if (el) glides.push(el.animate([{ clipPath: `inset(0px ${Math.max(0, from)}px 0px 0px${r})` }, { clipPath: `inset(0px ${Math.max(0, to)}px 0px 0px${r})` }], EDGE)); };
+      clip(rail, wide - shown, wide - end);
+      // The quiet surfaces keep their corners while the edge passes.
+      const round = ' round ' + (getComputedStyle(rail).getPropertyValue('--bar-r').trim() || '12px');
+      clip(lens, wide - shown, wide - end, round); clip(acct, wide - shown, wide - end, round);
+      moved.forEach((n, i) => { const at = n === make ? heldAt : x1[i]!, from = x0[i]! - at, to = x1[i]! - at; if (Math.abs(from - to) > .5) glides.push(n.animate([{ transform: `translateX(${from}px)` }, { transform: to ? `translateX(${to}px)` : 'none' }], EDGE)); });
+      words.forEach((n) => glides.push(n.animate([{ opacity: ink }, { opacity: c ? 0 : 1 }], { duration: c ? 110 : 150, delay: c ? 0 : 50, easing: 'linear', fill: 'both' })));
+      const mine = ++turnNo;
+      void glides[0]!.finished.then(() => {
+        if (mine !== turnNo) return;
+        rail.classList.remove('is-turning'); rail.style.width = '';
+        glides.forEach((a) => a.cancel()); glides = [];
+        window.dispatchEvent(new Event('resize')); // whatever measures the window measures once, when nothing is moving
+      }).catch(() => { /* turned round before it arrived */ });
+    };
+    /** Narrow or wide. */
     const turn = (c: boolean, glide = true) => {
       if (c === (root.dataset.rail === 'collapsed')) return;
       const fluid = root.dataset.motion === 'fluid' && roomy.matches;
-      const make = $<HTMLElement>('[data-rail-create]');
-      const cols = fluid && glide ? [...document.querySelectorAll<HTMLElement>('#main > .app > *, #main > .ms')].filter((n) => n.matches('.ms') || !['absolute', 'fixed'].includes(getComputedStyle(n).position)) : [];
-      const w0 = rail.offsetWidth, m0 = make?.offsetWidth ?? 0, x0 = cols.map((n) => n.getBoundingClientRect().left);
+      if (fluid && glide) { turnNow(c); sayTog(); hideTip(); closeCreate(); if ($('[data-world]')) requestAnimationFrame(() => window.dispatchEvent(new Event('resize'))); return; }
       if (c) root.dataset.rail = 'collapsed'; else delete root.dataset.rail;
       sayTog(); hideTip(); closeCreate();
-      if (fluid) {
-        const t = { duration: 220, easing: 'cubic-bezier(.2,.75,.25,1)' };
-        const m1 = make?.offsetWidth ?? 0; // read before the bar itself starts from its old width
-        rail.classList.add('is-moving'); moving++;
-        rail.animate([{ width: w0 + 'px' }, { width: rail.offsetWidth + 'px' }], t).finished.catch(() => {}).then(() => { if (!--moving) rail.classList.remove('is-moving'); });
-        make?.animate([{ width: m0 + 'px' }, { width: m1 + 'px' }], t);
-        cols.forEach((n, i) => { const dx = x0[i]! - n.getBoundingClientRect().left; if (dx) n.animate([{ transform: 'translateX(' + dx + 'px)' }, { transform: 'none' }], t); });
-      }
       // Whatever measures the window (World's map, the feed's columns) measures again.
       requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
     };
@@ -444,13 +468,16 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
     // ── Names: with the bar collapsed, a place's name stands beside its icon on hover and on keyboard focus.
     const tip = $<HTMLElement>('[data-rail-tip]');
     let tipFor: Element | null = null;
-    const hideTip = () => { tip?.classList.remove('is-on'); tipFor = null; };
+    // The first name waits a moment; while names are being read, the next one is simply there (Apple's menus do the same).
+    let tipAt = -1e9;
+    const hideTip = () => { if (tip?.classList.contains('is-on')) tipAt = performance.now(); tip?.classList.remove('is-on'); tipFor = null; };
     const showTip = (el: HTMLElement) => {
       if (!tip || !desk.matches || !el.dataset.tip) return;
       const always = el.matches('[data-rail-toggle]'), bare = el.matches('[data-rail-create]') && root.dataset.lkMake === 'circle'; // a control with no word of its own beside it
       if (!collapsed() && !always && !bare) return;
       if (el.getAttribute('aria-expanded') === 'true' && !always) return; // its own panel is the answer
       const r = el.getBoundingClientRect();
+      tip.classList.toggle('is-next', performance.now() - tipAt < 300);
       tip.textContent = el.dataset.tip; tip.style.left = Math.round(r.right + 10) + 'px'; tip.style.top = Math.round(r.top + r.height / 2) + 'px';
       tip.classList.add('is-on'); tipFor = el;
     };
@@ -468,24 +495,9 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
     new MutationObserver(panels).observe(root, { attributes: true, attributeFilter: ['class'] });
     panels();
 
-    // ── Create: a menu of the ways of making something that already exist.
-    const cBtn = $<HTMLButtonElement>('[data-rail-create]'), cMenu = $<HTMLElement>('[data-rail-create-menu]');
-    const cItems = () => cMenu ? [...cMenu.querySelectorAll<HTMLElement>('[role="menuitem"]')].filter((n) => !n.hidden) : [];
-    const closeCreate = (focus = false) => { if (!cMenu || cMenu.hidden) return; cMenu.hidden = true; cBtn?.setAttribute('aria-expanded', 'false'); if (focus) cBtn?.focus(); };
-    const openCreate = (focusIn: boolean) => {
-      if (!cBtn || !cMenu) return;
-      cMenu.hidden = false; cBtn.setAttribute('aria-expanded', 'true'); hideTip();
-      const b = cBtn.getBoundingClientRect(), h = cMenu.offsetHeight, R = rail.getBoundingClientRect();
-      if (collapsed()) { cMenu.style.left = Math.round(R.right + 6) + 'px'; cMenu.style.width = ''; cMenu.style.top = Math.max(12, Math.min(innerHeight - h - 12, Math.round(b.top + b.height / 2 - h / 2))) + 'px'; }
-      else { cMenu.style.left = Math.round(b.left) + 'px'; cMenu.style.width = Math.round(b.width) + 'px'; cMenu.style.top = (b.top - h - 8 >= 12 ? Math.round(b.top - h - 8) : Math.round(b.bottom + 8)) + 'px'; }
-      if (focusIn) cItems()[0]?.focus();
-    };
-    cBtn?.addEventListener('click', (e) => { e.stopPropagation(); if (cMenu?.hidden) openCreate(e.detail === 0); else closeCreate(); });
-    cMenu?.addEventListener('click', (e) => {
-      const row = (e.target as HTMLElement).closest<HTMLElement>('[role="menuitem"]');
-      if (!row) return;
-      closeCreate(); // what the row does is src/scripts/quick-actions.ts
-    });
+    // ── Create: one menu for every screen (src/scripts/create-menu.ts).
+    initCreate();
+    addEventListener('opus:create', (e) => { if ((e as CustomEvent<boolean>).detail) { hideTip(); closeSearch(); } });
     initQuickActions();
 
     // ── Search: a panel that opens over the page; the page underneath does not move or reload.
@@ -502,6 +514,7 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
       const row = (h: Hit, recent: boolean) => {
         const a = el('a', 'rsp__row'); a.href = h.href.startsWith('/') ? h.href : '/';
         const pic = el('span', 'rsp__pic' + (h.round ? ' rsp__pic--round' : '') + (h.type === 'places' ? ' rsp__pic--pin' : h.img ? '' : ' st-blank') + (h.live ? ' is-live' : ''));
+        if (h.round && h.type !== 'places') setFace(pic, h.title, h.img);
         if (h.img) pic.style.backgroundImage = 'url("' + h.img.replace(/["\\\n]/g, '') + '")';
         if (h.type === 'places') pic.innerHTML = PIN;
         const w = el('span', 'rsp__w'), t = el('span', 'rsp__n'); t.append(el('span', 'rsp__nt', h.title));
@@ -594,17 +607,8 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
       document.addEventListener('pointerdown', (e) => { const t = e.target as Node; if (sp.classList.contains('is-open') && !sp.contains(t) && !sBtn.contains(t)) close(); });
       desk.addEventListener('change', () => close());
     }
-    document.addEventListener('click', (e) => { if (cMenu && !cMenu.hidden && !cMenu.contains(e.target as Node)) closeCreate(); });
-    document.addEventListener('keydown', (e) => {
-      if (!cMenu || cMenu.hidden) return;
-      if (e.key === 'Escape') { closeCreate(true); return; }
-      if (e.key === 'Tab') { closeCreate(); return; }
-      const items = cItems(), to = gridStep(e.key, items.indexOf(document.activeElement as HTMLElement), items.length);
-      if (to < 0 || !items.length) return;
-      e.preventDefault(); items[to]!.focus();
-    });
-    addEventListener('opus:going', () => { closeCreate(); closeSearch(); hideTip(); });
-    addEventListener('resize', () => { closeCreate(); hideTip(); });
+    addEventListener('opus:going', () => { closeSearch(); hideTip(); });
+    addEventListener('resize', hideTip);
 
     // ── Notifications stand beside the bar on desktop. While they are open the bar is behind the dialog, so a press
     // on another place there closes them and goes to that place in the one press.
@@ -665,8 +669,8 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
     .rail__ic { width: 48px; height: 44px; }
     .rail__ic svg:not(.opus-mark) { width: 22px; height: 22px; }
     /* Labels: one size, medium weight, so the rail reads as firm as the rest of the type (Bogo 2026-11-29). */
-    .rail__l { display: none; padding-left: 4px; font-size: var(--fs-ui); font-weight: 500; letter-spacing: -0.01em; }
-    .rail__i[aria-current] .rail__l { font-weight: 600; }
+    .rail__l { display: none; padding-left: 4px; font-size: var(--fs-ui); font-weight: var(--fw-ui); letter-spacing: -0.01em; }
+    .rail__i[aria-current] .rail__l { font-weight: var(--fw-title); }
     .rail__brand { margin-bottom: 18px; color: var(--text); }
     .rail__brand:hover { background: none; }
     .rail__l.rail__word { font-size: 12.5px; letter-spacing: 0.13em; }
@@ -676,7 +680,7 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
     /* Open a session is the one action on the bar: a quiet outlined pill. */
     .rail__act { margin-top: 14px; color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong); }
     .rail__sub { height: 34px; }
-    .rail__sub .rail__l { font-size: 13.5px; font-weight: 400; }
+    .rail__sub .rail__l { font-size: 13.5px; font-weight: var(--fw-copy); }
     .rail__dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .55; }
     .rail__dc .rail__l { overflow: hidden; text-overflow: ellipsis; }
     .rail__dc .dc-mark { font-size: 20px; color: var(--dc); }
@@ -693,6 +697,7 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
     .railm ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
     .railm__row { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 56px; padding: 0 12px; border: 0; border-radius: var(--r-md); background: none; color: var(--text); font: inherit; font-size: var(--fs-body); font-weight: var(--fw-ui); text-align: left; text-decoration: none; cursor: pointer; transition: background-color var(--m-hover) var(--m-ease); }
     .railm__row svg, .railm__back svg { flex: none; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.750; stroke-linecap: round; stroke-linejoin: round; }
+    .railm__st small { margin-left: auto; max-width: 110px; overflow: hidden; color: var(--text-2); font-size: var(--fs-meta); text-overflow: ellipsis; white-space: nowrap; }
     .railm__row:hover, .railm__back:hover { background: var(--surface-hover); }
     .railm__row:focus-visible, .railm__back:focus-visible, .railm h2:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
     .railm__end { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line-faint); }
@@ -722,7 +727,7 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
   .rail__desk { display: none; }
     .rail__face { width: 24px; height: 24px; }
     .rail__i { flex: 1; min-width: 0; flex-direction: column; justify-content: center; gap: 4px; min-height: 48px; -webkit-tap-highlight-color: transparent; }
-    .rail__l { font-size: 11px; font-weight: 500; line-height: 1; }
+    .rail__l { font-size: 11px; font-weight: var(--fw-ui); line-height: 1; }
     /* Where you are (Bogo 2026-12-12: clear active states): full-strength ink, a heavier icon and label, and a short line on the bar's top edge. */
     .rail__i[aria-current]::before { content: ''; position: absolute; top: 0; left: 50%; width: 22px; height: 2px; margin-left: -11px; border-radius: 0 0 2px 2px; background: currentColor; }
     .rail__i:not([aria-current]) { color: var(--text-2); }
@@ -732,10 +737,8 @@ const START_ROWS = menuHtml({ pins: ['session', 'sound', 'post', 'work'], rest: 
     html.is-signed-in:has(.pnav[data-product='world']) { --pnav-h: 0px; }
     .is-signed-in .pnav[data-product='world'] { display: none; }
     .is-signed-in .rail { -webkit-backdrop-filter: saturate(1.4) blur(18px); backdrop-filter: saturate(1.4) blur(18px); background: color-mix(in srgb, var(--bg) 94%, transparent); }
-    .rail__i[aria-current] .rail__l { font-weight: 600; }
+    .rail__i[aria-current] .rail__l { font-weight: var(--fw-title); }
     /* World fills the screen above the tab bar; its floating pieces sit clear of it. */
     .is-signed-in .world { height: calc(100svh - var(--hdr-h, 56px) - var(--pnav-h, 0px) - var(--tabs-h) - env(safe-area-inset-bottom)); }
-    .is-signed-in .world[data-view='list'] .world__mode, .is-signed-in .world__panel[data-sheet='full'] ~ .world__mode { bottom: calc(22px + var(--tabs-h) + env(safe-area-inset-bottom)); }
-    .is-signed-in .wx { bottom: calc(10px + var(--tabs-h) + env(safe-area-inset-bottom)); }
   }
 </style>

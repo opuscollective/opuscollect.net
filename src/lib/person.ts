@@ -4,6 +4,7 @@
  * about them (a role, a specialty, a city). Styles: `.person` and `.faces` in src/styles/system.css.
  * Used by Person.astro on the server and by page scripts that build rows in the browser.
  */
+import { faceAttrs } from './face.ts';
 import { esc } from './html.ts';
 
 export interface PersonView {
@@ -22,19 +23,19 @@ export interface PersonOpts { size?: 'sm' | 'md' | 'lg' | 'xl'; stack?: boolean;
 const cssUrl = (u: string) => u.replace(/["\\()\s]/g, (c) => '%' + c.charCodeAt(0).toString(16));
 
 /** The circle alone. */
-export const facePic = (photo?: string | null, label = '', face = false) =>
-  `<span class="person__pic${photo ? '' : ' st-blank'}"${face ? ' data-face' : ''}${photo ? ` style="background-image:url(&quot;${esc(cssUrl(photo))}&quot;)"` : ''}${label ? ` role="img" aria-label="${esc(label)}"` : ' aria-hidden="true"'}></span>`;
+export const facePic = (photo?: string | null, label = '', face = false, name = label) =>
+  `<span class="person__pic${photo ? '' : ' st-blank'}"${faceAttrs(name, photo)}${face ? ' data-face' : ''}${photo ? ` style="background-image:url(&quot;${esc(cssUrl(photo))}&quot;)"` : ''}${label ? ` role="img" aria-label="${esc(label)}"` : ' aria-hidden="true"'}></span>`;
 
 export function personHtml(p: PersonView, o: PersonOpts = {}): string {
   const cls = ['person', o.size && o.size !== 'md' ? `person--${o.size}` : '', o.stack ? 'person--stack' : '', o.className ?? ''].filter(Boolean).join(' ');
-  const inner = facePic(p.photo, '', !!o.pid) + `<span class="person__t"><b>${esc(p.name)}${p.verified ? SEAL_SVG : ''}</b>${p.line ? `<small>${esc(p.line)}</small>` : ''}${p.note ? `<small class="person__n">${esc(p.note)}</small>` : ''}</span>`;
+  const inner = facePic(p.photo, '', !!o.pid, p.name) + `<span class="person__t"><b>${esc(p.name)}${p.verified ? SEAL_SVG : ''}</b>${p.line ? `<small>${esc(p.line)}</small>` : ''}${p.note ? `<small class="person__n">${esc(p.note)}</small>` : ''}</span>`;
   const title = (o.title ? ` title="${esc(o.title)}"` : '') + (o.pid ? ` data-pid="${esc(o.pid)}"` : '');
   return p.href ? `<a class="${cls}" href="${esc(p.href)}"${title}>${inner}</a>` : `<span class="${cls}"${title}>${inner}</span>`;
 }
 
 /** A short overlapping row of faces, for "made with" and "you both know" lines. */
 export const facesHtml = (people: { name: string; photo?: string | null }[], max = 3) =>
-  `<span class="faces" aria-hidden="true">${people.slice(0, max).map((x) => facePic(x.photo)).join('')}</span>`;
+  `<span class="faces" aria-hidden="true">${people.slice(0, max).map((x) => facePic(x.photo, '', false, x.name)).join('')}</span>`;
 
 /* ---------------------------------------------------------------------------------------------------------------
  * Portrait: a person offered for discovery (Bogo 2026-12-14, "the photography should dominate"; a streaming app's
@@ -42,8 +43,8 @@ export const facesHtml = (people: { name: string; photo?: string | null }[], max
  * verified name, nothing else unless the heading above does not already say what they do. Rows of them swipe
  * (`.prow`), a collection is a grid (`.pgrid`). Styles: src/styles/portraits.css. Used by World (shelves, New in,
  * People to meet, See all), Discover's People, Network's suggestions and the profile's "Works with" on phones.
- * The picture is their photo, else the artwork the caller passes (their latest release), else the quiet Opus mark;
- * never initials. There is no saved photo position on Opus, so the crop is centred, a little above the middle
+ * The picture is their photo, else the artwork the caller passes (their latest release), else their initials (face.ts).
+ * There is no saved photo position on Opus, so the crop is centred, a little above the middle
  * (`object-position: 50% 25%`, the same as the profile's own portrait).
  * --------------------------------------------------------------------------------------------------------------- */
 export interface PortraitView {
@@ -82,7 +83,7 @@ export function portraitHtml(p: PortraitView, o: PortraitOpts = {}): string {
     ? `<img class="ptr__img" src="${esc(p.photo)}" alt="" loading="lazy" decoding="async">`
     : '';
   const seal = p.badge ?? (p.verified ? `<span class="ptr__vb" title="Opus Verified">${SEAL_SVG}<span class="sr-only">Opus Verified</span></span>` : '');
-  const face = `<span class="ptr__pic${p.photo ? '' : ' st-blank'}" data-face>${pic}</span>`;
+  const face = `<span class="ptr__pic${p.photo ? '' : ' st-blank'}"${faceAttrs(p.name, p.photo)} data-face>${pic}</span>`;
   const name = `<span class="ptr__name"><span class="ptr__n">${esc(p.name)}</span>${seal}</span>`;
   const hit = o.open != null
     ? `<button type="button" class="ptr__hit" data-open aria-label="${esc(o.open)}">${face}${name}</button>`

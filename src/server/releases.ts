@@ -430,11 +430,16 @@ export async function setReleaseStatus(env: Env, user: SessionUser, id: string, 
   await db.prepare('UPDATE releases SET status = ?, published_at = CASE WHEN ? = 1 THEN coalesce(published_at, ?) ELSE published_at END, updated_at = ? WHERE id = ?')
     .bind(publish ? 'published' : 'draft', publish ? 1 : 0, now(), now(), row.id).run();
   await audit(db, user.id, publish ? 'release.published' : 'release.unpublished', { id: row.id });
+  if (!publish) await db.prepare("DELETE FROM notifications WHERE kind = 'conn_release' AND ref_id = ?").bind(row.id).run().catch(() => undefined);
+  // News only the first time, and only when the work itself is new: bringing in a catalogue is not a release day.
+  const r = toRelease(row), fresh = publish && !(row as { published_at?: number | null }).published_at && r.released && !!r.releaseDate && now() - Date.parse(r.releaseDate) < 30 * 86_400_000;
+  return { title: r.title, fresh };
 }
 
 export async function deleteRelease(env: Env, user: SessionUser, id: string) {
   const row = await ownRelease(env.DB, user, id);
   await env.DB.prepare('DELETE FROM releases WHERE id = ?').bind(row.id).run();
+  await env.DB.prepare("DELETE FROM notifications WHERE kind = 'conn_release' AND ref_id = ?").bind(row.id).run().catch(() => undefined);
   await settleCredits(env.DB, row.id);
   const files = [row.cover_key, ...readMedia(row.media, row.id).shots.map((x) => x.k)].filter((k): k is string => !!k);
   if (files.length) await env.MEDIA.delete(files);

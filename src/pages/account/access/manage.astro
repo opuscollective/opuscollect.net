@@ -5,7 +5,9 @@
  * (/api/access, /api/help): this page only shows the buttons.
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { accessSummary, allInvites, earlyAccess } from '@/server/access';
+import { allowanceOf } from '@/lib/access-rules';
+import { accessRules, accessSummary, allInvites, earlyAccess, invitesMade } from '@/server/access';
+import { groupWaves } from '@/lib/invite-wave';
 import { openNotes } from '@/server/help';
 import { hasTable } from '@/server/schema';
 import { allMembers } from '@/server/revoke';
@@ -25,8 +27,11 @@ const artists = await linkedArtists(env);
 const people = (n: number) => n + (n === 1 ? ' member' : ' members');
 const origin = Astro.url.origin;
 const gated = earlyAccess(env);
+const rules = await accessRules(env), made = await invitesMade(db);
 const emailOn = !!(env.EMAIL || env.RESEND_API_KEY);
 const used = invites.reduce((a, i) => a + i.uses, 0), places = invites.reduce((a, i) => a + i.maxUses, 0), live = invites.filter((i) => i.live).length;
+const { waves, single } = groupWaves(invites);
+const stage = (i: (typeof invites)[number]) => { const u = i.used?.[0]; return u ? (u.published ? 'Joined' : u.confirmed ? 'In setup' : 'Not confirmed') : i.revoked ? 'Ended' : i.uses >= i.maxUses ? 'Used' : i.live ? 'Waiting' : 'Expired'; };
 const day = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 ---
 <BaseLayout title="Manage early access" noindex assistant={false} hideFooter>
@@ -41,17 +46,29 @@ const day = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'sho
       </header>
       {!ready && <p class="notice">The early-access tables aren’t in this database yet (migration 0030). Invitations and reports start once it is applied.</p>}
       <nav class="ea__jump" aria-label="On this page">
+        <a href="#growth">Growth</a>
         <a href="#invitations">Invitations<small>{live} open</small></a>
         <a href="#members">Members<small>{members.length}</small></a>
         <a href="#feedback">Feedback<small>{notes.length} open</small></a>
         <a href="/account/moderation">Moderation<small>{sum.openReports} open</small></a>
       </nav>
       <ul class="ea__facts" role="list">
-        <li><b>{gated ? 'Invitation only' : 'Open to anyone'}</b><small>Sign-up</small></li>
+        <li><b>{rules.joiningPaused ? 'Paused' : rules.capacity !== null && sum.accounts >= rules.capacity ? 'Full' : gated ? 'Invitation only' : 'Open to anyone'}</b><small>Sign-up</small></li>
         <li><b>{emailOn ? 'Sending' : 'Not set up'}</b><small>Email</small></li>
       </ul>
 
-      <div class="sec-head ea__h ea__h--first" id="invitations"><h2>Invitations</h2></div>
+      <div class="sec-head ea__h ea__h--first" id="growth"><h2>Growth</h2></div>
+      <form class="ea__grow" data-rules>
+        <div class="ea__two">
+          <label class="field"><span>Invitations for each member</span><input class="input" name="allowance" type="number" min="0" max="50" value={rules.allowance} inputmode="numeric" required /></label>
+          <label class="field"><span>Most people on Opus</span><input class="input" name="capacity" type="number" min="1" value={rules.capacity ?? ''} placeholder="No limit" inputmode="numeric" /><small class="ea__hint">{sum.accounts} now</small></label>
+        </div>
+        <label class="ea__sw"><span><b>Member invitations</b><small>Off: members can’t invite, and links they sent wait. Yours still work.</small></span><span class="sw"><input type="checkbox" name="members" checked={!rules.membersPaused} /><i aria-hidden="true"></i></span></label>
+        <label class="ea__sw"><span><b>New people can join</b><small>Off: every invitation waits. Nobody who is already here is affected.</small></span><span class="sw"><input type="checkbox" name="joining" checked={!rules.joiningPaused} /><i aria-hidden="true"></i></span></label>
+        <div class="ea__acts"><button class="btn-app" type="submit">Save</button><small class="ea__hint">Reaches everyone within a minute.</small></div>
+      </form>
+
+      <div class="sec-head ea__h" id="invitations"><h2>Invitations</h2></div>
       {invites.length > 0 && <p class="ea__lead ea__lead--gap">{used} of {places} places used across {invites.length} {invites.length === 1 ? 'link' : 'links'}; {live} still open.</p>}
       <form class="ea__make" data-make>
         <label class="field"><span>Who it’s for</span><input class="input" name="note" maxlength="80" placeholder="Atlanta producers, Dec 14" /></label>
@@ -60,15 +77,49 @@ const day = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'sho
         <button class="btn-app" type="submit">Make link</button>
       </form>
       <div data-status class="form-status" role="status"></div>
+      <details class="ea__wave" open={invites.length === 0}>
+        <summary>Invite many people, one personal link each</summary>
+        <form class="ea__make ea__make--wave" data-wave>
+          <label class="field"><span>Wave</span><input class="input" name="wave" maxlength="30" placeholder="January 3" required /></label>
+          <label class="field"><span>People</span><input class="input" name="people" type="number" min="2" max="100" value="50" inputmode="numeric" /></label>
+          <label class="field"><span>Days</span><input class="input" name="days" type="number" min="1" max="90" value="14" inputmode="numeric" /></label>
+          <button class="btn-app" type="submit">Make links</button>
+          <label class="field ea__names"><span>Names, one per line (optional, sets how many)</span><textarea class="input textarea" name="names" rows="4"></textarea></label>
+        </form>
+      </details>
+      {waves.map((w) => { const open = w.items.filter((i) => i.live), joined = w.items.filter((i) => i.uses > 0).length, setup = w.items.filter((i) => i.used?.[0] && !i.used[0].published).length, old = w.items.filter((i) => stage(i) === 'Expired').length; return (
+        <details class="ea__wave" open={w === waves[0]}>
+          <summary><b>{w.wave}</b><small>{joined} of {w.items.length} joined{setup ? ` · ${setup} still in setup` : ''} · {open.length} waiting{old ? ` · ${old} expired` : ''}{open[0]?.expiresAt ? ` · until ${day(open[0].expiresAt)}` : ''}</small></summary>
+          {(open.length > 0 || old > 0) && <p class="ea__acts">
+            {old > 0 && <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-renew-wave={w.at}>Renew {old} expired</button>}
+            {open.length > 0 && <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-copy={open.map((i) => `${i.who}\t${origin}/invite/${i.code}`).join('\n')}>Copy waiting links</button>}
+            {open.length > 0 && <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-wave-end={w.at}>End waiting links</button>}
+          </p>}
+          <ul class="ea__list" role="list">
+            {w.items.map((i) => { const u = i.used?.[0]; return (
+              <li>
+                <span class="ea__main"><b>{i.who}</b><small>{u ? <>{u.handle ? <a href={`/${u.handle}`}>{u.name ?? u.handle}</a> : u.name ?? 'No profile yet'} · {day(u.at)}</> : i.live ? 'Link not used yet' : ''}</small></span>
+                <span class="ea__n">{stage(i)}</span>
+                <span class="ea__acts">
+                  {i.live && <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-copy={`${origin}/invite/${i.code}`}>Copy</button>}
+                  {i.live && <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-revoke={i.code}>End</button>}
+                  {!i.live && !i.uses && <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-renew={i.code}>New link</button>}
+                </span>
+              </li>
+            ); })}
+          </ul>
+        </details>
+      ); })}
       {invites.length === 0 ? <div class="state"><h3>No invitations yet</h3><p>One link can be for one person or for a whole group. Make one above.</p></div> : (
         <ul class="ea__list" role="list">
-          {invites.map((i) => (
+          {single.map((i) => (
             <li>
               <span class="ea__main"><b>{i.note || 'Invitation'}</b><small>{origin.replace(/^https?:\/\//, '')}/invite/{i.code}{i.by ? ` · by ${i.by}` : ''}</small></span>
               <span class="ea__n">{i.uses} of {i.maxUses} joined{i.live ? (i.expiresAt ? ` · until ${day(i.expiresAt)}` : '') : i.revoked ? ' · ended' : i.uses >= i.maxUses ? '' : ' · expired'}</span>
               <span class="ea__acts">
                 {i.live && <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-copy={`${origin}/invite/${i.code}`}>Copy</button>}
                 {i.live && <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-revoke={i.code}>End</button>}
+                  {!i.live && !i.uses && <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-renew={i.code}>New link</button>}
               </span>
             </li>
           ))}
@@ -88,6 +139,7 @@ const day = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'sho
                 {artists.get(m.id) && (
                   <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-artist={m.id} data-confirmed={artists.get(m.id)!.confirmed ? '1' : '0'} title={'Spotify artist: ' + artists.get(m.id)!.name}>{artists.get(m.id)!.confirmed ? 'Artist confirmed · Undo' : 'Confirm artist'}</button>
                 )}
+                {!m.admin && !m.revoked && <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-allow={m.id} data-who={m.name ?? 'this member'} data-n={rules.per[m.id] ?? ''} data-usual={rules.allowance}>{made.get(m.id) ?? 0} of {allowanceOf(rules, m.id)} invitations</button>}
                 {!m.admin && m.id !== user.id && (m.revoked
                   ? <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-member-restore={m.id}>Restore</button>
                   : <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-member-end={m.id}>End access</button>)}
@@ -115,6 +167,7 @@ const day = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'sho
 <script>
   import { copyWith } from '@/scripts/interact/small';
   import { values } from '@/scripts/form';
+  import { askSheet } from '@/scripts/confirm-sheet';
   declare global { interface Window { opusToast?: (t: string, o?: { error?: boolean }) => void } }
   const post = (url: string, body: unknown) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const status = document.querySelector<HTMLElement>('[data-status]')!;
@@ -126,6 +179,46 @@ const day = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'sho
     try { await navigator.clipboard.writeText(d.link); } catch { /* shown in the list */ }
     location.reload();
   });
+  document.querySelector<HTMLFormElement>('[data-rules]')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.currentTarget as HTMLFormElement, go = f.querySelector<HTMLButtonElement>('button')!, on = (n: string) => (f.elements.namedItem(n) as HTMLInputElement).checked, v = (n: string) => (f.elements.namedItem(n) as HTMLInputElement).value;
+    if (go.dataset.busy !== undefined) return;
+    go.dataset.busy = '';
+    const r = await post('/api/access', { action: 'rules', allowance: v('allowance'), capacity: v('capacity'), membersPaused: !on('members'), joiningPaused: !on('joining') }).catch(() => null), d = await r?.json().catch(() => ({})) as { error?: string } | undefined;
+    delete go.dataset.busy;
+    window.opusToast?.(r?.ok ? 'Saved' : d?.error ?? 'Couldn’t save. Try again.', r?.ok ? undefined : { error: true });
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-allow]').forEach((b) => b.addEventListener('click', async () => {
+    const n = await askSheet({ title: 'Invitations for ' + b.dataset.who, text: `Everyone gets ${b.dataset.usual}. Leave it empty to go back to that.`, label: 'Number', yes: 'Save', value: b.dataset.n, maxLength: 2 });
+    if (n === null) return;
+    const r = await post('/api/access', { action: 'allowance', member: b.dataset.allow, n: n.trim() }).catch(() => null), d = await r?.json().catch(() => ({})) as { error?: string; n?: number } | undefined;
+    if (!r?.ok) { window.opusToast?.(d?.error ?? 'Couldn’t save. Try again.', { error: true }); return; }
+    b.dataset.n = n.trim(); b.textContent = b.textContent!.replace(/of \d+/, 'of ' + d!.n); window.opusToast?.('Saved');
+  }));
+  document.querySelector<HTMLFormElement>('[data-wave]')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.currentTarget as HTMLFormElement, go = f.querySelector<HTMLButtonElement>('button')!;
+    if (go.disabled) return;
+    go.disabled = true; go.dataset.busy = '';
+    const r = await post('/api/access', { action: 'wave', ...values(f) }).catch(() => null), d = await r?.json().catch(() => ({})) as { error?: string } | undefined;
+    if (!r?.ok) { go.disabled = false; delete go.dataset.busy; status.textContent = d?.error ?? 'Couldn’t make them.'; window.opusToast?.(status.textContent, { error: true }); return; }
+    location.reload();
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-wave-end]').forEach((b) => b.addEventListener('click', async () => {
+    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'End them all?'; return; }
+    b.dataset.busy = '';
+    const r = await post('/api/access', { action: 'end-wave', at: Number(b.dataset.waveEnd) });
+    if (!r.ok) { delete b.dataset.busy; window.opusToast?.('Couldn’t end them.', { error: true }); return; }
+    location.reload();
+  }));
+  // A new link in place of an expired or ended one: same person, same wave; the old address stops working.
+  document.querySelectorAll<HTMLButtonElement>('[data-renew], [data-renew-wave]').forEach((b) => b.addEventListener('click', async () => {
+    if (b.dataset.busy !== undefined) return;
+    b.dataset.busy = '';
+    const r = await post('/api/access', b.dataset.renew ? { action: 'renew', code: b.dataset.renew } : { action: 'renew', at: Number(b.dataset.renewWave) }).catch(() => null), d = await r?.json().catch(() => ({})) as { error?: string } | undefined;
+    if (!r?.ok) { delete b.dataset.busy; window.opusToast?.(d?.error ?? 'Couldn’t make a new link.', { error: true }); return; }
+    location.reload();
+  }));
   document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => b.addEventListener('click', () => void copyWith(b, b.dataset.copy!)));
   document.querySelectorAll<HTMLButtonElement>('[data-revoke]').forEach((b) => b.addEventListener('click', async () => { if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'End it?'; return; } await post('/api/access', { action: 'revoke', code: b.dataset.revoke }); location.reload(); }));
   document.querySelectorAll<HTMLButtonElement>('[data-member-end]').forEach((b) => b.addEventListener('click', async () => {
@@ -191,8 +284,13 @@ const day = (t: number) => new Date(t).toLocaleDateString('en-US', { month: 'sho
   .ea__ev--rc small { flex: none; font-size: var(--fs-meta); color: var(--text-3); white-space: nowrap; }
   .ea__ev--rc a { font-weight: var(--fw-ui); }
   .ea__lead { margin: -4px 0 0; font-size: var(--fs-body); color: var(--text-2); }
+  .ea__grow { display: grid; gap: 18px; max-width: 640px; } .ea__grow .ea__two { gap: 16px; } .ea__hint { color: var(--text-3); font-size: var(--fs-meta); } .ea__grow .ea__acts { align-items: center; gap: 14px; }
+  .ea__sw { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: var(--h-ctl); cursor: pointer; } .ea__sw b { display: block; font-size: var(--fs-ui); font-weight: var(--fw-ui); } .ea__sw small { color: var(--text-3); font-size: var(--fs-meta); }
   .ea__h { margin: clamp(36px, 5vw, 56px) 0 14px; }
   .ea__make { display: grid; grid-template-columns: minmax(0, 1fr) 96px 96px auto; gap: 12px; align-items: end; }
+  .ea__wave { margin: 16px 0 0; } .ea__wave summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; min-height: var(--h-ctl); padding: 10px 0; cursor: pointer; font-size: var(--fs-ui); }
+  .ea__wave summary b { font-weight: var(--fw-title); } .ea__wave summary small { font-size: var(--fs-meta); color: var(--text-3); }
+  .ea__wave > .ea__acts { margin: 0; } .ea__names { grid-column: 1 / -1; }
   .ea__list, .ea__ev, .ea__notes { margin: 16px 0 0; padding: 0; list-style: none; }
   .ea__list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 16px; align-items: center; min-height: 64px; padding: 10px 0; border-top: 1px solid var(--line-faint); }
   .ea__main b { display: block; font-weight: var(--fw-ui); font-size: var(--fs-ui); }

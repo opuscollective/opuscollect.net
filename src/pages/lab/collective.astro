@@ -1,0 +1,116 @@
+---
+/**
+ * Opus Collective playground (Bogo 2026-12-31): the landmark on World's own map, four side bar marks, and the three
+ * openings of World that were compared. Nobody's data is read. ?t=dark|light. Preview and local builds only.
+ */
+import '@/styles/global.css';
+import '@/styles/app.css';
+import '@/styles/lab/collective.css';
+import OpusMark from '@/components/ui/OpusMark.astro';
+import { PICK, decode, look, lookAttrs } from '@/lib/look';
+export const prerender = false;
+const env = (Astro.locals as { runtime?: { env?: { SITE_ENV?: string } } }).runtime?.env;
+if (env?.SITE_ENV !== 'preview' && env?.SITE_ENV !== 'development') return new Response(null, { status: 404, statusText: 'Not found' });
+const l = decode(PICK) ?? look('c');
+const theme = Astro.url.searchParams.get('t') === 'light' ? 'light' : 'dark', other = theme === 'dark' ? 'light' : 'dark';
+const ROWS = [
+  ['Home', '<path d="M4 11.5 12 4.5l8 7V19a1.5 1.5 0 0 1-1.5 1.5h-4v-6h-5v6h-4A1.5 1.5 0 0 1 4 19z"/>'],
+  ['Search', '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>'],
+  ['World', '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.5 3.9 5.5 3.9 9s-1.3 6.5-3.9 9c-2.6-2.5-3.9-5.5-3.9-9S9.400 5.500 12 3Z"/>'],
+  ['Sounds', '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>'],
+  ['Messages', '<path d="M21 12a8 8 0 0 1-11.6 7.100L4 20.500l1.500-4.600A8 8 0 1 1 21 12z"/>'],
+] as const;
+const BARS = [
+  { k: 'A', t: 'The stacked wordmark', w: 'Today. Reads as a label, and says the community’s name on every screen of the product.' },
+  { k: 'B', t: 'The monogram, then OPUS', w: 'The product’s name in the Collective’s own letters, so the two still look like one thing.' },
+  { k: 'C', t: 'The monogram alone', w: 'The quietest, and right once people know it. New members are never told where they are.' },
+  { k: 'D', t: 'The monogram, then Opus', w: 'Recommended. “Opus” in the app’s own type is the product; the wordmark stays the Collective’s.' },
+] as const;
+const HEADS = [
+  { k: '1', t: 'A heading', w: 'Says what the side bar already says.' },
+  { k: '2', t: 'The monogram', w: 'Handsome, and the third time it is on this screen.' },
+  { k: '3', t: 'Search first', w: 'Chosen. The first thing is the thing people came to do, and one more row of people fits.' },
+] as const;
+---
+<!doctype html>
+<html lang="en" data-theme={theme} data-theme-pref={theme} data-motion="fluid" data-look={l.id} {...lookAttrs(l)}>
+  <head>
+    <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" /><meta name="robots" content="noindex" />
+    <title>Opus Collective · Playground</title>
+    <link rel="stylesheet" href={'/lab/identity/look.css?c=' + PICK} />
+  </head>
+  <body class="oc">
+    <main class="oc__in">
+      <header class="oc__head">
+        <div><h1>Opus Collective</h1><p>Playground. Nobody’s data is used here.</p></div>
+        <a class="btn-app btn-app--ghost btn-app--sm" href={'?t=' + other}>{other === 'light' ? 'Light' : 'Dark'}</a>
+      </header>
+
+      <section>
+        <h2>The landmark</h2>
+        <p class="oc__p">Press the monogram. Zoom with the buttons to see it grow, gain its name, and step away at street level.</p>
+        <div class="oc__map"><div data-map></div></div>
+        <div class="oc__ctl" role="group" aria-label="Distance">
+          <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-z="globe">Globe</button>
+          <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-z="5.4">Region</button>
+          <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-z="10.2">Birmingham</button>
+          <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-z="13.4">Street</button>
+        </div>
+      </section>
+
+      <section>
+        <h2>The side bar</h2>
+        <div class="oc__bars">
+          {BARS.map((b) => (
+            <figure class:list={[{ 'is-pick': b.k === 'D' }]}>
+              <div class="oc__pair">
+                {[false, true].map((shut) => (
+                  <div class:list={['oc__bar', { 'is-shut': shut }]} aria-hidden="true">
+                    <div class="oc__top"><OpusMark size={30} />{!shut && b.k === 'A' && <span class="wordmark oc__wm">Opus Collective</span>}{!shut && b.k === 'B' && <span class="wordmark oc__wb">Opus</span>}{!shut && b.k === 'D' && <span class="oc__wd">Opus</span>}</div>
+                    {ROWS.map(([n, d], i) => <div class:list={['oc__row', { 'is-on': i === 2 }]}><svg viewBox="0 0 24 24" set:html={d} />{!shut && <span>{n}</span>}</div>)}
+                  </div>
+                ))}
+              </div>
+              <figcaption><b>{b.k}. {b.t}</b>{b.w}</figcaption>
+            </figure>
+          ))}
+        </div>
+      </section>
+
+      <section>
+        <h2>How World opens</h2>
+        <div class="oc__heads">
+          {HEADS.map((h) => (
+            <figure class:list={[{ 'is-pick': h.k === '3' }]}>
+              <div class="oc__pan" aria-hidden="true">
+                {h.k === '1' && <strong>World</strong>}
+                {h.k === '2' && <div class="oc__mk"><OpusMark size={34} /></div>}
+                <div class="oc__find">Search people, studios, or cities</div>
+                <div class="oc__seg"><i>All</i><i>People</i><i>Studios</i></div>
+                <div class="oc__ppl">{[0, 1, 2].map(() => <span></span>)}</div>
+                <div class="oc__ppl">{[0, 1, 2].map(() => <span></span>)}</div>
+              </div>
+              <figcaption><b>{h.t}</b>{h.w}</figcaption>
+            </figure>
+          ))}
+        </div>
+      </section>
+    </main>
+    <script>
+      import { mountWorldMap } from '@/scripts/world-map';
+      import { COLLECTIVE } from '@/lib/collective';
+      const host = document.querySelector<HTMLElement>('[data-map]')!;
+      const { lat, lng } = COLLECTIVE.founded;
+      void mountWorldMap(host, [], { onSelect() {}, onMove() {}, onCity() {} }, { camera: { center: [lng + 8, lat - 4], zoom: 2.4 }, landmark: { facts: async () => null } }).then((m) => {
+        const go = async (z: string) => {
+          m.landmark.close();
+          if (z === 'globe') { m.setPlace(null); m.resetView(); return; }
+          m.setPlace(Number(z) > 8 ? { lat, lng, name: 'Birmingham' } : null);
+          if (z === '10.2') await m.flyToCity(lat, lng); else m.zoomTo(lat, lng, Number(z));
+        };
+        document.querySelectorAll<HTMLButtonElement>('[data-z]').forEach((b) => b.addEventListener('click', () => void go(b.dataset.z!)));
+        const v = new URLSearchParams(location.search).get('z'); if (v) void go(v);
+      }).catch(() => { host.textContent = 'The map needs WebGL, which this browser has switched off.'; });
+    </script>
+  </body>
+</html>

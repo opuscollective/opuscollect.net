@@ -1,5 +1,5 @@
 ---
-import { HIRE_ENABLED } from '@/lib/features';
+import { GROUPS_ENABLED, HIRE_ENABLED } from '@/lib/features';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import type { ListingKind } from '@/types/directory';
 import { SPECIALTIES, SPECIALTY_GROUPS } from '@/data/specialties';
@@ -7,14 +7,17 @@ import { GENRES } from '@/data/genres';
 import ViewSwitcher from '@/components/world/ViewSwitcher.astro';
 import ProfilePreview from '@/components/world/ProfilePreview.astro';
 import ProductNav from '@/components/product/ProductNav.astro';
-import WorldHome from '@/components/world/WorldHome.astro';
+import { COLLECTIVE } from '@/lib/collective';
+import { plateHtml } from '@/lib/landmark';
+import VerifiedBadge from '@/components/ui/VerifiedBadge.astro';
+import '@/styles/collective.css';
 import LivePop from '@/components/world/LivePop.astro';
-import OpusMark from '@/components/ui/OpusMark.astro';
 import '@/styles/world.css';
 import '@/styles/portraits.css';
 import '@/styles/party.css';
 import '@/styles/connect.css';
 import '@/styles/demos.css';
+import '@/styles/world-scope.css';
 import { DEFAULT_INTRO, INTRO_MAX } from '@/lib/connect';
 
 const FILTER_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>';
@@ -24,7 +27,7 @@ interface Props { kind?: ListingKind | ''; city?: string; title?: string; descri
 const {
   kind = '', city,
   title = 'World',
-  description = 'Explore independent musicians, creatives, studios and organizations on an interactive map of the world.',
+  description = 'Explore independent musicians, creatives and studios on an interactive map of the world.',
 } = Astro.props;
 // The product bar: Studios for the studio map, World for everything else.
 const navProduct = kind === 'studio' ? 'studios' : 'world';
@@ -36,11 +39,15 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
   hideFooter
 >
   <ProductNav product={navProduct} current={navCurrent} noCta={kind !== 'studio'} />
-  <div class="world" data-world data-view="split" data-home={!kind && !city ? '' : undefined} data-default-kind={kind || undefined} data-city={city}>
+  <div class="world" data-world data-view="split" data-default-kind={kind || undefined} data-city={city} data-incity={city ? '' : undefined}>
     <h1 class="sr-only">{title}</h1>
-    {/* Phones open on the list, so say so before the first paint: the sheet then never starts as a peek at the bottom and slides up (layout shift). Same rule as `fit` in world-page.ts. */}
+    {/* Phones open on the globe and its sheet, unless the list was chosen last or the phone saves data: said before the first paint, so nothing jumps. Same rule as `view` in world-page.ts. */}
     <script is:inline>
-      if (matchMedia('(max-width: 860px)').matches && !/[?&]view=(map|split)/.test(location.search)) document.currentScript.parentElement.dataset.view = 'list';
+      if (matchMedia('(max-width: 860px)').matches) {
+        var v = (/[?&]view=(map|split|list)/.exec(location.search) || [])[1];
+        try { v = v || (JSON.parse(localStorage.getItem('opus.world.view.v2') || '{}') || {}).phone; } catch (e) { /* the usual opening */ }
+        document.currentScript.parentElement.dataset.view = v === 'list' || (!v && navigator.connection && navigator.connection.saveData) ? 'list' : 'map';
+      }
       // Sessions is this same page with ?show=sessions, and the page is a static file that cannot know that: say so
       // before the first paint, here and on the bar, so World is never seen on the way to Sessions.
       if (new URLSearchParams(location.search).get('show') === 'sessions') {
@@ -69,13 +76,6 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
             var at = h.img || h;
             img.style.cssText = 'top:' + at.top + 'px;left:' + (at.left || 0) + 'px;width:' + at.w + 'px;height:' + at.h + 'px';
             document.currentScript.parentNode.insertBefore(img, document.currentScript);
-            // On the way to the visitor's city (or their saved one): the same line the homepage was showing.
-            var saved = JSON.parse(localStorage.getItem('opus.world.from.v1') || 'null');
-            if (saved && saved.mode === 'city') {
-              var p = document.createElement('p');
-              p.className = 'opus-prep is-in'; p.setAttribute('role', 'status'); p.setAttribute('data-prep', ''); p.textContent = 'Preparing your world';
-              document.currentScript.parentNode.insertBefore(p, document.currentScript);
-            }
           } catch (e) { /* World opens normally */ }
         })();
       </script>
@@ -90,38 +90,49 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
       <div class="wcar__track" data-cards-track role="list"></div>
     </section>
 
-    <!-- Entrance: one question, three answers: location, a city or ZIP code, or worldwide. Location is asked for only after "Use my location". -->
-    <section class="wx" data-where hidden aria-labelledby="wx-title">
-      <h2 class="wx__title" id="wx-title" tabindex="-1">Where are you connecting from?</h2>
-      <div class="wx__opts" data-where-opts>
-        <button type="button" class="wx__opt wx__opt--main" data-where-me>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/></svg>
-          Use My Location
-        </button>
-        <button type="button" class="wx__opt" data-where-city aria-expanded="false" aria-controls="wx-form">Enter a City or ZIP</button>
-        <button type="button" class="wx__opt" data-where-world>Explore Worldwide</button>
-      </div>
-      <form class="wx__form" id="wx-form" data-where-form hidden autocomplete="off">
-        <label for="wx-q" class="sr-only">City or ZIP code</label>
-        <input id="wx-q" type="text" placeholder="City or ZIP code" role="combobox" aria-expanded="false" aria-controls="wx-list" aria-autocomplete="list" data-where-q />
-        <ul id="wx-list" class="wx__list" role="listbox" aria-label="Cities" data-where-list hidden></ul>
-      </form>
-      <p class="wx__note" data-where-note aria-live="polite"></p>
-      <p class="wx__fine">Only your city is remembered, on this device.</p>
-    </section>
+    {/* The map was moved by hand: its people can be listed, and only when asked (Bogo 2027-01-01: panning never replaces the panel). */}
+    <button type="button" class="wsa" data-area hidden>Search this area</button>
 
     <aside class="world__panel" data-panel aria-label="Directory">
       <button class="world__grip" type="button" data-sheet-toggle aria-expanded="false" aria-controls="world-results">
         <span class="sr-only">Show or hide results</span><i aria-hidden="true"></i>
       </button>
 
-      {/* The city you are looking at sits here, at the very top, in place of the hello (Bogo 2026-12-03). */}
+      {/* Where you are: the whole world, or one city with the way back beside it. Opus is global by default and local by choice. */}
+      <header class="wsc" data-scope>
+        <div class="wsc__t">
+          <button type="button" class="wsc__up" data-to-world data-scope-up hidden={!city}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>World</button>
+          <h2 class="wsc__name" data-scope-name>{city ?? 'World'}</h2>
+          <p class="wsc__line" data-scope-line></p>
+          <button type="button" class="wsc__back" data-to-before hidden>Back to <span></span></button>
+        </div>
+        <span class="wsc__follow" data-scope-follow></span>
+        <details class="wsc__menu" data-scope-menu>
+          <summary class="icon-btn" aria-label="World options"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></summary>
+          <div class="menu"></div>
+        </details>
+      </header>
+      {/* The page is a static file, so the name of the city it is about to open on is written here, before the first paint (the rule is `opensOn` in world-scope.ts). */}
+      <script is:inline>
+        (function () {
+          var h = document.currentScript.previousElementSibling, w = h.closest('[data-world]'), q = new URLSearchParams(location.search), n = '';
+          function read(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+          if (w.dataset.city || w.dataset.defaultKind) return;
+          if (q.get('city')) { n = q.get('city').slice(0, 80); if (!/[A-Z]/.test(n)) n = n.replace(/-/g, ' ').replace(/(^|\s)\S/g, function (c) { return c.toUpperCase(); }); }
+          else if (!location.search && document.documentElement.classList.contains('is-signed-in')) {
+            var o = read('opus.world.open.v1'), m = o && o.pref && o.pref.mode, s = m === 'home' ? o.home : m === 'last' ? read('opus.world.open.last') : m === 'city' ? o.pref.city : null;
+            n = s && typeof s.name === 'string' ? s.name : '';
+          }
+          if (!n) return;
+          w.setAttribute('data-incity', '');
+          h.querySelector('[data-scope-name]').textContent = n;
+          h.querySelector('[data-scope-up]').hidden = false;
+        })();
+      </script>
+      {/* In List the city you are looking at sits here, at the very top. */}
       <div class="wct" data-city-top hidden></div>
-      {/* A member is greeted here, inside World, by their own clock (Bogo 2026-11-29). Empty for visitors. */}
-      {!kind && !city && <WorldHome />}
+      {/* Search first (Bogo 2026-12-31: no greeting here): the bar beside it already says World, so the panel opens on the one thing people came to do. */}
       <div class="wp__head">
-        {/* The same hello as on /world, on every World page a member opens: the mark, "Welcome back, <name>", the way into Happening. */}
-        <div class="wp__greet" data-w-greet hidden><span class="wp__greet-mark"><OpusMark size={26} /></span><h2 data-w-greet-line></h2><button type="button" data-open-happening data-w-greet-go hidden></button></div>
         <div class="wp__search" data-search role="search">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4.3-4.3"/></svg>
           <label for="w-q" class="sr-only">Search people, studios, or cities</label>
@@ -141,7 +152,7 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
             <button type="button" role="radio" aria-checked="true" data-kind="">All</button>
             <button type="button" role="radio" aria-checked="false" data-kind="musician">People</button>
             <button type="button" role="radio" aria-checked="false" data-kind="studio">Studios</button>
-            <button type="button" role="radio" aria-checked="false" data-kind="organization">Groups</button>
+            {GROUPS_ENABLED && <button type="button" role="radio" aria-checked="false" data-kind="organization">Groups</button>}
           </div>
           <ViewSwitcher />
         </div>
@@ -188,7 +199,6 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
             <div class="wp__switches">
               <label class="wp__switch"><input type="checkbox" role="switch" data-verified /><span>Verified only</span></label>
               {HIRE_ENABLED && <label class="wp__switch" data-only="musician"><input type="checkbox" role="switch" data-hire /><span>For hire</span></label>}
-              <label class="wp__switch"><input type="checkbox" role="switch" data-inview checked /><span>Only what’s on the map</span></label>
               <button type="button" class="wp__switch wp__switch--go" data-radius-open><span>Radius</span><b data-radius-state>Off</b></button>
             </div>
             <div class="wp__factions">
@@ -200,10 +210,6 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
       </div>
 
       <div class="wp__bar">
-        <button type="button" class="wp__where" data-where-open aria-label="Change where you're connecting from">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
-          <span data-where-label>Worldwide</span>
-        </button>
         <div class="wp__chips" data-chips hidden></div>
         <p class="wp__count" data-count aria-live="polite">Loading World…</p>
       </div>
@@ -216,27 +222,12 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
 
       <!-- City guide: shown when a place is chosen and nothing else narrows the results. It comes straight after the
            search (Bogo 2026-12-02: the search, then the city you're in, then everything else). -->
-      <section class="wg" data-guide hidden aria-labelledby="wg-title"></section>
-      {!kind && !city && (
-        <div class="wh__on" data-wh-new hidden>
-          <p class="wh__label"><span data-wh-new-label>New in your city</span></p>
-          <ul class="wh__row" role="list" data-wh-people-row data-wh-new-row></ul>
-          <p class="wh__note" role="status" data-wh-new-note hidden></p>
-        </div>
-      )}
-      {!kind && !city && (
-        <div class="wh__on" data-wh-on hidden>
-          <p class="wh__label"><span data-wh-label></span><button type="button" data-open-happening>All</button></p>
-          <ul class="wh__row" role="list" data-wh-row></ul>
-        </div>
-      )}
-      {!kind && !city && (
-        <div class="wh__on" data-wh-people hidden>
-          <p class="wh__label"><span>People to meet</span><a href="/network">All</a></p>
-          <ul class="wh__row" role="list" data-wh-people-row></ul>
-        </div>
-      )}
-
+      <section class="wg" data-guide hidden></section>
+      {/* Opus Collective in the list: the map has its landmark, and the list says the same thing in one row. */}
+      <a class="wcol" href={COLLECTIVE.href} data-collective-row hidden>
+        <Fragment set:html={plateHtml()} />
+        <span><b>{COLLECTIVE.name} <VerifiedBadge size={15} /></b><small>The founding community. Founded in {COLLECTIVE.founded.city}, {COLLECTIVE.founded.region}</small></span>
+      </a>
       <!-- Sessions tab: live and upcoming sessions, in the directory itself (LivePop.astro fills it). It opens in the shape of what is coming. -->
       <section class="wses" data-sessions-panel hidden aria-label="Sessions">
         <div class="wses__top"><h2 class="wses__title">Sessions</h2><a class="btn-app wses__start" href="/sessions/new">Start session</a></div>
@@ -268,10 +259,7 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
         <div class="wp__empty-actions" data-empty-actions></div>
       </div>
 
-      <footer class="wp__foot" data-stats hidden>
-        <p data-stats-line></p>
-        <p class="wp__sample" data-sample-note hidden>Preview build. Listings marked “Sample” are not real members.</p>
-      </footer>
+      <p class="wsc__ex" data-example hidden></p>
     </aside>
 
     <!-- Desktop: drag to resize the directory (arrow keys too), double-click to reset, button to hide or show it. -->
@@ -300,7 +288,6 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
         </div>
       </form>
     </dialog>
-    <button type="button" class="world__mode" data-mode hidden></button>
   </div>
   <LivePop />
 </BaseLayout>
@@ -308,17 +295,4 @@ const navCurrent = kind === 'studio' ? 'discover' : kind === 'musician' ? 'peopl
 <script>
   import { initWorld } from '@/scripts/world-page';
   initWorld(document.querySelector<HTMLElement>('[data-world]')!);
-  // The member's hello: time of day at home, their city when away. One line, and the way into Happening.
-  if (document.cookie.split('; ').includes('opus_in=1')) {
-    import('@/lib/greeting').then(async ({ welcomeBack }) => {
-      const t = await fetch('/api/travel', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as { signedIn?: boolean; name?: string; home?: { name: string | null } | null; away?: { name: string | null } | null } | null;
-      const el = document.querySelector<HTMLElement>('[data-w-greet]');
-      if (!t?.signedIn || !el || document.querySelector('[data-wh]')) return;
-      el.querySelector('[data-w-greet-line]')!.textContent = welcomeBack(t.name);
-      // The way into Happening: their city by name, opening the pop-up.
-      const city = t.away?.name ?? t.home?.name, go = el.querySelector<HTMLElement>('[data-w-greet-go]')!;
-      go.textContent = city ? `See what’s happening in ${city}` : 'See what’s happening';
-      go.hidden = false; el.hidden = false;
-    });
-  }
 </script>

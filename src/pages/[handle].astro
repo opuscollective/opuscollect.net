@@ -1,8 +1,10 @@
 ---
+import { GROUPS_ENABLED } from '@/lib/features';
 import RecentMark from '@/components/ui/RecentMark.astro';
 import '@/styles/connect.css';
 import { CITIES, citySlug } from '@/data/cities';
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import { bannerArt } from '@/lib/banner-art';
 import ProfileTop, { type Stat } from '@/components/profile/ProfileTop.astro';
 import ProfileLines from '@/components/profile/ProfileLines.astro';
 import ProfileTabs from '@/components/profile/ProfileTabs.astro';
@@ -21,6 +23,7 @@ import { relationship, DEFAULT_INTRO, INTRO_MAX } from '@/server/connections';
 import { NO_OVERLAP, overlap } from '@/server/overlap';
 import { identityFor, readIdentity, viewerOf } from '@/server/identity';
 import { peopleCounts } from '@/server/profile-people';
+import { alertsReady } from '@/server/alerts';
 import { onlineNow } from '@/server/online';
 import { statusLabel } from '@/lib/online';
 import { audienceOf, bannerStyle, plural, readerLocale, type SectionKey, type Viewer, type VisKey } from '@/lib/profile-identity';
@@ -274,7 +277,9 @@ const topStatus = canvas ? (availShown ? { label: availShown.statusLabel, on: av
 const topStatuses = ownAvail ? (Object.keys(AVAIL_STATUS) as (keyof typeof AVAIL_STATUS)[]).map((k) => ({ key: k, label: AVAIL_STATUS[k], hint: AVAIL_STATUS_HINT[k], on: k === ownAvail.status })) : [];
 // With no banner the page stands in the light of their work, unless they switched it off.
 const stageLight = more.look.light === 'none' ? null : ownCover ?? ownPhoto;
+const stageArt = banner || more.look.light === 'none' ? undefined : bannerArt(p.id);
 // What is true right now: a Session, else the status they set for their connections (src/server/online.ts).
+const alertsOn = rel?.state === 'connected' && (await alertsReady(env.DB));
 const said = viewer && !live && p.status === 'published' && (ownerReal ? preview !== 'all' : rel?.state === 'connected') ? await onlineNow(env, viewer).catch(() => null) : null;
 const saidMe = ownerReal && said && !said.me.invisible ? said.me.status : null;
 const saidThem = said && !ownerReal ? said.people.find((x) => x.pid === p.id) ?? null : null;
@@ -292,7 +297,7 @@ const soundOf = async (): Promise<HeaderSound | null> => {
   const w = [...works, ...creditRows].find((x) => x.id === id);
   return w && !(await knownNoPreview(env, w.id)) ? { src: '', title: w.title, by: w.artist || p.displayName, cover: coverOf(w) ?? '', href: '/r/' + w.id, ms: 30_000, ask: w.id } : null;
 };
-const orgs = fact('orgs') ? clans.map((m) => ({ role: m.roles[0] ? `${m.roles[0]} ${m.roles[0] !== 'Founder' && (m.clan.groupType === 'band' || m.clan.groupType === 'crew') ? 'in' : 'at'}` : 'Member of', name: m.clan.name, href: m.clan.href, photo: m.clan.photo })) : [];
+const orgs = GROUPS_ENABLED && fact('orgs') ? clans.map((m) => ({ role: m.roles[0] ? `${m.roles[0]} ${m.roles[0] !== 'Founder' && (m.clan.groupType === 'band' || m.clan.groupType === 'crew') ? 'in' : 'at'}` : 'Member of', name: m.clan.name, href: m.clan.href, photo: m.clan.photo })) : [];
 const lines: Lines = {
   handle: p.handle, first: p.displayName.split(' ')[0]!, orgs, links: fact('links') ? { ...p.links, spotify: p.links.spotify || artistRow?.href || undefined } : {}, custom: fact('links') ? page.links : [], sound: await soundOf(),
   mutuals: preview || !canList ? { n: 0, people: [] } : { n: shared.mutualCount, people: shared.mutuals.map((m) => ({ name: m.name, photo: m.photo })) },
@@ -326,12 +331,12 @@ const FIRST = '(function(){var h=location.hash.slice(1).toLowerCase(),o={photos:
 <BaseLayout tabTitle="Opus Collective" barTitle={p.displayName} title={openRoles[0] ? `${p.displayName}, ${openRoles[0]}` : p.displayName} description={desc} noindex={p.status !== 'published'} assistant={!!me && !embed} messages={!!me && !embed} hideFooter={embed} image={p.photoKey ? mediaUrl(p.photoKey)! : undefined}>
   {me && !ownerReal && p.status === 'published' && <RecentMark uid={me.id} kind="profile" href={'/' + p.handle} title={p.displayName} sub={roles[0] ?? ''} img={photo} handle={p.handle} />}
   {ld && <script slot="head" type="application/ld+json" set:html={ld} />}
-  {isOwner && !embed && p.status !== 'published' && <div class="mp-preview"><span><b>Draft.</b> Only you can see it.</span></div>}
+  {isOwner && !embed && p.status !== 'published' && <div class="mp-preview"><span><b>{p.status === 'hidden' ? 'Hidden by Opus.' : 'Draft.'}</b> Only you can see it.</span></div>}
   <article class="mp pf" style={look.css} data-embed={embed ? (canvas ? 'edit' : 'view') : undefined}>
     <div class:list={['op', { 'has-banner': !!banner }]} data-who={p.handle}>
       <ProfileTop name={p.displayName} handle={p.handle} pid={p.id} verified={p.verification === 'verified'} own={isOwner} canvas={canvas}
         face={hero ? { src: hero, art: !ownPhoto } : null}
-        stage={banner ? { kind: 'banner', src: banner, style: bannerStyle(page.bannerY, more.look), dim: more.look.dim } : stageLight ? { kind: 'light', src: stageLight } : null}
+        stage={banner ? { kind: 'banner', src: banner, style: bannerStyle(page.bannerY, more.look), dim: more.look.dim } : stageLight ? { kind: 'light', src: stageLight } : null} art={stageArt}
         roles={roles} place={where ? { label: where, href: worldCity ? cityHref(worldCity) : undefined, title: worldCity ? `${worldCity} in World` : undefined } : null}
         stats={topStats} status={topStatus} statuses={topStatuses} note={followsYou && !isOwner ? 'Follows you' : undefined}
         bio={headBio} bioKind={bio ? 'bio' : 'tagline'}>
@@ -397,6 +402,7 @@ const FIRST = '(function(){var h=location.hash.slice(1).toLowerCase(),o={photos:
                 ) : (
                   <>
                     {rel?.state === 'received' && <button type="button" class="mp__more-plain" data-message-handle={p.handle}>Message</button>}
+                    {rel?.state === 'connected' && alertsOn && <button type="button" class="mp__more-plain" data-sheet-open="al-prefs" data-alerts-for={p.handle} data-name={p.displayName} aria-haspopup="dialog">Alerts</button>}
                     {rel?.state === 'connected' && <a class="mp__more-link" href={'/sessions/new?with=' + encodeURIComponent(p.handle)}>Invite to a session</a>}
                     {canRequest && <button type="button" class="mp__more-plain" data-sheet-open="rq-sheet" aria-haspopup="dialog">Request a session</button>}
                     {offers.length > 0 && <a class="mp__more-link" href={offers.length === 1 ? '/services/' + offers[0]!.id : '/services?by=' + encodeURIComponent(p.handle)}>Services</a>}
@@ -538,7 +544,7 @@ const FIRST = '(function(){var h=location.hash.slice(1).toLowerCase(),o={photos:
       )}
     </div>
   </article>
-  {canPosts && !canvas && !preview && <FeedKit photo={me?.id === ownerId ? photo : null} composer={arrange} />}
+  {canPosts && !canvas && !preview && <FeedKit name={p.displayName} photo={me?.id === ownerId ? photo : null} composer={arrange} />}
   {preview && !embed && <a class="op-asv" href={`/${p.handle}`}>Viewing as a {preview === 'connections' ? 'connection' : 'visitor'} · <u>Back to your view</u></a>}
 </BaseLayout>
 

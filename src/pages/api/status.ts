@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { liveStatus, myStatus, saveStatus } from '@/server/status';
+import { modesFor } from '@/server/online';
 import { marksFor } from '@/server/presence';
 import { getMyProfile } from '@/server/profiles';
 import { fail, json, readJson, HttpError } from '@/server/util';
@@ -30,6 +31,8 @@ export const GET: APIRoute = async ({ locals, url }) => {
         live = { ...live, online: live.online.filter((id) => !hide.has(id)), notes: keep(live.notes), creating: keep(live.creating) };
       }
     }
+    // Do Not Disturb and Away, told only about the viewer's own connections who are shown online to them.
+    if (locals.user) live = { ...live, modes: await modesFor(env, locals.user.id, live.online) } as typeof live;
     if (!locals.user || !url.searchParams.has('me')) return json(live);
     return json({ ...live, me: await myStatus(env, locals.user.id, await mine(env, locals.user.id)) });
   } catch (e) { return fail(e); }

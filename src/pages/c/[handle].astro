@@ -4,6 +4,7 @@
  * Admins see their tools on the same page: add band members (existing Opus members or an invite link), edit roles,
  * link Works and host an event as the group. Open spots and invitations are only ever rendered for admins.
  */
+import { faceProps } from '@/lib/face';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import PlaceSelect from '@/components/business/PlaceSelect.astro';
 import EventPoster from '@/components/events/EventPoster.astro';
@@ -14,6 +15,7 @@ import { getMyProfile, mediaUrl } from '@/server/profiles';
 import { workKind } from '@/lib/mediums';
 import { GROUP_SECTIONS, getPageConfig } from '@/server/page-config';
 import { profileReleases } from '@/server/releases';
+import { GROUPS_ENABLED } from '@/lib/features';
 import '@/styles/app.css';
 import '@/styles/events.css';
 import '@/styles/music.css';
@@ -28,6 +30,8 @@ if (!clan || (clan.status !== 'published' && !admin)) {
   // Empty 404: Astro renders the site's own 404 page (header, footer, both themes).
   return new Response(null, { status: 404, statusText: 'Not found' });
 }
+// Groups are off (GROUPS_ENABLED): a group's page stays for the people who run it, are in it or were invited to it.
+if (!GROUPS_ENABLED && !admin && !(viewer && await db.prepare("SELECT 1 AS x FROM clan_members WHERE clan_id = ? AND user_id = ? AND status IN ('active', 'invited')").bind(clan.id, viewer.id).first())) return Astro.redirect('/world', 302);
 if (clan.handle !== Astro.params.handle) return Astro.redirect(clan.href, 301);
 
 const [members, works, events] = await Promise.all([roster(db, clan, admin), clanWorks(db, clan.id), listHostedEvents(db, clan.id)]);
@@ -126,7 +130,7 @@ const desc = `${clan.name} · ${clan.typeLabel}${clan.place ? ` · ${clan.place}
         <ul class="cl-roster" role="list">
           {active.map((m) => {
             const inner = <>
-              <span class:list={['cl-m__ph', { 'st-blank': !m.photo }]} data-face={m.pid ? '' : undefined} style={m.photo ? `background-image:url(${m.photo})` : ''}></span>
+              <span class:list={['cl-m__ph', { 'st-blank': !m.photo }]} {...faceProps(m.name, m.photo)} data-face={m.pid ? '' : undefined} style={m.photo ? `background-image:url(${m.photo})` : ''}></span>
               <span class="cl-m__name">{m.name}</span>{m.roles.length > 0 && <span class="cl-m__roles">{m.roles.join(', ')}</span>}
             </>;
             return (
@@ -270,7 +274,7 @@ const desc = `${clan.name} · ${clan.typeLabel}${clan.place ? ` · ${clan.place}
         </div>
 
         <details class="panel" id="edit">
-          <summary style="cursor:pointer;font-size:18px;font-weight:500">Edit details</summary>
+          <summary style="cursor:pointer;font-size:var(--fs-sec);font-weight:var(--fw-title)">Edit details</summary>
           <form class="form" data-edit-form novalidate style="margin-top:18px">
             <label class="field"><span>{clan.groupType === 'band' ? 'Band name' : 'Name'}</span><input class="input" name="name" maxlength="80" value={clan.name} /></label>
             <label class="field"><span>Type</span><select class="select" name="groupType">{Object.entries(GROUP_TYPES).map(([k, v]) => <option value={k} selected={k === clan.groupType}>{v.label}</option>)}</select></label>

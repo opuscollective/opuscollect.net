@@ -125,6 +125,8 @@ const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor
                     ? <button class="menu__row" type="button" data-sheet-open="sheet-settings" data-focus="link">Replace link</button>
                     : <button class="menu__row" type="button" data-up-open="version" data-sheet-open="sheet-up">Replace audio</button>)}
                   {owner && !removed && <button class="menu__row" type="button" data-sheet-open="sheet-settings" data-focus="audience">Change who can hear</button>}
+                  {owner && !removed && songs && !d.finished && <button class="menu__row" type="button" data-ask-ears>Request feedback</button>}
+                  {owner && !removed && d.audience === 'public' && <a class="menu__row" href="/account/world?do=share" data-qa="share" data-ref={d.id}>Share as a post</a>}
                   {owner && !removed && <button class="menu__row" type="button" data-up-open="file" data-sheet-open="sheet-up">Add a file</button>}
                   {inside && !removed && <a class="menu__row" href={`/sessions/new?demo=${d.id}`}>Start session</a>}
                   {listener && !work && !reqC && <button class="menu__row" type="button" data-ask-open="contribute" data-sheet-open="sheet-ask">Ask to contribute</button>}
@@ -496,6 +498,7 @@ const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor
 </BaseLayout>
 
 <script>
+  import { setFace } from '@/lib/face';
   document.querySelectorAll<HTMLDetailsElement>('.dmp__more').forEach((dt) => {
     dt.addEventListener('click', (e) => { if ((e.target as Element).closest('.menu__row')) setTimeout(() => (dt.open = false), 0); });
     document.addEventListener('click', (e) => { if (!dt.contains(e.target as Node)) dt.open = false; });
@@ -641,13 +644,14 @@ const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor
       catch (x) { flash((x as Error).message); b.removeAttribute('data-busy'); }
     });
     if (location.hash === '#settings') dlg('#sheet-settings')?.showModal();
-    // Request feedback, from Quick Actions: the settings open with Feedback chosen. Who can hear it is still theirs to choose, and nothing changes until they save.
+    // Request feedback, from this Sound's own menu or from Quick Actions: the settings open with Feedback chosen. Who can hear it is still theirs to choose, and nothing changes until they save.
     const here = new URL(location.href);
-    if (here.searchParams.get('ask') === 'feedback') {
-      here.searchParams.delete('ask'); history.replaceState(history.state, '', here);
+    const askEars = () => {
       const box = dlg('#sheet-settings'), need = box?.querySelector<HTMLInputElement>('input[name="needs"][value="feedback"]');
       if (box && need) { need.checked = true; box.showModal(); setTimeout(() => need.closest('fieldset, .field')?.scrollIntoView({ block: 'center' }), 120); }
-    }
+    };
+    root.querySelector('[data-ask-ears]')?.addEventListener('click', askEars);
+    if (here.searchParams.get('ask') === 'feedback') { here.searchParams.delete('ask'); history.replaceState(history.state, '', here); askEars(); }
 
     // Request a session / request to contribute: one small sheet, opened by either button.
     const ask = root.querySelector<HTMLFormElement>('[data-ask-form]');
@@ -719,7 +723,7 @@ const dots = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor
           list.replaceChildren(...(rows.length ? rows.map((p) => {
             const li = document.createElement('li'), b = document.createElement('button');
             b.type = 'button'; b.className = 'person';
-            const pic = document.createElement('span'); pic.className = 'person__pic' + (p.photo ? '' : ' st-blank'); if (p.photo) pic.style.backgroundImage = `url("${p.photo.replace(/"/g, '%22')}")`;
+            const pic = document.createElement('span'); pic.className = 'person__pic' + (p.photo ? '' : ' st-blank'); setFace(pic, p.name, p.photo); if (p.photo) pic.style.backgroundImage = `url("${p.photo.replace(/"/g, '%22')}")`;
             const tx = document.createElement('span'); tx.className = 'person__t';
             const nm = document.createElement('b'); nm.textContent = p.name; const sm = document.createElement('small'); sm.textContent = p.specialty ?? 'Add to this sound';
             tx.append(nm, sm); b.append(pic, tx);

@@ -6,8 +6,9 @@
 import Comments from './Comments.astro';
 import { facePic } from '@/lib/person';
 import { ACCEPT } from '@/lib/demos';
-interface Props { photo: string | null; composer?: boolean }
-const { photo, composer = true } = Astro.props;
+import { actionIcon } from '@/lib/quick-actions';
+interface Props { photo: string | null; name?: string; composer?: boolean }
+const { photo, name = '', composer = true } = Astro.props;
 // Whose words these are: drafts are kept on the device under the member's own id (src/scripts/interact/drafts.ts).
 const uid = (Astro.locals as { user?: { id: string } | null }).user?.id;
 const X = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
@@ -17,7 +18,7 @@ const X = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="c
     <header class="sheet__head"><h2 id="fd-new-h">New post</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close" set:html={X} /></header>
     <div class="sheet__body">
       <div class="fnew__me">
-        <Fragment set:html={facePic(photo)} />
+        <Fragment set:html={facePic(photo, '', false, name)} />
         <textarea class="fnew__text" data-new-text rows="3" placeholder="What are you making?" aria-label="Your post"></textarea>
       </div>
       <div class="fnew__pics" data-new-pics></div>
@@ -34,13 +35,14 @@ const X = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="c
         <button class="fnew__tool" type="button" data-new-pic aria-label="Add photos" title="Photos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.500" y="4.500" width="17" height="15" rx="2.500"/><circle cx="9" cy="10" r="1.700"/><path d="M4 17l4.500-4.500 3.500 3.500 3-3 5 5"/></svg></button>
         <button class="fnew__tool" type="button" data-new-aud aria-label="Add audio" title="Audio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" aria-hidden="true"><path d="M4 10v4M8 6.500v11M12 3.500v17M16 7.500v9M20 10.500v3"/></svg></button>
         <button class="fnew__tool" type="button" data-new-ref aria-label="Share a sound or release" title="Your sounds and releases"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="2.500"/></svg></button>
+        <button class="fnew__tool" type="button" data-new-ask aria-label="Request feedback" title="Request feedback" aria-pressed="false"><Fragment set:html={actionIcon('feedback')} /></button>
         <span class="fnew__count" data-new-count aria-live="polite"></span>
         <button class="btn-app" type="button" data-new-send disabled>Post</button>
       </div>
     </footer>
   </dialog>
 )}
-<dialog class="sheet" id="fd-comments" data-uid={uid} aria-labelledby="fd-com-h">
+<dialog class="sheet" id="fd-comments" data-sheet-tall data-uid={uid} aria-labelledby="fd-com-h">
   <header class="sheet__head"><h2 id="fd-com-h">Comments</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close" set:html={X} /></header>
   <div class="sheet__body"><Comments /></div>
 </dialog>

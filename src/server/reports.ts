@@ -129,6 +129,8 @@ export async function resolveReport(env: Env, mod: SessionUser, id: string, acti
     }
     else await db.prepare("UPDATE posts SET status = 'removed' WHERE id = ?").bind(r.target_id).run();
   }
+  // What is hidden is not kept in anyone's notifications either.
+  if (action === 'hide') await db.prepare("DELETE FROM notifications WHERE kind IN ('conn_post', 'conn_release', 'conn_scheduled') AND ref_id = ?").bind(r.target_id).run().catch(() => undefined);
   // Every open report on the same thing is answered together.
   await db.prepare('UPDATE reports SET resolved_at = ?, resolved_by = ?, resolution = ? WHERE target_kind = ? AND target_id = ? AND resolved_at IS NULL').bind(now(), mod.id, action, r.target_kind, r.target_id).run();
   await audit(db, mod.id, 'report.' + action, { kind: r.target_kind, id: r.target_id });

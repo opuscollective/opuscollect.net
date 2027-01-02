@@ -3,7 +3,9 @@
  * (`data-tz`) or a public point (`data-at="lat,lng"`), and `data-clock` says how much to tell:
  *   time   "7:36 AM"
  *   full   "7:36 AM · 6 hours ahead · Morning", with the sky's icon
+ *   apart  "6 hours ahead", and nothing at all when it is the same time as here
  *   away   " · 7:36 AM", and nothing at all when it is the same time as here (on cards, where it would only be noise)
+ *   there  the same with the difference in words: " · 7:36 AM, 8 hours ahead"
  * One timer for the whole page, on the minute. The zone lookup is only loaded when something asks for it.
  */
 import { clockFor } from '@/lib/clock';
@@ -25,7 +27,7 @@ function write(e: HTMLElement, now: number): void {
   const c = clockFor(now, e.dataset.tz!, here(), point(e)), how = e.dataset.clock;
   const day = c.day === 'Today' ? '' : `, ${c.day.toLowerCase()}`;
   const html = how === 'full' ? `${roomIcon(c.sky)}<b>${esc(c.time)}</b><span>${esc(c.apart ? c.words + day : c.part)}</span>${c.apart ? `<span class="ck__part">${c.part}</span>` : ''}`
-    : how === 'away' ? (c.apart ? ` · ${esc(c.time)}` : '') : esc(c.time);
+    : how === 'apart' ? (c.apart ? esc(c.words + day) : '') : how === 'away' || how === 'there' ? (c.apart ? ` · ${esc(c.time)}${how === 'there' ? ', ' + esc(c.words + day) : ''}` : '') : esc(c.time);
   if (e.innerHTML !== html) e.innerHTML = html;
   if (how !== 'full' && c.apart) e.title = `${c.words}${day}`; else e.removeAttribute('title');
   e.hidden = !html;

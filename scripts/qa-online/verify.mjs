@@ -32,7 +32,7 @@ sql([
   `DELETE FROM member_presence; DELETE FROM open_sessions WHERE id LIKE 'qaon-%'; DELETE FROM blocks WHERE blocker_id = '${V}' OR blocked_id = '${V}'; DELETE FROM connections WHERE requester_id = '${V}' OR addressee_id = '${V}'; DELETE FROM follows WHERE follower_id = '${V}' OR followee_id = '${V}';`,
   ...conn.map((h, i) => `INSERT INTO connections (id, requester_id, addressee_id, status, created_at) VALUES ('qaon-c${i}', ${i % 2 ? `'${V}', '${u(h)}'` : `'${u(h)}', '${V}'`}, 'accepted', ${T});`),
   `INSERT INTO connections (id, requester_id, addressee_id, status, created_at) VALUES ('qaon-cp', '${u('demos')}', '${V}', 'pending', ${T});`,
-  `DELETE FROM sessions WHERE id LIKE 'qaon-%'; UPDATE sessions SET last_seen_at = ${T - 2 * H} WHERE user_id = '${u('lens')}';`,
+  `DELETE FROM sessions WHERE id LIKE 'qaon-%'; DELETE FROM sessions WHERE user_id = '${u('lens')}'; INSERT INTO sessions (id, user_id, created_at, expires_at, last_seen_at) VALUES ('qaon-lens', '${u('lens')}', ${T}, ${T + 24 * H}, ${T - 2 * H});`,
   ...online.map((h) => `INSERT INTO sessions (id, user_id, created_at, expires_at, last_seen_at) VALUES ('qaon-${h}', '${u(h)}', ${T}, ${T + 24 * H}, ${T});`),
   `INSERT INTO blocks (blocker_id, blocked_id, created_at) VALUES ('${u('engineer')}', '${V}', ${T});`,
   pres('producer', 'mixing', T + H, 0, mk.id), pres('mina-sato', 'writing', T - 1), pres('lens', 'recording', T + H), pres('writer', 'available', T + H), pres('tomas-reyes', null, 'NULL', 1, mk.id), pres('photo', 'available', T + H),
@@ -43,16 +43,22 @@ for (const [x, h] of [[A, 'writer-test'], [C, 'bogo-fixture']]) await x.post('/a
 await new Promise((r) => setTimeout(r, 21_000));
 
 const get = async (ctx, q = '?list&chat') => (await ctx.get('/api/presence' + q)).json();
-const cards = (a) => new Map([...a.row.matchAll(/data-on-person="([^"]+)"/g)].map((m) => { const c = JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')); return [c.handle, c]; }));
+const every = (a) => new Map([...a.row.matchAll(/data-on-person="([^"]+)"/g)].map((m) => { const c = JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')); return [c.handle, c]; }));
+// `cards` = who is here; `gone` = connections listed as away.
+const split = (a, away) => new Map([...every(a)].filter(([, c]) => (c.state === 'away') === away)), cards = (a) => split(a, false), gone = (a) => split(a, true);
 let a = await get(A), c = cards(a);
+is('connections who are not here are listed as away', [...gone(a).keys()].sort().join() === 'keisha-bell-test,lens-test');
+is('away says when, coarsely, and never the time', gone(a).get('lens-test')?.line === 'Active 2 hours ago' && !a.row.includes(String(T - 2 * H)));
+is('an invisible member is away with no time, like anyone silent', gone(a).get('keisha-bell-test')?.line === 'Offline' && !gone(a).get('keisha-bell-test').acts.includes('join'));
+is('away people come last', [...every(a).keys()].slice(-2).every((h) => gone(a).has(h)));
 is('exactly the connections who are here', [...c.keys()].sort().join() === ['producer', 'multi', 'ines-calder', 'mina-sato', 'oren-vale', 'tomas-reyes', 'photo'].map((h) => h + '-test').sort().join());
 if (bad) console.log([...c.keys()]);
 is('the count is that number', a.total === 7);
 is('followers and followed are not listed', !JSON.stringify(a).includes('writer-test'));
 is('a pending request is not listed', !c.has('demos-test'));
 is('someone who blocked the viewer is not listed', !c.has('engineer-test'));
-is('offline with a running status is not listed', !c.has('lens-test'));
-is('invisible beats a public Session', !JSON.stringify(a).includes('keisha') && !JSON.stringify(a).includes('Secret-qaon-inv'));
+is('offline with a running status says nothing of it', !JSON.stringify([...gone(a)]).includes('Recording') && !(a.list + a.chat).includes('lens-test'));
+is('invisible beats a public Session', !c.has('keisha-bell-test') && !JSON.stringify(a).includes('Secret-qaon-inv'));
 is('their status shows', /Mixing/.test(c.get('producer-test').line));
 is('not opted in: no listening, although a pointer exists', !c.get('producer-test').listen);
 is('an ended status is gone', !/Writing/.test(JSON.stringify(c.get('mina-sato-test'))));
@@ -108,13 +114,24 @@ await B.post('/api/status', { data: { note: 'qa-note-line' } });
 is('a note shows to members', (await (await A.get('/api/status')).text()).includes('qa-note-line'));
 await B.post('/api/presence', { data: { invisible: true } });
 a = await get(A);
-is('invisible at once', !JSON.stringify(a).includes('producer-test') && !(await (await A.get('/api/status')).json()).online.includes('qa-p-producer-test'));
+is('invisible at once', !cards(a).has('producer-test') && gone(a).get('producer-test')?.line === 'Offline' && !(await (await A.get('/api/status')).json()).online.includes('qa-p-producer-test'));
 wr('kv', 'key', 'put', 'status:v1', JSON.stringify({ off: [], quiet: [], conn: [], notes: {} }), '--local', '--binding', 'WAITLIST');
 await C.post('/api/status', { data: { note: 'x' } });
-is('nobody else’s save undoes it', !JSON.stringify(await get(A)).includes('producer-test'));
+is('nobody else’s save undoes it', !cards(await get(A)).has('producer-test'));
 is('invisible hides the note', !(await (await A.get('/api/status')).text()).includes('qa-note-line'));
 await B.post('/api/presence', { data: { invisible: false } });
-is('and back', JSON.stringify(await get(A)).includes('producer-test'));
+is('and back', cards(await get(A)).has('producer-test'));
+
+// "Show when I was last active": the member's own choice, theirs alone.
+is('visitors cannot set it', (await N.post('/api/presence', { data: { showSeen: false } })).status() === 401);
+await B.post('/api/presence', { data: { showSeen: false } });
+is('the choice is kept, on their own row only', one(`SELECT hide_seen h FROM member_presence WHERE user_id = '${u('producer')}'`).h === 1 && !one(`SELECT 1 x FROM member_presence WHERE hide_seen = 1 AND user_id <> '${u('producer')}'`));
+is('and told back to them', (await get(B)).me.showSeen === false);
+sql(`UPDATE sessions SET last_seen_at = ${T - 3 * H} WHERE user_id = '${u('producer')}';`); await new Promise((r) => setTimeout(r, 21_000));
+is('hidden: away, no time', gone(await get(A)).get('producer-test')?.line === 'Offline');
+sql(`UPDATE member_presence SET hide_seen = 0 WHERE user_id = '${u('producer')}';`);
+is('shown again when allowed', gone(await get(A)).get('producer-test')?.line === 'Active 3 hours ago');
+is('someone unconnected is told nothing', !(await get(C)).row.includes('producer-test'));
 
 // Leave the fixtures as shoot.mjs expects them.
 wr('kv', 'key', 'put', 'status:v1', JSON.stringify({ off: [u('keisha-bell')], quiet: [u('oren-vale')], conn: [], notes: {} }), '--local', '--binding', 'WAITLIST');

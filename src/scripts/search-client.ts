@@ -7,6 +7,8 @@ import { CITIES, citySlug } from '@/data/cities';
 import { countryName } from '@/data/places';
 import { geoTowns } from '@/scripts/geo-lookup';
 import { foldGeo, kmBetween } from '@/lib/geo-place';
+import { POP_SHORT, num, type Population } from '@/lib/population';
+import { cityIn, opusPopulation } from '@/scripts/population';
 import type { Hit, SearchResult } from '@/lib/discover-search';
 
 export type { Hit, SearchResult };
@@ -22,6 +24,14 @@ const townHit = (t: { name: string; region: string; country: string; lat: number
     img: null, round: true, tags: [] };
 };
 
+/** A city's line also says its Opus Population, the same number as on its card in World. Nobody there, nothing said. */
+const withPop = (h: Hit, p: Population | null): Hit => {
+  if (h.type !== 'places' || !p) return h;
+  const own = CITIES.find((c) => '/world/' + citySlug(c.name) === h.href), at = /[?&]at=(-?[\d.]+),(-?[\d.]+)/.exec(h.href);
+  const c = own ? cityIn(p, own) : at ? cityIn(p, { lat: +at[1]!, lng: +at[2]! }) : null;
+  return c ? { ...h, sub: [h.sub, `${POP_SHORT} ${num(c.n)}`].filter(Boolean).join(' · ') } : h;
+};
+
 /** Asks the server and, where places belong, the town list, and returns one list. `auto` lets a sentence pick its scope. */
 export async function searchOpus(q: string, scope: string, auto = false): Promise<SearchResult> {
   const words = q.trim();
@@ -32,9 +42,11 @@ export async function searchOpus(q: string, scope: string, auto = false): Promis
   ]);
   if (!r.ok) throw new Error(String(r.status));
   const res = (await r.json()) as SearchResult;
+  const pop = places || res.hits.some((h) => h.type === 'places') ? await opusPopulation() : null;
+  res.hits = res.hits.map((h) => withPop(h, pop));
   if (!towns.length || (res.scope !== 'all' && res.scope !== 'places')) return res;
   const have = new Set(res.hits.map((h) => h.key));
-  const all = towns.map(townHit).filter((h) => !have.has(h.key) && !!have.add(h.key));
+  const all = towns.map(townHit).map((h) => withPop(h, pop)).filter((h) => !have.has(h.key) && !!have.add(h.key));
   // Among everything, a town is offered when its name is what was typed, or when nothing else was found: "dre" is a person, not Dresden.
   const typed = foldGeo(words);
   // Its namesakes stay in Locations.

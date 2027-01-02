@@ -387,10 +387,10 @@ const today = new Date().toISOString().slice(0, 10);
   .aw__seg label { position: relative; }
   .aw__seg input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
   .aw__seg span { display: grid; place-items: center; height: 40px; border-radius: var(--r-pill); font-size: var(--fs-sub); color: var(--text-2); transition: background-color var(--m-control) var(--m-ease), color var(--m-control) var(--m-ease); }
-  .aw__seg input:checked + span { background: var(--surface-raised); color: var(--text); font-weight: 500; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+  .aw__seg input:checked + span { background: var(--surface-raised); color: var(--text); font-weight: var(--fw-label); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
   .aw__seg input:focus-visible + span { outline: var(--focus-ring); outline-offset: 1px; }
   .aw__more { padding-top: 4px; }
-  .aw__more summary { display: flex; align-items: baseline; gap: 10px; min-height: 44px; align-items: center; font-size: 15px; font-weight: 500; cursor: pointer; list-style: none; }
+  .aw__more summary { display: flex; align-items: baseline; gap: 10px; min-height: 44px; align-items: center; font-size: 15px; font-weight: var(--fw-label); cursor: pointer; list-style: none; }
   .aw__more summary::-webkit-details-marker { display: none; }
   .aw__more summary::before { content: '+'; width: 14px; color: var(--text-3); }
   .aw__more[open] summary::before { content: '−'; }
@@ -400,11 +400,11 @@ const today = new Date().toISOString().slice(0, 10);
   .aw__done { gap: 18px; }
   .aw__result { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; align-items: center; }
   .aw__resultart { width: 96px; }
-  .aw__resulttitle { margin: 2px 0 0; font-size: 22px; font-weight: 600; letter-spacing: -0.03em; }
+  .aw__resulttitle { margin: 2px 0 0; font-size: 22px; font-weight: var(--fw-title); letter-spacing: -0.03em; }
   .aw__resultstate { margin: 6px 0 0; font-size: var(--fs-sub); line-height: 1.5; color: var(--text-2); }
   .aw__next { display: flex; flex-wrap: wrap; gap: 10px; }
   .aw__nextstep { display: flex; flex-direction: column; gap: 3px; padding: 14px 16px; border-radius: var(--r-md); background: var(--fill); font-size: var(--fs-sub); color: var(--text-2); transition: background-color var(--m-hover) var(--m-ease); }
-  .aw__nextstep b { color: var(--text); font-weight: 500; }
+  .aw__nextstep b { color: var(--text); font-weight: var(--fw-label); }
   .aw__nextstep:hover { background: var(--surface-hover); }
   .aw__share { margin: 0; font-size: var(--fs-meta); color: var(--text-3); word-break: break-all; }
   .aw__share:empty { display: none; }

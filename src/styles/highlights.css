@@ -90,10 +90,10 @@ html[data-motion='off'] .hl__frame[data-state='loading']::before, html[data-moti
 .hlv__stage::after { display: none; }
 .hlv__w { width: min(1120px, 100%); display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
 .hlv__stage[data-tall] + .hlv__w { width: min(460px, 100%); }
-.hlv__t { margin: 0; font-size: clamp(18px, 2.4vw, 24px); font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; }
+.hlv__t { margin: 0; font-size: clamp(18px, 2.4vw, 24px); font-weight: var(--fw-title); letter-spacing: -0.02em; line-height: 1.2; }
 .hlv__c { margin: 6px 0 0; font-size: 15px; line-height: 1.45; color: rgb(244 244 244 / .78); max-width: 62ch; }
 .hlv__m { margin: 6px 0 0; font-size: 13px; color: rgb(244 244 244 / .56); }
-.hlv__out { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 999px; background: rgb(255 255 255 / .1); color: #f4f4f4; font-size: 14px; font-weight: 500; text-decoration: none; white-space: nowrap; }
+.hlv__out { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 999px; background: rgb(255 255 255 / .1); color: #f4f4f4; font-size: 14px; font-weight: var(--fw-label); text-decoration: none; white-space: nowrap; }
 .hlv__x, .hlv__nav { position: absolute; z-index: 6; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgb(255 255 255 / .1); color: #f4f4f4; cursor: pointer; }
 .hlv__x { top: max(12px, env(safe-area-inset-top)); right: 12px; }
 .hlv__nav { top: 50%; margin-top: -22px; } .hlv__nav--p { left: 12px; } .hlv__nav--n { right: 12px; }
@@ -133,5 +133,5 @@ html[data-motion='fluid'] .hlv[open] .hlv__light { animation: hlv-light 700ms ea
   .hlm__acts .icon-btn { width: 44px; height: 44px; }
   .hlm__f .input { font-size: 16px; min-height: 44px; }
 }
-.hl__tag { position: absolute; left: 10px; top: 10px; z-index: 2; padding: 3px 8px; border-radius: 999px; background: rgb(0 0 0 / .55); color: #f4f4f4; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.hl__tag { position: absolute; left: 10px; top: 10px; z-index: 2; padding: 3px 8px; border-radius: 999px; background: rgb(0 0 0 / .55); color: #f4f4f4; font-size: 11px; font-weight: var(--fw-title); letter-spacing: .04em; text-transform: uppercase; }
 .hl__frame:not(.hl__frame--plate) .hl__out { background: rgb(0 0 0 / .5); color: #fff; z-index: 2; }

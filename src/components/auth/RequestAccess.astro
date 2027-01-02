@@ -1,0 +1,25 @@
+---
+/**
+ * Asking for an invitation. It is a page of its own (/sign-up?ask=1) and the same view opens in place on /sign-in, where the
+ * email already typed comes along (scripts/request-access.ts). The server's rules are the waitlist's own (/api/waitlist).
+ */
+interface Props { hidden?: boolean }
+const { hidden = false } = Astro.props;
+---
+<div data-ask-view hidden={hidden}>
+  <h1 class="au__t" tabindex="-1" data-ask-title>Request access</h1>
+  <p class="au__lead" data-ask-lead>We’ll email your invitation as places open.</p>
+  <form class="au__form" data-ask method="post" novalidate>
+    <div class="au__line">
+      <label class="field"><span>Email address</span><input class="input" name="email" type="email" placeholder="Email address" autocomplete="email" autocapitalize="none" spellcheck="false" inputmode="email" enterkeyhint="send" required /></label>
+      <button class="btn-app btn-app--lg btn-app--block au__go" type="submit">Request access</button>
+    </div>
+    <label class="field check su__consent"><input type="checkbox" name="consent" required /><span>Email me about my Opus invitation. How we use it: <a class="link" href="/legal/privacy" target="_blank">Privacy Policy</a>.</span></label>
+    <div data-status class="form-status"></div>
+  </form>
+  <a class="btn-app btn-app--soft btn-app--lg btn-app--block au__other" data-su-other href="/sign-up">I have an invitation code</a>
+</div>
+<script>
+  import { bindAsk } from '@/scripts/request-access';
+  document.querySelectorAll<HTMLElement>('[data-ask-view]').forEach(bindAsk);
+</script>

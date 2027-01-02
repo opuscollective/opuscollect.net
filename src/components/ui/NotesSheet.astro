@@ -21,7 +21,7 @@
 <script>
   import { facePic } from '@/lib/person';
   import { esc } from '@/lib/html';
-  import { NEEDS_ANSWER, noticeActsHtml, safeHref, type NoticeAct } from '@/lib/notice';
+  import { NEEDS_ANSWER, groupNotices, noticeActsHtml, safeHref, type NoticeAct, type NoticeGroup } from '@/lib/notice';
   import { openSheet } from '@/scripts/ui';
   import { answerNotice } from '@/scripts/notice-acts';
 
@@ -41,10 +41,22 @@
       const profile = x.who.handle ? '/' + encodeURIComponent(x.who.handle) : '';
       // A row opens what it is about; a connection opens the person.
       const to = x.kind.startsWith('connection_') ? (profile || href) : (href || profile);
-      const inner = facePic(x.who.photo) + '<span class="nts__txt"><b>' + esc(x.who.name) + '</b> ' + esc(x.line) + '<small>' + ago(x.at) + '</small>'
+      const inner = facePic(x.who.photo, '', false, x.who.name) + '<span class="nts__txt"><b>' + esc(x.who.name) + '</b> ' + esc(x.line) + '<small>' + ago(x.at) + '</small>'
         + (x.note ? '<span class="nts__note">“' + esc(x.note) + '”</span>' : '') + '</span>';
       const main = to ? '<a class="nts__main" href="' + esc(to) + '" data-nt-go="' + esc(x.id) + '">' + inner + '</a>' : '<span class="nts__main">' + inner + '</span>';
       return '<li class="nts__row' + (x.unread ? ' is-new' : '') + (x.acts.length > 1 ? ' is-two' : '') + '">' + main + noticeActsHtml(x) + '</li>';
+    };
+
+    // Repeats are one row that opens into its own rows, where each person keeps their place and their answer.
+    const opened = new Set<string>();
+    const chev = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>';
+    const group = (g: NoticeGroup<Item>, i: number) => {
+      const on = opened.has(g.key), id = 'nts-g' + i, n = g.items.length, two = g.people.slice(0, 2), to = safeHref(g.href);
+      const inner = '<span class="nts__pair' + (two.length > 1 ? ' is-two' : '') + '">' + two.map((p) => facePic(p.photo, '', false, p.name)).join('') + '</span><span class="nts__txt"><b>' + esc(g.names) + '</b> ' + esc(g.line) + '<small>' + ago(g.items[0]!.at) + '</small></span>';
+      const say = ' aria-expanded="' + on + '" aria-controls="' + id + '" data-nt-group="' + esc(g.key) + '"';
+      return '<li class="nts__row nts__grp' + (g.items[0]!.unread ? ' is-new' : '') + '">' + (to ? '<a class="nts__main" href="' + esc(to) + '" data-nt-go="' + esc(g.items[0]!.id) + '">' + inner + '</a><button class="nts__all" type="button"' + say + ' aria-label="Show all ' + n + '">' + n + chev + '</button>'
+        : '<button class="nts__main" type="button"' + say + '>' + inner + '<span class="nts__all" aria-hidden="true">' + n + chev + '</span></button>')
+        + '<ul class="nts__rows nts__in" role="list" id="' + id + '"' + (on ? '' : ' hidden') + '>' + g.items.map(row).join('') + '</ul></li>';
     };
 
     const empty = '<div class="state state--plain nts__none"><p>You’re all caught up.</p></div>';
@@ -59,7 +71,7 @@
         const items = ((await r.json()) as { items: Item[] }).items;
         items.sort((a, b) => Number(b.unread && NEEDS_ANSWER.has(b.kind)) - Number(a.unread && NEEDS_ANSWER.has(a.kind)) || b.at - a.at);
         const held = quiet && body.contains(document.activeElement);
-        body.innerHTML = items.length ? '<ul class="nts__rows" role="list">' + items.map(row).join('') + '</ul>' : empty;
+        body.innerHTML = items.length ? '<ul class="nts__rows" role="list">' + groupNotices(items).map((x, i) => 'items' in x ? group(x, i) : row(x)).join('') + '</ul>' : empty;
         // The list was read again under someone's fingers: a keyboard starts at its first row, not at the top of the page.
         if (held) (body.querySelector<HTMLElement>('a, button') ?? sheet()?.querySelector<HTMLElement>('[data-sheet-close]'))?.focus({ preventScroll: true });
         // Seen: what needs no answer is read now; the dot and the counts follow.
@@ -92,6 +104,13 @@
         return;
       }
       if (el?.closest?.('[data-nt-retry]')) { void load(); return; }
+      const fold = el?.closest?.<HTMLButtonElement>('[data-nt-group]');
+      if (fold) {
+        const k = fold.dataset.ntGroup!, on = fold.getAttribute('aria-expanded') !== 'true';
+        fold.setAttribute('aria-expanded', String(on)); document.getElementById(fold.getAttribute('aria-controls')!)!.hidden = !on;
+        if (on) opened.add(k); else opened.delete(k);
+        return;
+      }
       const go = el?.closest?.<HTMLAnchorElement>('a[data-nt-go]');
       if (go) {
         if (e.metaKey || e.ctrlKey || e.shiftKey || (e as MouseEvent).button) { void post({ action: 'read', id: go.dataset.ntGo }); return; }
@@ -127,6 +146,17 @@
   .nts__row.is-two { flex-wrap: wrap; row-gap: 0; padding: 0; }
   .nts__row.is-two .nts__main { flex: 1 0 100%; padding-bottom: 8px; }
   .nts__row.is-two > .nts__acts, .nts__row.is-two > :is(.mo-conn, .nts__done) { margin: 0 12px 14px 68px; }
+  /* Several of the same thing: two faces, one line, and how many; it opens into its own rows. */
+  .nts__grp { flex-wrap: wrap; padding: 0; }
+  button.nts__main { border: 0; background: none; font: inherit; text-align: left; cursor: pointer; grid-template-columns: 44px minmax(0, 1fr) auto; }
+  .nts__pair { position: relative; grid-column: 1; grid-row: 1; align-self: start; width: 44px; height: 44px; }
+  .nts__pair.is-two .person__pic { position: absolute; width: 31px; height: 31px; font-size: 11px; } .nts__pair.is-two .person__pic + .person__pic { right: 0; bottom: 0; box-shadow: 0 0 0 2px var(--surface-raised); }
+  .nts__all { position: relative; flex: none; display: inline-flex; align-items: center; gap: 2px; min-height: 36px; margin-right: 8px; padding: 0 6px 0 10px; border: 0; border-radius: var(--r-pill); background: none; color: var(--text-3); font: inherit; font-size: var(--fs-meta); font-variant-numeric: tabular-nums; cursor: pointer; }
+  .nts__all::after { content: ''; position: absolute; inset: -4px; }
+  .nts__all svg { transition: transform var(--m-hover) var(--m-ease); } [aria-expanded='true'] > svg, [aria-expanded='true'] > .nts__all svg { transform: rotate(180deg); }
+  .nts__in { flex: 1 0 100%; min-width: 0; padding: 0 0 8px 28px; } .nts__in .nts__main { min-height: 56px; grid-template-columns: 36px minmax(0, 1fr); } .nts__in .nts__main .person__pic { width: 36px; height: 36px; } .nts__in .is-new .nts__main::after { content: none; }
+  @media (hover: hover) { button.nts__main:hover, .nts__all:hover { background: var(--fill); color: var(--text); } }
+  :is(button.nts__main, .nts__all):focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
   .nts__done { flex: none; font-size: var(--fs-sub); color: var(--text-3); }
   .nts__none { margin: 20px 12px; text-align: center; color: var(--text-3); }
   .nts__sk-face { display: block; width: 44px; height: 44px; border-radius: 50%; }

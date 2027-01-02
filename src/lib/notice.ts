@@ -31,6 +31,10 @@ const KINDS: Record<string, Maker> = {
   post_comment: (d, id) => ({ line: 'commented on your post', act: 'Read', href: d.href || `/p/${id}` }),
   post_reply: (d, id) => ({ line: 'replied to your comment', act: 'Read', href: d.href || `/p/${id}` }),
   post_repost: (d, id) => ({ line: 'reposted your post', act: 'View', href: d.href || `/p/${id}` }),
+  // What a connection did, for members who asked to hear about it (src/server/alerts.ts). None waits for an answer.
+  conn_scheduled: (d, id) => ({ line: `scheduled ${t(d, 'a session')}`, act: 'View', href: d.href || `/sessions/${id}` }),
+  conn_post: (d, id) => ({ line: 'posted', act: 'View', href: d.href || `/p/${id}` }),
+  conn_release: (d, id) => ({ line: `released ${t(d, 'new work')}`, act: 'Listen', href: d.href || `/r/${id}` }),
   // Demos (sent by src/server/demos.ts).
   demo_contribute_request: (d, id) => ({ line: `asked to contribute to ${t(d, 'your sound')}`, act: 'Answer', href: d.href || `/sounds/${id}` }),
   demo_session_request: (d, id) => ({ line: `asked for a session on ${t(d, 'your sound')}`, act: 'Answer', href: d.href || `/sounds/${id}` }),
@@ -75,6 +79,58 @@ export function noticeText(kind: string, data: NoticeData, refId: string | null)
 export const NOTICE_KINDS = Object.keys(KINDS);
 /** Kinds that wait for the member's answer; they stay at the top of "For you". */
 export const NEEDS_ANSWER = new Set(['connection_request', 'credit_request', 'session_invite', 'session_request', 'booking_request', 'demo_contribute_request', 'demo_session_request', 'sreq_new', 'sreq_proposed', 'service_inquiry', 'opportunity_proposal', 'service_proposal', 'service_delivered']);
+
+/**
+ * Many of the same thing are one row (Bogo 2027-01-01: "Intelligently group repetitive notifications ... Preserve individual
+ * context"). Only what is news: anything that waits for an answer always has a row of its own. New and seen are never
+ * mixed, so a new like is not hidden behind old ones. `from` = how many make a row; `same` = what they share; `again` = one
+ * person, several times.
+ */
+interface Merge { from: number; same: 'place' | 'person' | 'kind'; again?: (n: number, line: string) => string }
+const times = (word: string) => (n: number, line: string) => line.replace(word, word + (n === 2 ? ' twice' : ` ${n} times`));
+const MERGES: Record<string, Merge> = {
+  post_like: { from: 2, same: 'place' }, post_repost: { from: 2, same: 'place' },
+  post_comment: { from: 2, same: 'place', again: times('commented') }, post_reply: { from: 2, same: 'place', again: times('replied') },
+  follow: { from: 3, same: 'kind' }, demo_feedback: { from: 2, same: 'place', again: times('left feedback') }, session_joined: { from: 3, same: 'place' },
+  conn_post: { from: 2, same: 'person', again: times('posted') },
+};
+const SPAN = 7 * 86_400_000;
+export interface NoticeLike { id: string; kind: string; at: number; unread: boolean; who: { name: string; handle: string; photo?: string | null }; line: string; href: string }
+/** `people`: each person once, latest first. `href` is empty when the rows open different places. */
+export interface NoticeGroup<T> { key: string; items: T[]; people: NoticeLike['who'][]; names: string; line: string; href: string }
+/** The rows of a list, newest first, with repeats folded into the place of their newest. */
+export function groupNotices<T extends NoticeLike>(items: T[]): (T | NoticeGroup<T>)[] {
+  const sets = new Map<string, T[]>(), at = new Map<T, string>();
+  for (const x of items) {
+    const m = MERGES[x.kind], same = m && (m.same === 'place' ? x.href : m.same === 'person' ? x.who.handle : 'all');
+    if (!m || !same || NEEDS_ANSWER.has(x.kind)) continue;
+    const key = [x.kind, x.unread ? 1 : 0, same].join('|'), set = sets.get(key);
+    if (set && Math.abs(set[0]!.at - x.at) > SPAN) continue; // last month's likes are not part of today's
+    if (set) set.push(x); else sets.set(key, [x]);
+    at.set(x, key);
+  }
+  // One person answering several of your posts once each is also one row.
+  const over = new Map<string, T[]>();
+  for (const set of sets.values()) {
+    const x = set[0]!;
+    if (set.length !== 1 || MERGES[x.kind]!.same !== 'place' || !x.line.includes('your post') || !x.who.handle) continue;
+    const k = [x.kind, x.unread ? 1 : 0, 'by', x.who.handle].join('|'), o = over.get(k);
+    if (!o) over.set(k, [x]); else if (Math.abs(o[0]!.at - x.at) <= SPAN) o.push(x);
+  }
+  for (const [k, o] of over) if (o.length >= 3) { o.sort((a, b) => b.at - a.at); sets.set(k, o); for (const x of o) at.set(x, k); }
+  const out: (T | NoticeGroup<T>)[] = [], done = new Set<string>();
+  for (const x of items) {
+    const key = at.get(x), set = key ? sets.get(key)! : null, m = MERGES[x.kind];
+    if (!set || !m || set.length < m.from) { out.push(x); continue; }
+    if (done.has(key!)) continue;
+    done.add(key!);
+    const seen = new Set<string>(), people = set.map((i) => i.who).filter((w) => { const k = w.handle || w.name; return seen.has(k) ? false : (seen.add(k), true); });
+    const [a, b] = people, n = people.length, more = n - 2;
+    const names = n === 1 ? a!.name : n === 2 ? `${a!.name} and ${b!.name}` : `${a!.name}, ${b!.name} and ${more} ${more === 1 ? 'other' : 'others'}`;
+    out.push({ key: key!, items: set, people, names, line: key!.includes('|by|') ? x.line.replace('your post', `${set.length} of your posts`) : n === 1 && m.again ? m.again(set.length, x.line) : x.line, href: set.every((i) => i.href === x.href) ? x.href : '' });
+  }
+  return out;
+}
 
 /** What is true right now between the member and the person or thing a notification is about (read fresh by src/server/notify.ts). */
 export interface NoticeFacts { /** The connection's own status. */ conn?: string; connId?: string | null; /** Do I follow them already? Undefined = following isn't available. */ following?: boolean; /** The Session's state, for an invitation. */ session?: 'live' | 'soon'; /** Can this person still be reached (a published page)? */ handle?: string }

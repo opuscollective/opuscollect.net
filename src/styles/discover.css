@@ -359,3 +359,22 @@
 @media (max-width: 640px) { .dv .dx-ppl { margin-inline: calc(var(--page-x) * -1); padding-inline: var(--page-x); } }
 /* Desktop: four across, so the lead is half the column and more of the wall is in the first screen. */
 @media (min-width: 961px) { .dx-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* ---------- Search can be acted on where it stands (Bogo 2027-01-01): play and save a sound, connect with a person, see the next Sessions. ---------- */
+.dv-ppl li { display: flex; flex-direction: column; align-items: center; } .dv-ppl li > a { width: 100%; }
+.dx-ppl__c.dx-ppl__c { min-height: 30px; height: 30px; margin-top: 9px; padding: 0 12px; font-size: 13px; position: relative; } .dx-ppl__c::after { content: ''; position: absolute; inset: -7px -4px; }
+.dx-t__play, .dx-t__save { position: absolute; z-index: 2; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: rgb(14 14 16 / .62); color: #fff; cursor: pointer; transition: transform var(--m-hover) var(--m-ease), background-color var(--m-hover) var(--m-ease); }
+.dx-t__play { right: 8px; bottom: 8px; } .dx-t__save { right: 54px; bottom: 12px; width: 42px; height: 42px; }
+.dx-t--lg .dx-t__play { right: 12px; bottom: 12px; width: 42px; height: 42px; background: #f4f4f4; color: #0b0b0d; } .dx-t--lg .dx-t__save { right: 62px; }
+.dx-t__play::after, .dx-t__save::after { content: ''; position: absolute; inset: -5px; }
+.dx-t__play svg { width: 18px; height: 18px; fill: currentColor; } .dx-t--lg .dx-t__play svg { width: 21px; height: 21px; }
+.dx-t__save svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; } .dx-t__save[aria-pressed='true'] svg { fill: currentColor; }
+.dx-t__play .i-pause, .dx-t:is([data-state='playing'], [data-state='loading']) .i-play { display: none; } .dx-t:is([data-state='playing'], [data-state='loading']) .i-pause { display: block; } .dx-t[data-state='loading'] .dx-t__play { opacity: .7; }
+:is(.dx-t__play, .dx-t__save):active { transform: scale(var(--m-press)); } :is(.dx-t__play, .dx-t__save):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.dx-t[data-audio] .dx-t__c { right: 50px; } .dx-t--lg[data-audio] .dx-t__c { right: 120px; }
+.dx-ses { margin-block: var(--s-6); } .dx-ses__l { margin: 0; padding: 0; list-style: none; }
+.dx-ses__a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 84px; align-items: center; gap: 14px; min-height: 72px; color: inherit; text-decoration: none; } .dx-ses__l li + li { border-top: 1px solid var(--line-faint); }
+.dx-ses__p .person__pic { --person: 46px; display: block; } .dx-ses__p.is-live .person__pic { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--now); }
+.dx-ses__w { text-align: right; } .dx-ses .dv-up__in { text-align: right; } .dx-ses .dv-up__b b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dx-ses__a:focus-visible { outline: var(--focus-ring); outline-offset: 2px; border-radius: var(--r-md); } @media (hover: hover) { .dx-ses__a:hover b { opacity: .8; } }
+@media (max-width: 640px) { .dx-ses__a { grid-template-columns: auto minmax(0, 1fr) auto; } .dx-ses .dv-up__in { display: none; } .dx-t__play { right: 6px; bottom: 6px; } .dx-t[data-audio]:not(.dx-t--lg) .dx-t__c { right: 42px; } }

@@ -37,7 +37,7 @@ const badge = (muted: boolean, deaf: boolean) => (deaf || muted ? `<span class="
 function seat(v: RoomView, p: RoomPerson): string {
   const away = v.state === 'live' && v.remote && v.callKnown && inside(v) && !p.call;
   const line = personLine(v, p), manage = v.role === 'host' && !p.you && open(v);
-  const inner = `<span class="rp__p"${p.host ? ' data-hero' : ''}>${facePic(p.photo)}${badge(p.muted, p.deaf)}</span><b>${esc(p.you && !p.host ? 'You' : p.name)}</b><small>${esc(p.you && !p.host ? line.replace(/^You( · )?/, '').replace(/^n/, 'N') : line)}</small>`;
+  const inner = `<span class="rp__p"${p.host ? ' data-hero' : ''}>${facePic(p.photo, '', false, p.name)}${badge(p.muted, p.deaf)}</span><b>${esc(p.you && !p.host ? 'You' : p.name)}</b><small>${esc(p.you && !p.host ? line.replace(/^You( · )?/, '').replace(/^n/, 'N') : line)}</small>`;
   const talk = !open(v) && inside(v) && !p.you ? `<button class="btn-app btn-app--soft btn-app--sm" type="button" data-message-handle="${esc(p.handle)}" aria-label="Message ${esc(p.name)}">Message</button>` : '';
   return `<li class="rp${away ? ' is-away' : ''}" data-key="p-${esc(p.id)}">${manage
     ? `<button class="rp__b" type="button" data-do="person" data-user="${esc(p.id)}" data-focus="p-${esc(p.id)}" aria-haspopup="dialog" aria-label="${esc(p.name + (line ? ', ' + line : '') + '. Manage')}">${inner}</button>`
@@ -47,10 +47,10 @@ function seat(v: RoomView, p: RoomPerson): string {
 export function peopleHtml(v: RoomView): string {
   const live = open(v), out: string[] = v.people.map((p) => seat(v, p));
   for (const g of v.guests) {
-    const inner = `<span class="rp__p">${facePic(null)}${badge(g.muted, false)}</span><b>${esc(g.name)}</b><small>From Discord</small>`;
+    const inner = `<span class="rp__p">${facePic(null, '', false, g.name)}${badge(g.muted, false)}</span><b>${esc(g.name)}</b><small>From Discord</small>`;
     out.push(`<li class="rp" data-key="g-${esc(g.id || g.name)}">${g.id && v.role === 'host' ? `<button class="rp__b" type="button" data-do="guest" data-guest="${esc(g.id)}" data-focus="g-${esc(g.id)}" aria-haspopup="dialog" aria-label="${esc(g.name)}, from Discord. Manage">${inner}</button>` : `<span class="rp__b">${inner}</span>`}</li>`);
   }
-  if (live) for (const p of v.invited) out.push(`<li class="rp is-asked" data-key="i-${esc(p.id)}"><button class="rp__b" type="button" data-do="invitee" data-user="${esc(p.id)}" data-focus="i-${esc(p.id)}" aria-haspopup="dialog" aria-label="${esc(p.name)}, invited. Manage"><span class="rp__p">${facePic(p.photo)}</span><b>${esc(p.name)}</b><small>Invited</small></button></li>`);
+  if (live) for (const p of v.invited) out.push(`<li class="rp is-asked" data-key="i-${esc(p.id)}"><button class="rp__b" type="button" data-do="invitee" data-user="${esc(p.id)}" data-focus="i-${esc(p.id)}" aria-haspopup="dialog" aria-label="${esc(p.name)}, invited. Manage"><span class="rp__p">${facePic(p.photo, '', false, p.name)}</span><b>${esc(p.name)}</b><small>Invited</small></button></li>`);
   // Outside, people who keep their activity to themselves are counted and not named.
   if (!inside(v) && v.count > v.people.length) out.push(`<li class="rp rp--n" data-key="rest"><span class="rp__b"><span class="rp__p"><i>+${v.count - v.people.length}</i></span><b>${v.count - v.people.length} more</b><small></small></span></li>`);
   // A chair pulled up while the room is nearly empty. After that Invite stays in the controls alone.
@@ -96,7 +96,7 @@ function goHtml(v: RoomView): string {
 export function knockHtml(v: RoomView): string {
   if (!v.asking.length || !open(v)) return '';
   const full = v.count >= v.capacity;
-  return `<ul class="rm__knocks" role="list" aria-label="Asking to join">${v.asking.map((p) => `<li data-key="k-${esc(p.id)}"><a class="rm__who" href="/${esc(p.handle)}">${facePic(p.photo)}<span><b>${esc(p.name)}</b><small>${full ? 'Wants in. The room is full.' : v.locked ? 'Is knocking' : 'Wants to join'}</small></span></a><button class="btn-app btn-app--sm" type="button" data-do="accept" data-user="${esc(p.id)}" data-focus="a-${esc(p.id)}"${full ? ' disabled' : ''} aria-label="Let ${esc(p.name)} in">Let in</button><button class="icon-btn" type="button" data-do="decline" data-user="${esc(p.id)}" aria-label="Not now, ${esc(p.name)}">${ic('x')}</button></li>`).join('')}</ul>`;
+  return `<ul class="rm__knocks" role="list" aria-label="Asking to join">${v.asking.map((p) => `<li data-key="k-${esc(p.id)}"><a class="rm__who" href="/${esc(p.handle)}">${facePic(p.photo, '', false, p.name)}<span><b>${esc(p.name)}</b><small>${full ? 'Wants in. The room is full.' : v.locked ? 'Is knocking' : 'Wants to join'}</small></span></a><button class="btn-app btn-app--sm" type="button" data-do="accept" data-user="${esc(p.id)}" data-focus="a-${esc(p.id)}"${full ? ' disabled' : ''} aria-label="Let ${esc(p.name)} in">Let in</button><button class="icon-btn" type="button" data-do="decline" data-user="${esc(p.id)}" aria-label="Not now, ${esc(p.name)}">${ic('x')}</button></li>`).join('')}</ul>`;
 }
 
 const ctl = (act: string, icon: RoomIcon, label: string, o: { on?: boolean; end?: boolean; pop?: boolean; pressed?: boolean } = {}) =>
@@ -121,7 +121,7 @@ export function factsHtml(v: RoomView): string {
 }
 
 /** A face on the start screen, pressed to invite. Drawn by the server and the browser alike, so the row is complete at first paint. */
-export const inviteeHtml = (p: { name: string; photo: string | null; on?: boolean }, on: boolean) => `<button class="rs-p" type="button" aria-pressed="${on}" aria-label="${on ? 'Invited: ' : 'Invite '}${esc(p.name)}"><span class="rs-p__f${p.on ? ' is-on' : ''}">${facePic(p.photo)}<i>${ic('check')}</i></span><small>${esc(first(p.name))}</small></button>`;
+export const inviteeHtml = (p: { name: string; photo: string | null; on?: boolean }, on: boolean) => `<button class="rs-p" type="button" aria-pressed="${on}" aria-label="${on ? 'Invited: ' : 'Invite '}${esc(p.name)}"><span class="rs-p__f${p.on ? ' is-on' : ''}">${facePic(p.photo, '', false, p.name)}<i>${ic('check')}</i></span><small>${esc(first(p.name))}</small></button>`;
 /** How large a Session's name can stand in the space kept for it: 1 on one line, then 2 and 3 on two smaller ones. */
 export const nameSize = (t: string): 1 | 2 | 3 => (t.trim().length <= 24 ? 1 : t.trim().length <= 56 ? 2 : 3);
 /** − 5 + for a number of people. */

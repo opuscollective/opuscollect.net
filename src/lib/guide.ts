@@ -102,10 +102,10 @@ export const GUIDES: GuideItem[] = [
   // "Upload demo" action says what Demos is, and who can hear a Demo is decided (and explained) on the upload page.
   {
     id: 'world-map', version: 1, kind: 'hint', order: 20, only: 'phone',
-    anchor: ".world[data-view='list'] .world__mode",
+    anchor: ".world[data-view='list'] .vs__b--map",
     on: ['/world'],
     title: 'The map is one tap away',
-    body: 'World opens on people and places. Open the map to travel the globe and see who is live.',
+    body: 'Open it to travel the globe and see who is where.',
   },
   {
     id: 'profile-share', version: 1, kind: 'hint', order: 30, afterDays: 1,

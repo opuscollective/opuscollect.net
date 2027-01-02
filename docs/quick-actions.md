@@ -1,3 +1,27 @@
+# Create and Quick Actions
+
+## Create (+), 2026-12-31 (PREVIEW ONLY until Bogo approves)
+His words: "when someone presses +, they are bringing something into existence"; "The Create menu should remain predictable regardless of personalization"; "we cannot allow every new feature to become another permanent button."
+
+- **Five, the same for everyone, in this order**: Start session, Record idea, Upload sound, Create post, Add work (`CREATE` in `src/lib/quick-actions.ts`). Pins never change it. An action that cannot work on this build or device is left out; one step away, a row says which step.
+- **One menu for every screen**: `#create-menu` (`QuickSheet.astro`), opened by `[data-create]` (the side bar's circle, the phone's plus). Behaviour `src/scripts/create-menu.ts`, look `src/styles/create.css`, glass `.glass`. It is only as wide as its longest word. No title, lines or descriptions.
+- **Where it stands**: open side bar, in the empty part under the button, so the page stays uncovered; closed side bar, World, tablets and short windows, beside the bar; phones, above the plus on its edge. A bottom sheet was weighed for phones and not used: five rows need a quarter of the screen, they are nearer the thumb, and the page stays in view.
+- **The button never leaves**: the plus turns into the close mark. It opens on the press; press, slide and let go also works. Opening is a spring of 340 ms (`--m-create`) that passes its place by about 2%; closing 170 ms (`--m-create-back`). Turning round midway starts from where it is.
+- **A stagger was built and dropped**: compared frame by frame, names were still grey at 120 ms where without it they could be read.
+- **Away**: Escape, Tab, a choice, the button, or a press outside, which does nothing else to the page (places in the bar stay live).
+
+| Left Create | Its home |
+|---|---|
+| Find collaborators | Search (Explore), People |
+| Request feedback | the post composer; the Sound's own menu; the profile's Library |
+| Share music | the larger player (Share); Your library and the profile's Library (Share as a post, public Sounds only); the composer |
+| Create opportunity | Opportunities, in Services |
+| Edit profile | the profile, Settings |
+| Book studio | Studios, World, Search |
+| Customize | Settings, Quick actions; Edit on Home |
+
+All of them can still be pinned on Home and found with Cmd+K. The wider navigation audit is a separate document for Bogo; nothing in it is applied.
+
 # Quick Actions
 
 Brief: Bogo, 2026-12-25 ("A user who already knows what they want to accomplish should be able to initiate that action within one or two interactions"). Preview only.
@@ -6,7 +30,7 @@ Brief: Bogo, 2026-12-25 ("A user who already knows what they want to accomplish 
 `src/lib/quick-actions.ts` is the only place an action is defined: name, one line on what it does, who may use it, when it is available, and the existing page or behaviour it opens. It is pure (no page, no database), so a later Discord command can read the same list and answer with the same address. Nothing about Discord is connected yet.
 
 - `src/server/quick-actions.ts` decides what this member may see right now, and keeps their pins (KV `qa:v1:<userId>`, removed with the account; no migration).
-- `src/lib/quick-actions-html.ts` draws a row, a tile, Home's section and the Create menu. `src/scripts/quick-actions.ts` is the one press handler. Every action is a real link, so it still works without the script.
+- `src/lib/quick-actions-html.ts` draws a row, Home's section and Create's rows. `src/scripts/quick-actions.ts` is the one press handler. Every action is a real link, so it still works without the script.
 - An action that cannot work for this member is left out, never greyed out or announced.
 
 | Action | Opens | Never skipped |
@@ -27,13 +51,12 @@ A chosen or recorded file waits on the device only (`hand-off.ts`, 30 minutes), 
 
 ## Where they are
 - **Home, desktop**: top of the right column, above Creatives to follow. Two by two, monochrome (Bogo 2026-12-25, by card: "A, two by two"). The list and the coloured icons that were compared are gone.
-- **Create**: the circle grows into the menu with every action, pinned first.
-- **Phones**: a round plus beside the tab bar (foot of the side bar on tablets) opens one bottom sheet, two across.
+- **Home, phones and tablets** (2026-12-31): one line of the same pins that swipes, ending in the way to change them.
 - **Cmd+K / Ctrl+K**: actions stand above search results in the search that already existed. On a Mac, Ctrl+K stays with the text field.
 - **Customize**: pin up to four, drag or arrow keys or Move up and down, Restore defaults. Saves by itself; a failed save says so. No pins hides the section on Home.
 
 ## Presses to begin, from Home
-Measured by `scripts/qa-actions/count.mjs` against the build before this work.
+Measured on 2026-12-25 by `scripts/qa-actions/count.mjs` against the build before this work, when Create still held every action. Since 2026-12-31 the Create and Phone plus columns are true for its five only.
 
 | Task | Desktop before | Pinned | Create | Phone before | Phone plus |
 |---|---|---|---|---|---|
@@ -51,8 +74,7 @@ Measured by `scripts/qa-actions/count.mjs` against the build before this work.
 "Pinned" was measured for the four pinned by default; for the others it is one press fewer than Create. Request feedback includes choosing which Sound.
 
 ## Checks
-`scripts/qa-actions/verify.mjs` (67, half a minute), `tests/quick-actions.test.ts`. Local Chromium only, with a simulated microphone. Not verified: Safari, a real iPhone (the file picker, recording, the plus beside the bar), the deployed preview.
+`scripts/qa-actions/verify.mjs` (109, half a minute), `tests/quick-actions.test.ts`. Local Chromium only, with a simulated microphone. Not verified: Safari, a real iPhone (the file picker, recording, the plus beside the bar), the deployed preview.
 
 ## Before production
 - `Permissions-Policy` changes from no microphone to `microphone=(self)` (`middleware.ts`), for Record idea. It needs the independent review.
-- Create's look comes from the identity preview (`nav-lab.ts`); it moves with PR 120.

@@ -1,0 +1,38 @@
+// Personal invitations in waves: made by an admin, used once, followed, ended together. LOCAL only, DEV_CODES=1; ADMIN must
+// be on ADMIN_EMAILS. No code is printed.  BASE=http://localhost:8787 node scripts/qa-access/wave.mjs
+import { chromium, BASE, ADMIN, sqlLocal, uniq, resetLimits } from '../qa-onboarding/lib.mjs';
+let bad = 0; const ok = (n, v, x = '') => { if (!v) bad++; console.log((v ? 'pass ' : 'FAIL ') + n + (v ? '' : '  ' + x)); };
+const headers = { origin: BASE }, b = await chromium.launch(), PW = 'correct horse battery', W = 'QA ' + Date.now().toString(36);
+resetLimits();
+const who = async () => { const c = await b.newContext({ viewport: { width: 1280, height: 900 } }); return { c, post: async (p, data) => { const r = await c.request.post(BASE + p, { headers, data }); return { s: r.status(), ...(await r.json().catch(() => ({}))) }; } }; };
+const a = await who(); let r = await a.post('/api/auth/register', { email: ADMIN, password: PW, agree: true, adult: true });
+if (r.devCode) await a.post('/api/auth/confirm-code', { code: r.devCode }); else r = await a.post('/api/auth/login', { email: ADMIN, password: PW });
+const p = await a.c.newPage(); p.setDefaultTimeout(8000); await p.goto(BASE + '/account/access/manage');
+if (!/\/access\/manage$/.test(p.url().split('?')[0])) console.log('sent to', p.url(), JSON.stringify(r).slice(0, 200));
+const form = p.locator('form[data-wave]'); if (!(await form.isVisible())) await p.locator('details:has(form[data-wave]) > summary').click();
+await form.locator('[name=wave]').fill(W); await form.locator('button').click(); await p.waitForSelector(`summary:has-text("${W}")`);
+const box = p.locator(`details:has(> summary:has-text("${W}"))`), links = await box.locator('li [data-copy]').evaluateAll((l) => l.map((x) => x.dataset.copy.split('/invite/')[1]));
+ok('50 personal links', links.length === 50 && new Set(links).size === 50, links.length); ok('each is long enough to be unguessable', links.every((x) => /^[a-z0-9]{10}$/.test(x)));
+ok('the waiting ones copy as one list', ((await box.locator('p [data-copy]').getAttribute('data-copy')) ?? '').split('\n').length === 50);
+ok('codes are not in the log of actions', !new RegExp(links[0]).test(sqlLocal("SELECT detail FROM audit_log ORDER BY created_at DESC LIMIT 60")));
+if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
+const join = (m, access) => m.post('/api/auth/register', { email: uniq('w') + '@example.test', password: PW, access, agree: true, adult: true });
+const one = await who(), two = await who(); r = await join(one, links[0]); ok('a link lets one person in', !!r.devCode, JSON.stringify(r).slice(0, 200)); await one.post('/api/auth/confirm-code', { code: r.devCode });
+ok('and nobody after them', (await join(two, links[0])).s === 403);
+const both = await Promise.all([who(), who()]), race = await Promise.all(both.map((m) => join(m, links[1]))); ok('two at once: one gets in', race.filter((x) => x.devCode).length === 1, race.map((x) => x.s).join());
+ok('a member can’t make a wave', (await one.post('/api/access', { action: 'wave', wave: 'x', people: 5 })).s === 403); ok('nor end one', (await one.post('/api/access', { action: 'end-wave', at: 1 })).s === 403);
+ok('nor open the page', !/\/access\/manage/.test(await (async () => { const q = await one.c.newPage(); await q.goto(BASE + '/account/access/manage'); return q.url(); })()));
+ok('someone outside gets nothing', (await two.post('/api/access', { action: 'wave', wave: 'x', people: 5 })).s === 401);
+await p.reload(); ok('the page says who is where', /2 of 50 joined/.test(await box.locator('summary').innerText()) && (await box.locator('li:has-text("In setup")').count()) === 1, await box.locator('summary').innerText());
+sqlLocal(`UPDATE access_invites SET expires_at = 1 WHERE code = '${links[2]}'`); ok('an expired link is refused', (await join(two, links[2])).s === 403);
+await p.reload(); ok('an expired one is shown', / 1 expired/.test(await box.locator('summary').innerText()));
+await box.locator('[data-renew-wave]').click(); await p.waitForTimeout(1500); await p.waitForLoadState();
+const again = (await box.locator('li [data-copy]').evaluateAll((l) => l.map((x) => x.dataset.copy.split('/invite/')[1]))).filter((x) => !links.includes(x));
+ok('renewing gives one new link', again.length === 1, again.length); ok('the old address stays closed', (await join(two, links[2])).s === 403);
+ok('a used one can’t be renewed', (await a.post('/api/access', { action: 'renew', code: links[0] })).s === 409); ok('a member can’t renew', (await one.post('/api/access', { action: 'renew', code: links[5] })).s === 403);
+const three = await who(); r = await join(three, again[0]); ok('the new link works', !!r.devCode, JSON.stringify(r).slice(0, 160));
+await box.locator('li [data-revoke]').first().click(); await box.locator('li [data-revoke]').first().click(); await p.waitForLoadState(); await p.waitForTimeout(500);
+await box.locator('[data-wave-end]').click(); await box.locator('[data-wave-end]').click(); await p.waitForTimeout(1200);
+ok('ending the wave ends what is waiting', (await join(two, links[40])).s === 403 && /0 waiting/.test(await box.locator('summary').innerText()), await box.locator('summary').innerText());
+ok('and leaves who joined', (await one.c.request.get(BASE + '/api/auth/me').then((x) => x.status()).catch(() => 0)) !== 401);
+sqlLocal(`DELETE FROM access_invites WHERE note LIKE '${W}%'`); await b.close(); console.log(bad ? bad + ' wrong' : 'all right'); process.exit(bad ? 1 : 0);

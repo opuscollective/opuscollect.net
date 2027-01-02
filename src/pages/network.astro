@@ -56,9 +56,9 @@ const ago = (t: number) => {
   return DATE.format(t);
 };
 const sub = (c: ConnItem) => [c.other.specialty, c.other.place].filter(Boolean).join(' · ');
-const pic = (key: string | null, face = false) => facePic(key ? mediaUrl(key) : null, '', face);
+const pic = (key: string | null, face = false, name = '') => facePic(key ? mediaUrl(key) : null, '', face, name);
 // Mutual connections only: people the member merely follows are never listed as online here.
-const live = user && data ? await onlineNow(Astro.locals.runtime.env, user).catch((e) => { console.error('online', e); return null; }) : null;
+const live = user && data ? await onlineNow(Astro.locals.runtime.env, user).then((x) => (x.unknown ? null : x)).catch((e) => { console.error('online', e); return null; }) : null;
 const example = user ? onlineFixture(Astro.locals.runtime.env.SITE_ENV, Astro.url.searchParams.get('online')) : null;
 const here = example ?? live?.people ?? [];
 const COUNT = { all: connected.length, online: example ? example.length : live?.total ?? 0, requests: incoming.length };
@@ -162,7 +162,7 @@ if (user && data && connected.length === 0) {
                   {connected.map((c) => (
                     <li class="nwc" data-id={c.id} data-pid={c.other.pid ?? undefined} data-spec={c.other.specialtyKey ?? ''} data-text={`${c.other.name} ${sub(c)}`.toLowerCase()}>
                       <a class="person person--stack person--xl" href={c.other.handle ? `/${c.other.handle}` : undefined}>
-                        <Fragment set:html={pic(c.other.photoKey, !!c.other.pid)} />
+                        <Fragment set:html={pic(c.other.photoKey, !!c.other.pid, c.other.name)} />
                         <span class="person__t"><b>{c.other.name}{c.other.verified && <VerifiedBadge size={14} />}</b>
                           <small>{c.other.specialty ?? 'Opus member'}</small>
                           {c.other.place && <small class="person__n">{c.other.place}</small>}</span>
@@ -208,7 +208,7 @@ if (user && data && connected.length === 0) {
               <ul class="nw__reqs" role="list">{incoming.map((c) => (
                 <li class="nwr" data-id={c.id} data-pid={c.other.pid ?? undefined} data-handle={c.other.handle ?? undefined} data-name={c.other.name}>
                   <a class="person person--lg" href={c.other.handle ? `/${c.other.handle}` : undefined}>
-                    <Fragment set:html={pic(c.other.photoKey, !!c.other.pid)} />
+                    <Fragment set:html={pic(c.other.photoKey, !!c.other.pid, c.other.name)} />
                     <span class="person__t"><b>{c.other.name}{c.other.verified && <VerifiedBadge size={15} />}</b>
                       <small>{sub(c) || 'Opus member'}</small>
                       <small class="person__n"><time datetime={new Date(c.createdAt).toISOString()}>{ago(c.createdAt)}</time></small></span>
@@ -227,7 +227,7 @@ if (user && data && connected.length === 0) {
               <ul class="rows" role="list">{outgoing.map((c) => (
                 <li class="nws" data-id={c.id} data-pid={c.other.pid ?? undefined}>
                   <a class="person" href={c.other.handle ? `/${c.other.handle}` : undefined}>
-                    <Fragment set:html={pic(c.other.photoKey, !!c.other.pid)} />
+                    <Fragment set:html={pic(c.other.photoKey, !!c.other.pid, c.other.name)} />
                     <span class="person__t"><b>{c.other.name}{c.other.verified && <VerifiedBadge size={14} />}</b>
                       <small>{c.other.specialty ?? 'Opus member'}</small>
                       <small class="person__n">Sent {ago(c.createdAt)}</small></span>

@@ -63,16 +63,17 @@
      The earlier flat palette, to restore: bg #f1f1f3, water #dfe3e7, land #fafafa, park #eef1ec, border rgba(60,58,66,.28),
      road #ffffff, road-major #e4e4e8, building #ececef, label #6b6670, horizon #e6e6e9. */
   --map-bg: #f1f1f3;
-  --map-water: #c9dcec;
-  --map-land: #f6f5f1;
-  --map-park: #dbe8d6;
+  --map-water: #c3d5e2;
+  --map-land: #f4f3f0;
+  --map-park: #d3e2cd;
   --map-border: rgba(60, 66, 80, 0.3);
   --map-road: #ffffff;
-  --map-road-major: #e3ddcf;
-  --map-building: #e9e7e1;
-  --map-label: #66707d;
-  --map-label-strong: #20252c;
+  --map-road-major: #c9c3b6;
+  --map-building: #e2dfd8;
+  --map-label: #646c76;
+  --map-label-strong: #1d2126;
   --map-horizon: #e6e6e9;
+  --map-river: #b4cadb; --map-wood: #dbe5d3; --map-grass: #e9eee2; --map-sand: #efe8d8; --map-urban: #eceae5; --map-road-mid: #dcd7cc; --map-rail: #cfccc5; --map-label-water: #5f7c93;
 }
 
 /* ---------- Dark (matte black, the default) ---------- */
@@ -129,16 +130,17 @@
      The earlier flat palette, to restore: bg #141416, water #0e0f11, land #1c1d21, park #181a1c, border rgba(214,220,230,.18),
      road #26282d, road-major #31343b, building #202125, label #8e8890, horizon #16181c. */
   --map-bg: #0a0a0a;
-  --map-water: #05080d;
-  --map-land: #101010;
-  --map-park: #0d1311;
+  --map-water: #0a1119;
+  --map-land: #18191b;
+  --map-park: #1d2a21;
   --map-border: rgba(214, 224, 240, 0.22);
-  --map-road: #202329;
-  --map-road-major: #383d46;
-  --map-building: #15161a;
-  --map-label: #9aa5b4;
-  --map-label-strong: #e8ecf2;
+  --map-road: #2b2d31;
+  --map-road-major: #55585f;
+  --map-building: #292a2e;
+  --map-label: #949ba6;
+  --map-label-strong: #eceef1;
   --map-horizon: #050506;
+  --map-river: #0e1822; --map-wood: #19211c; --map-grass: #1b1f1c; --map-sand: #232220; --map-urban: #1e1f22; --map-road-mid: #3a3d43; --map-rail: #303238; --map-label-water: #5f7b95;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
@@ -153,8 +155,9 @@
     --danger: #e58a7f; --danger-line: rgba(229, 138, 127, 0.4); --danger-soft: rgba(229, 138, 127, 0.08); --warn-line: rgba(214, 180, 110, 0.4);
     --shadow-c: rgba(0, 0, 0, 0.5); --shadow-pop: 0 18px 48px -12px rgba(0, 0, 0, 0.7), 0 0 0 1px var(--line-strong);
     --paper-band: #ffffff; --wordmark: #111111; --logo-filter: none;
-    --map-bg: #0a0a0a; --map-water: #05080d; --map-land: #101010; --map-park: #0d1311; --map-border: rgba(214, 224, 240, 0.22);
-    --map-road: #202329; --map-road-major: #383d46; --map-building: #15161a; --map-label: #9aa5b4; --map-label-strong: #e8ecf2; --map-horizon: #050506;
+    --map-bg: #0a0a0a; --map-water: #0a1119; --map-land: #18191b; --map-park: #1d2a21; --map-border: rgba(214, 224, 240, 0.22);
+    --map-road: #2b2d31; --map-road-major: #55585f; --map-building: #292a2e; --map-label: #949ba6; --map-label-strong: #eceef1; --map-horizon: #050506;
+    --map-river: #0e1822; --map-wood: #19211c; --map-grass: #1b1f1c; --map-sand: #232220; --map-urban: #1e1f22; --map-road-mid: #3a3d43; --map-rail: #303238; --map-label-water: #5f7b95;
   }
 }
 
@@ -237,7 +240,7 @@
   --fs-meta: 0.8125rem;  /* 13: captions, counts */
   --fs-label: 0.6875rem; /* 11: tracked caps label */
   --tr-label: 0.1em;
-  --fw-copy: 400; --fw-ui: 500; --fw-title: 600; --fw-display: 700; /* display: the page title and a profile's name */
+  --fw-copy: 400; --fw-label: 500; --fw-ui: 500; --fw-title: 600; --fw-display: 700; /* display: the page title and a profile's name */
 
   --lh-tight: 0.95;
   --lh-snug: 1.1;
@@ -305,11 +308,13 @@
   --m-select: calc(200ms * var(--m-scale));    /* the selected surface gliding */
   --m-fan: calc(200ms * var(--m-scale));       /* overlapped faces opening */
   --m-fold: calc(220ms * var(--m-scale));      /* accordions, and a row leaving its list */
-  --m-rail: calc(240ms * var(--m-scale));      /* the side bar and Create opening */
+  --m-rail: calc(240ms * var(--m-scale));      /* the side bar opening */
   --m-reflow: calc(250ms * var(--m-scale));    /* results changing places */
   --m-resolve: calc(260ms * var(--m-scale));   /* a picture arriving */
   --m-sheet: calc(300ms * var(--m-scale));     /* a sheet on a phone */
   --m-share: calc(300ms * var(--m-scale));     /* one object becoming another */
+  --m-create: calc(340ms * var(--m-scale));    /* Create growing out of its button, on a spring */
+  --m-create-back: calc(170ms * var(--m-scale)); /* Create going back into it */
   --m-count: calc(450ms * var(--m-scale));     /* digits rolling */
   --m-ambient: calc(750ms * var(--m-scale));   /* light behind a page */
   --m-out: cubic-bezier(0.22, 1, 0.36, 1);      /* arriving: quick, then settles */

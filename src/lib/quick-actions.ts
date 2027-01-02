@@ -1,7 +1,6 @@
 /**
  * Quick Actions: the one list of things a member can start (Bogo 2026-12-25: "reduce the distance between opening Opus and
- * accomplishing a meaningful creative task"). Home, Create in the side bar, the phone sheet, Cmd/Ctrl+K and, later, the
- * Opus Discord bot all read this file, so an action has one name, one icon, one rule for who may use it and one place it
+ * accomplishing a meaningful creative task"). Home, Create, Cmd/Ctrl+K and, later, the Opus Discord bot all read this file, so an action has one name, one icon, one rule for who may use it and one place it
  * goes. An action is never a new way of making something: it is the shortest door to the way that already exists, and
  * whatever that way asks for (rights, who can hear, review before publishing) is still asked there.
  *
@@ -62,6 +61,12 @@ export const ACTIONS: readonly ActionDef[] = [
 export const ACTION = Object.fromEntries(ACTIONS.map((a) => [a.key, a])) as Record<ActionKey, ActionDef>;
 export const isAction = (k: unknown): k is ActionKey => typeof k === 'string' && Object.hasOwn(ACTION, k);
 export const actionIcon = (key: ActionKey, cls = 'qa-ic') => '<svg class="' + cls + '" viewBox="0 0 256 256" aria-hidden="true">' + ACTION[key].icon + '</svg>';
+
+/**
+ * Create (+): what someone brings into existence, the same five in the same order for everyone, everywhere (Bogo
+ * 2026-12-31). Not Quick Actions: pins never change it. A new way of making something does not get a sixth row by existing.
+ */
+export const CREATE = ['session', 'idea', 'sound', 'post', 'work'] as const satisfies readonly ActionKey[];
 
 /** What is true about this member on this build. Read on the server; a script can never claim one. */
 export interface Facts {

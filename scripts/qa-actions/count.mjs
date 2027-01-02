@@ -16,7 +16,7 @@ const GOAL = {
   studio: (p) => p.waitForFunction(() => location.pathname === '/studios' || document.querySelector('[data-scope=studios][aria-pressed=true]')),
   share: (p) => p.waitForSelector('[data-new-attach]:not([hidden])'), profile: at('/account/profile'),
 };
-const make = '[data-rail-create]', row = (t) => `.nvm [role=menuitem]:has-text("${t}")`, qa = (k) => `#qa-sheet [data-qa=${k}]`, home = (k) => `.qa-home [data-qa=${k}]`;
+const make = '[data-rail-create]', row = (t) => `#create-menu [role=menuitem]:has-text("${t}")`, qa = (k) => `#create-menu [data-qa=${k}]`, home = (k) => `.fd__side .qa-home [data-qa=${k}]`, MAKE = ['session', 'idea', 'sound', 'post', 'work'];
 const EDIT = ['.dmp a[href*="/sounds/"], .dm a[href*="/sounds/"]:not([href="/sounds/new"])', 'main summary[aria-label], main button[aria-label^="More"]', '.menu__row:has-text("Edit")', '#sheet-settings .chip:has(input[value=feedback])'];
 const PRIV = ['summary:has-text("More options")', '.chip:has-text("Invite only"), label:has-text("Invite only")'];
 const was = {
@@ -41,7 +41,7 @@ const pick = { feedback: ['#qa-sheet .qa-row'] };
 const rows = [], jobs = Object.keys(NAME).map((k) => async () => {
   const more = pick[k] ?? [], c = await b.newContext({ storageState: STATE }), s = await (await c.request.get(BASE + '/api/quick-actions')).json(); await c.close();
   const menu = [make, row(NAME[k])];
-  rows.push({ action: NAME[k], 'desktop before': await walk(BEFORE, false, k, was.desktop[k]), 'pinned on Home': s.pins.includes(k) ? await walk(BASE, false, k, [home(k), ...more]) : 'not pinned', 'Create': await walk(BASE, false, k, [...menu, ...more]), 'phone before': await walk(BEFORE, true, k, was.phone[k]), 'phone plus': await walk(BASE, true, k, ['.qplus', qa(k), ...more]) });
+  rows.push({ action: NAME[k], 'desktop before': await walk(BEFORE, false, k, was.desktop[k]), 'pinned on Home': s.pins.includes(k) ? await walk(BASE, false, k, [home(k), ...more]) : 'not pinned', 'Create': MAKE.includes(k) ? await walk(BASE, false, k, menu) : 'in its place', 'phone before': await walk(BEFORE, true, k, was.phone[k]), 'phone plus': MAKE.includes(k) ? await walk(BASE, true, k, ['.qplus', qa(k)]) : 'in its place' });
 });
 await Promise.all([0, 1, 2].map(async () => { while (jobs.length) await jobs.shift()(); }));
 rows.sort((a, z) => Object.values(NAME).indexOf(a.action) - Object.values(NAME).indexOf(z.action));

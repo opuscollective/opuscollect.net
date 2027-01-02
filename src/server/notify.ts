@@ -83,7 +83,7 @@ export interface NoticeItem {
 async function answeredSessionNotices(db: D1Database, me: string, rows: { id: string; kind: string; ref_id: string | null; actor_id: string | null }[]): Promise<{ gone: Set<string>; state: Map<string, 'live' | 'soon'> }> {
   const gone = new Set<string>(), state = new Map<string, 'live' | 'soon'>();
   // Notices that point at a session: once it has ended or been canceled they lead nowhere, so they leave (QA D6).
-  const want = rows.filter((r) => (r.kind === 'session_request' || r.kind === 'session_invite' || r.kind === 'session_accepted' || r.kind === 'session_joined' || r.kind === 'session_host') && r.ref_id);
+  const want = rows.filter((r) => (r.kind === 'session_request' || r.kind === 'session_invite' || r.kind === 'session_accepted' || r.kind === 'session_joined' || r.kind === 'session_host' || r.kind === 'conn_scheduled') && r.ref_id);
   if (!want.length) return { gone, state };
   try {
     const ids = [...new Set(want.map((r) => r.ref_id!))];
@@ -108,7 +108,7 @@ async function answeredSessionNotices(db: D1Database, me: string, rows: { id: st
 const UNBLOCKED = 'NOT EXISTS (SELECT 1 FROM blocks k WHERE (k.blocker_id = n.user_id AND k.blocked_id = n.actor_id) OR (k.blocker_id = n.actor_id AND k.blocked_id = n.user_id))';
 /** A credit still waiting for this member's answer on the work the notice is about. */
 const CREDIT_WAITS = "EXISTS (SELECT 1 FROM release_credits rc WHERE rc.release_id = n.ref_id AND rc.user_id = n.user_id AND rc.status = 'pending')";
-const SESSION_KINDS = ['session_request', 'session_invite', 'session_accepted', 'session_joined', 'session_host'];
+const SESSION_KINDS = ['session_request', 'session_invite', 'session_accepted', 'session_joined', 'session_host', 'conn_scheduled'];
 const quoted = (kinds: string[]) => kinds.map((k) => "'" + k + "'").join(',');
 
 /**
@@ -199,6 +199,6 @@ export async function seenNotifications(db: D1Database, me: string) {
   const keep = [...NEEDS_ANSWER];
   await db.prepare(`UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL AND kind NOT IN (${keep.map(() => '?').join(',')})`).bind(now(), me, ...keep).run();
   // A request to join or an invitation to a session that is over (canceled, or past its end, else four hours) waits on nobody.
-  await db.prepare(`UPDATE notifications SET read_at = ?1 WHERE user_id = ?2 AND read_at IS NULL AND kind IN ('session_request', 'session_invite', 'session_accepted', 'session_joined', 'session_host')
+  await db.prepare(`UPDATE notifications SET read_at = ?1 WHERE user_id = ?2 AND read_at IS NULL AND kind IN ('session_request', 'session_invite', 'session_accepted', 'session_joined', 'session_host', 'conn_scheduled')
       AND ref_id IN (SELECT id FROM open_sessions WHERE status = 'canceled' OR COALESCE(end_at, start_at + 14400000) < ?1)`).bind(now(), me).run().catch(() => undefined);
 }

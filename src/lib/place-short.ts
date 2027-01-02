@@ -14,6 +14,9 @@ const US: Record<string, string> = {
   WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming', PR: 'Puerto Rico',
 };
 
+/** "Alabama" for AL; anything that isn't a US state code as it is. */
+export const regionName = (r: string, country = 'US') => (country.toUpperCase() === 'US' ? US[r.toUpperCase()] ?? r : r);
+
 /** The country's flag as two regional-indicator letters; '' when the code isn't two letters. */
 export const flagOf = (country: string | null | undefined): string =>
   country && /^[A-Za-z]{2}$/.test(country) ? String.fromCodePoint(...[...country.toUpperCase()].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65)) : '';

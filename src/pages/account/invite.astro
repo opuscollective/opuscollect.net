@@ -4,14 +4,14 @@
  * Admins make as many as they need on /account/access.
  */
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { MEMBER_INVITES, earlyAccess, invitesLeft, myInvites } from '@/server/access';
+import { earlyAccess, inviteAllowance, myInvites } from '@/server/access';
 import '@/styles/app.css';
 export const prerender = false;
 const user = Astro.locals.user;
 if (!user) return Astro.redirect('/sign-in?next=/account/invite');
 const env = Astro.locals.runtime.env;
 if (user.role === 'admin') return Astro.redirect('/account/access/manage#invitations');
-const left = await invitesLeft(env.DB, user);
+const { allowed, left: open, paused } = await inviteAllowance(env, user), left = paused ? 0 : open;
 const mine = await myInvites(env.DB, user.id);
 const gated = earlyAccess(env);
 const origin = Astro.url.origin;
@@ -21,8 +21,8 @@ const origin = Astro.url.origin;
     <div class="pg pg--read">
       <header class="pg-head">
         <div>
-          <h1 class="pg-title">Invite someone</h1>
-          <p class="pg-sub">{!gated ? 'Anyone can join Opus right now.' : `${left} of ${MEMBER_INVITES} invitations left. Each link works once and lasts two weeks.`}</p>
+          <h1 class="pg-title" style="white-space:nowrap">Invite someone</h1>
+          <p class="pg-sub">{!gated ? 'Anyone can join Opus right now.' : paused ? 'Invitations are paused right now. Links you already sent will work again when they’re back.' : !allowed ? 'You have no invitations right now.' : `${left} of ${allowed} invitations left. Each link works once and lasts two weeks.`}</p>
         </div>
         <div class="pg-acts">
           {!gated ? <button class="btn-app" type="button" data-share-site data-url={origin}>Share Opus</button>
@@ -46,8 +46,8 @@ const origin = Astro.url.origin;
             </section>
           ) : (
             <div class="state">
-              <h2>{left > 0 ? 'No invitations yet' : 'Publish your profile to get invitations'}</h2>
-              {left <= 0 && <div class="state__acts"><a class="btn-app" href="/account/profile">Finish your page</a></div>}
+              <h2>{paused || !allowed || left > 0 ? 'No invitations yet' : 'Publish your profile to get invitations'}</h2>
+              {!paused && allowed > 0 && left <= 0 && <div class="state__acts"><a class="btn-app" href="/account/profile">Finish your page</a></div>}
             </div>
           )}
         </>

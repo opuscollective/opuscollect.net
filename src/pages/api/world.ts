@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { directory } from '@/server/directory';
 import { byCity, stats } from '@/lib/world';
+import { worldFixture } from '@/data/lab/world';
 import { fail, json } from '@/server/util';
 
 export const prerender = false;
@@ -13,6 +14,9 @@ export const prerender = false;
  */
 export const GET: APIRoute = async ({ locals, url }) => {
   try {
+    // `?people=50`: an example World for private previews. Null on production, whatever is asked.
+    const example = url.searchParams.has('people') ? worldFixture(locals.runtime.env.SITE_ENV, url.searchParams.get('people')) : null;
+    if (example) return json({ listings: example.listings, stats: stats(example.listings), includesSample: false, example: true, population: example.population }, { headers: { 'cache-control': 'private, no-store' } });
     const { listings, includesSample } = await directory(locals.runtime.env, locals.user?.id);
     const body = url.searchParams.has('summary')
       ? { cities: byCity(listings), stats: stats(listings), includesSample }

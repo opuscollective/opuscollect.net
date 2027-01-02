@@ -15,7 +15,7 @@ export function spot(el: Element): Spot {
 export const onScreen = (s: Spot) => s.w > 0 && s.x + s.w > 0 && s.y + s.h > 0 && s.x < innerWidth && s.y < innerHeight;
 
 /** `at` drawn exactly over `s`: scaled until it covers it, and clipped to its shape, as `object-fit: cover` would. */
-function over(at: Spot, s: Spot): Keyframe {
+export function over(at: Spot, s: Spot): Keyframe {
   const k = Math.max(s.w / at.w, s.h / at.h), ix = Math.max(0, (at.w - s.w / k) / 2), iy = Math.max(0, (at.h - s.h / k) / 2);
   return { transform: `translate(${s.x + s.w / 2 - at.x - at.w / 2}px, ${s.y + s.h / 2 - at.y - at.h / 2}px) scale(${k})`, clipPath: `inset(${iy}px ${ix}px round ${s.r / k}px)`, transformOrigin: '50% 50%' };
 }
@@ -101,5 +101,5 @@ let wired = false;
 export function initGrow(): void {
   if (wired) return; wired = true;
   // The menu the choice stood in, else the control itself.
-  addEventListener('click', (e) => { const t = (e.target as Element | null)?.closest?.('button, a'); if (t && e.isTrusted) press = { s: spot(t.closest('.nvg, .rcm') ?? t), at: performance.now() }; }, true);
+  addEventListener('click', (e) => { const t = (e.target as Element | null)?.closest?.('button, a'); if (t && e.isTrusted) press = { s: spot(t.closest('.mk') ?? t), at: performance.now() }; }, true);
 }

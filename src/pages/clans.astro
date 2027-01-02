@@ -1,4 +1,8 @@
 ---
+/** World showing groups. With Groups off (GROUPS_ENABLED) this address, and its old name /organizations, lead to World. */
 import WorldApp from '@/components/world/WorldApp.astro';
+import { GROUPS_ENABLED } from '@/lib/features';
+export const prerender = false;
+if (!GROUPS_ENABLED) return Astro.redirect('/world', 302);
 ---
 <WorldApp kind="organization" title="Groups" description="Bands, collectives, production crews and labels on Opus." />

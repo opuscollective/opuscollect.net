@@ -10,13 +10,16 @@
  * this viewer may see (src/server/presence.ts `marksFor`).
  */
 import { presenceLabel, type SessionMark } from '@/lib/session-room';
-interface Live { online: string[]; notes: Record<string, string>; open: Record<string, boolean>; creating?: Record<string, SessionMark> }
+interface Live { online: string[]; notes: Record<string, string>; open: Record<string, boolean>; creating?: Record<string, SessionMark>; modes?: Record<string, 'dnd' | 'idle'> }
 let live: Live | null = null, at = 0, started = false;
 const subs = new Set<() => void>();
 
 async function pull() {
   try { const r = await fetch('/api/status', { credentials: 'same-origin' }); if (r.ok) { live = (await r.json()) as Live; at = Date.now(); subs.forEach((f) => f()); } } catch { /* offline: keep what we have */ }
 }
+
+/** How many of these people show as online to this viewer. Invisible members are never in the answer at all. */
+export const onlineAmong = (ids: string[]): number => { const on = new Set(live?.online); return ids.filter((i) => on.has(i)).length; };
 
 /** Draw the current status onto everything under `root`. Safe to call after every re-render. */
 export function decorate(root: ParentNode = document) {
@@ -29,6 +32,9 @@ export function decorate(root: ParentNode = document) {
     let dot = face.querySelector<HTMLElement>(':scope > .st-dot');
     if (on.has(id) && !dot) { dot = document.createElement('i'); dot.className = 'st-dot'; dot.title = 'Online'; face.append(dot); const sr = document.createElement('span'); sr.className = 'sr-only'; sr.textContent = 'Online'; dot.append(sr); }
     else if (!on.has(id)) dot?.remove();
+    // Do Not Disturb and Away: the same dot, said differently (told about connections only).
+    const mode = live!.modes?.[id] ?? '', word = mode === 'dnd' ? 'Do Not Disturb' : mode === 'idle' ? 'Away' : 'Online';
+    if (dot && dot.title !== word) { dot.title = word; dot.firstElementChild!.textContent = word; if (mode) dot.dataset.mode = mode; else delete dot.dataset.mode; }
     const c = live!.creating?.[id];
     el.toggleAttribute('data-creating', !!c);
     let ring = face.querySelector<HTMLElement>(':scope > .st-live');

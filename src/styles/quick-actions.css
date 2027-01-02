@@ -1,8 +1,8 @@
 /*
- * Quick Actions: the icons, Home's section (two by two), the phone's plus, and the sheet with its views.
+ * Quick Actions: the icons, Home's section (two by two), the phone's plus, and the sheet with its views. Create's menu is create.css.
  * Markup is src/lib/quick-actions-html.ts and src/scripts/quick-actions.ts. Monochrome, like the side bar.
  */
-svg.qa-ic, .rcm__row svg.qa-ic { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 16; stroke-linecap: round; stroke-linejoin: round; }
+svg.qa-ic { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 16; stroke-linecap: round; stroke-linejoin: round; }
 svg.qa-ic--dots { fill: currentColor; stroke: none; }
 .qa-pic { flex: none; display: grid; place-items: center; }
 .qa-t { min-width: 0; display: grid; }
@@ -12,13 +12,7 @@ svg.qa-ic--dots { fill: currentColor; stroke: none; }
 .qa-edit { position: relative; min-height: 32px; padding: 0 8px; border: 0; border-radius: var(--r-pill); background: none; color: var(--text-2); font: inherit; font-size: var(--fs-sub); cursor: pointer; transition: color var(--m-hover) var(--m-ease); }
 .qa-edit::after { content: ''; position: absolute; inset: -6px -4px; }
 @media (hover: hover) { .qa-edit:hover { color: var(--text); } }
-:is(.qa-edit, .qa-it, .qa-tile, .qa-row, .qa-b, .qplus):focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-
-/* ---- Create, two across: theirs first, then the rest, then Customize ---- */
-.rcm:not([hidden]) { grid-template-columns: 1fr 1fr; min-width: 396px; max-height: calc(100vh - 24px); overflow-y: auto; }
-.rcm__row--edit { color: var(--text-2); }
-/* the same menu as the look draws it (nav-lab.ts) */
-.nvg__list { display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 2px; }
+:is(.qa-edit, .qa-it, .qa-chip, .qa-row, .qa-b, .qplus):focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 
 /* ---- Home ---- */
 .fd-sec + .fd-sec.qa-home, .qa-home[hidden] + .fd-sec { margin-top: 0; }
@@ -33,6 +27,20 @@ svg.qa-ic--dots { fill: currentColor; stroke: none; }
 .qa-home__l .qa-it { flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 12px; height: 100%; min-height: 84px; padding: 12px; border-radius: 16px; background: var(--fill); }
 @media (hover: hover) { .qa-home__l .qa-it:hover { background: var(--fill-2); } }
 
+/* The same shortcuts where Home is one column: one quiet line that swipes to the edge of the screen. People lead and the
+   feed follows, so the line has no surfaces of its own (Bogo 2027-01-01: "reducing unnecessary visual competition"). */
+.qa-home--line { margin: -8px 0 10px; }
+.qa-home .qa-line { display: flex; gap: 2px; margin: 0 calc(-1 * var(--page-x, 20px)); padding: 2px var(--page-x, 20px); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; list-style: none; }
+.qa-line::-webkit-scrollbar { display: none; }
+.qa-line > li { flex: none; }
+.qa-chip { display: flex; align-items: center; gap: 7px; height: 44px; padding: 0 12px 0 0; border: 0; border-radius: var(--r-pill); background: none; color: var(--text-2); font: inherit; text-decoration: none; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color var(--m-hover) var(--m-ease), transform var(--m-feedback) var(--m-ease); }
+.qa-chip b { font-size: var(--fs-sub); font-weight: var(--fw-ui); }
+.qa-chip svg.qa-ic { width: 18px; height: 18px; }
+.qa-chip:active { transform: scale(var(--m-press)); }
+.qa-chip--edit { justify-content: center; width: 44px; padding: 0; color: var(--text-3); }
+@media (hover: hover) { .qa-chip:hover { color: var(--text); } }
+@media (min-width: 1180px) { .qa-home--line { display: none; } }
+
 /* New post in the feed's tabs, phones */
 .fd-fab svg.qa-ic { width: 20px; height: 20px; }
 
@@ -42,8 +50,7 @@ svg.qa-ic--dots { fill: currentColor; stroke: none; }
   html.is-signed-in .qplus { position: fixed; z-index: 46; display: grid; place-items: center; width: 62px; height: 62px; padding: 0; border: 0; border-radius: 50%; color: var(--text); cursor: pointer; -webkit-tap-highlight-color: transparent;
     background: var(--sig-liquid, var(--sig-glass)); -webkit-backdrop-filter: blur(26px) saturate(1.7); backdrop-filter: blur(26px) saturate(1.7); box-shadow: var(--sig-liquid-edge, var(--sig-glass-edge)); transition: transform var(--m-feedback) var(--m-ease); }
   html.is-signed-in .qplus:active { transform: scale(var(--m-tap-sm)); }
-  .qplus svg.qa-ic { width: 26px; height: 26px; transition: rotate var(--m-menu) var(--m-ease); }
-  html:has(#qa-sheet[open]) .qplus svg { rotate: 45deg; }
+  .qplus svg.qa-ic { width: 26px; height: 26px; }
   /* wherever the bar steps aside, so does this */
   html.kb-open .qplus, html:has(.ms[data-view='thread'], .sp__steps, [data-basics], [data-confirm], [data-publish]:not(.dmprev *)) .qplus { display: none !important; }
 }
@@ -65,14 +72,6 @@ svg.qa-ic--dots { fill: currentColor; stroke: none; }
 .qa-sheet [data-qa-back] { margin-left: -12px; }
 .qa-sheet h3 { margin: 24px 0 4px; font-size: var(--fs-sec); font-weight: var(--fw-title); color: var(--text); letter-spacing: -.01em; }
 .qa-sheet .sheet__body > h3:first-child { margin-top: 0; }
-.qa-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; padding: 4px 0 8px; list-style: none; }
-.qa-grid li:last-child:nth-child(odd) { grid-column: 1 / -1; }
-.qa-tile { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 14px; height: 100%; min-height: 88px; padding: 14px; border-radius: 18px; background: var(--fill); color: var(--text); text-decoration: none; -webkit-tap-highlight-color: transparent; transition: transform var(--m-feedback) var(--m-ease), background-color var(--m-feedback) var(--m-ease); }
-.qa-tile:active { transform: scale(var(--m-press)); background: var(--fill-2); }
-.qa-tile .qa-ic { width: 26px; height: 26px; }
-.qa-tile b { font-size: 15px; line-height: 1.2; }
-@media (hover: hover) { .qa-tile:hover { background: var(--fill-2); } }
-
 .qa-list { margin: 8px 0 0; padding: 0; list-style: none; }
 .qa-list > li { position: relative; display: flex; align-items: center; gap: 12px; min-height: 56px; margin-inline: -8px; padding: 0 8px; border-radius: 14px; background: var(--surface-raised); }
 .qa-list > li > .qa-t { flex: 1; } .qa-t b { color: var(--text); font-size: 15px; }
@@ -118,4 +117,9 @@ li.is-moving .qa-ud { display: flex; }
 .qa-found .rsp__row { display: flex; align-items: center; gap: 12px; min-height: 60px; color: var(--text); text-decoration: none; }
 .qa-found .rsp__pic { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--r-xs); background: var(--fill); }
 .qa-found .rsp__w { display: grid; } .qa-found .rsp__n { font-weight: var(--fw-ui); } .qa-found .rsp__s { font-size: var(--fs-meta); color: var(--text-3); }
-html:not([data-motion='fluid']) :is(.qa-tile, .qa-it):active { transform: none; }
+html:not([data-motion='fluid']) :is(.qa-chip, .qa-it):active { transform: none; }
+.pnow__acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pnow__acts > :only-child, .pnow__acts > [hidden] + * { grid-column: 1 / -1; }
+
+/* Its heading stands on the same line as Connections beside it. */
+@media (min-width: 1180px) { .fd-sec.qa-home:not(.qa-home--line) { margin-top: -6px; } }

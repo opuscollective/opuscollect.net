@@ -19,7 +19,7 @@
 
   /* ---------- type ---------- */
   --font-sans: var(--lk-font);
-  --fw-copy: var(--lk-wBody); --fw-ui: var(--lk-wName); --fw-title: var(--lk-wHead); --fw-display: var(--lk-wDisplay);
+  --fw-copy: var(--lk-wBody); --fw-label: var(--lk-wLabel); --fw-ui: var(--lk-wName); --fw-title: var(--lk-wHead); --fw-display: var(--lk-wDisplay);
   --fs-title: var(--lk-fsTitle); --fs-head: var(--lk-fsHead); --fs-sec: calc(var(--lk-fsHead) - 2px); --fs-body: var(--lk-fsBody); --fs-ui: 15px; --fs-sub: 14px; --fs-meta: 13px;
 
   /* ---------- shape ---------- */
@@ -46,7 +46,7 @@
   /* Muted type is measured against the canvas; standing on a selected surface it steps up to secondary. */
   & :is(.ms-row[aria-current='true'], .rowi:hover, .menu__row:hover) { --text-3: var(--lk-text2); }
 
-  & :is(.pg-title, .app__title, .ms-title) { font-size: var(--lk-fsTitle); font-weight: var(--lk-wHead); letter-spacing: calc(var(--lk-track) * 1.6); line-height: 1.15; }
+  & :is(.pg-title, .app__title, .ms-title) { font-size: var(--lk-fsTitle); font-weight: var(--lk-wTitle); letter-spacing: var(--lk-trackT); line-height: 1.15; }
   & :is(.sec-head h2, .state h2, .state h3, .on__head h2, .on__head h3, .sheet__head h2) { font-weight: var(--lk-wHead); letter-spacing: var(--lk-track); }
   & .op-name { font-size: var(--lk-fsDisplay); font-weight: var(--lk-wDisplay); letter-spacing: calc(var(--lk-track) * 1.8); }
   & :is(.fp__txt, .fp__body) { font-size: var(--lk-fsBody); line-height: var(--lk-lh); }
@@ -75,6 +75,7 @@
   }
 
   /* ---------- fields ---------- */
+  & :is(.input, .select, .textarea, .ms-find input, .rsp__find input, .snd-find input, .dx-find input) { font-weight: var(--lk-wInput); }
   & :is(.input, .select, .textarea) { border-radius: var(--lk-rFind); border-color: transparent; background: var(--lk-surface); padding-inline: 16px; }
   @media (pointer: coarse) { & :is(.input, .select, .textarea, .ms-find input, .rsp__find input, .snd-find input, .dx-find input) { font-size: 16px; } }
   & :is(.sheet, .panel, .state) :is(.input, .select, .textarea) { background: var(--lk-hover); }
@@ -82,9 +83,8 @@
   & :is(.ms-find, .rsp__find, .snd-find, .dx-find) { border-radius: var(--lk-rFind); background: var(--lk-surface); }
 
   /* ---------- tabs: one place, drawn three ways ---------- */
-  & :is(.tabs__tab, .fd-tabs__t, .ms-tabs button) { font-weight: var(--lk-wUi); }
-  /* The chosen tab is a little heavier without being wider, so nothing beside it moves. */
-  & :is(.tabs__tab, .fd-tabs__t, .ms-tabs button):is([aria-selected='true'], [aria-current], .is-on) { -webkit-text-stroke: .25px; }
+  & :is(.tabs__tab, .fd-tabs__t, .ms-tabs button, .pft button) { font-weight: var(--lk-wTab); }
+  & :is(.tabs__tab, .fd-tabs__t, .ms-tabs button, .pft button):is([aria-selected='true'], [aria-current], .is-on) { font-weight: var(--lk-wTabOn); }
   /* A chosen filter is a selection, not an action: white stays with the one main button. */
   & .dv-chip[aria-pressed='true'], & .chip input:checked + span { background: var(--lk-selected); border-color: transparent; color: var(--lk-text); box-shadow: var(--lk-inner); }
   &[data-lk-tabs='soft'] { --tab-on: var(--lk-selected); --tab-shadow: var(--lk-inner); }
@@ -132,7 +132,7 @@
   }
 
   /* ---------- menus, dialogs, sheets ---------- */
-  & :is(.menu, .ms-menu, .rcm, #rail-menu) { animation-duration: var(--m-menu); }
+  & :is(.menu, .ms-menu, #rail-menu) { animation-duration: var(--m-menu); }
   & :is(.menu__row, .ms-menu > button, .railm__row) { font-weight: var(--lk-wBody); font-size: 15px; }
   & dialog.sheet:not(.nts) { --surface-hover: var(--lk-selected); --fill: var(--lk-hover); --fill-2: var(--lk-selected); }
   & .toast { background: var(--lk-elevated); color: var(--lk-text); box-shadow: var(--shadow-pop); font-weight: var(--lk-wUi); }
@@ -142,10 +142,13 @@
   /* ---------- Messages ---------- */
   & .ms { --ms-bub: var(--lk-hover); }
   & .ms-in { background: var(--lk-canvas); }
-  & .ms-row { border-radius: var(--lk-rMd); padding-block: calc(var(--lk-padY) * var(--lk-density)); }
-  & .ms-row[aria-current='true'] { background: var(--lk-selected); }
+  & .ms-row { border-radius: 12px; padding-block: calc(var(--lk-padY) * var(--lk-density)); }
+  /* One family with the side bar: the same selected surface and hover, a name a step stronger than its message, and a new one a step again. */
+  @media (hover: hover) { & :is(.ms-row:hover, .ms-li:has(.ms-row__m[aria-expanded='true']) .ms-row) { background: color-mix(in srgb, var(--lk-text) 4%, transparent); } }
+  & .ms-row[aria-current='true'] { background: color-mix(in srgb, var(--lk-text) 8%, transparent); }
   & .ms-row .ms-name { font-weight: var(--lk-wName); }
-  & .ms-row.is-new .ms-name { font-weight: 600; }
+  & .ms-row.is-new .ms-name { font-weight: var(--lk-wHead); }
+  & .ms-row.is-new time { color: var(--lk-text2); }
   & .ms-row.is-new .ms-row__p { font-weight: var(--lk-wUi); }
   & .ms-b { border-radius: var(--lk-rBub); padding: 10px 15px; font-size: var(--lk-fsBody); line-height: var(--lk-lh); }
   & .ms-m.is-mine .ms-b:not(.ms-b--big, .ms-b--gone) { background: var(--lk-text); color: var(--lk-canvas); }
@@ -156,7 +159,7 @@
   &[data-lk-compmat='lifted'] .ms-form { background: var(--lk-elevated); box-shadow: var(--lk-inner), 0 0 0 1px var(--lk-divider), 0 8px 24px -16px rgb(0 0 0 / .4); }
   &[data-lk-compmat='line'] .ms-form { background: transparent; box-shadow: inset 0 0 0 1px var(--lk-border); }
   & .ms-form:focus-within { box-shadow: var(--lk-inner), 0 0 0 1px color-mix(in srgb, var(--lk-text) 26%, transparent); }
-  & .ms-form textarea { font-size: 16px; font-weight: var(--lk-wBody); line-height: 24px; padding-block: 8px; }
+  & .ms-form textarea { font-size: 16px; font-weight: var(--lk-wInput); line-height: 24px; padding-block: 8px; }
   & .ms-send:disabled { background: var(--lk-hover); color: var(--lk-text3) !important; }
 
   /* ---------- a Session invitation ---------- */

@@ -1,6 +1,6 @@
 /**
- * Quick Actions in the browser: what a press does, the one sheet they share (the phone's actions, Customize, Request
- * feedback, Record idea), Create's rows and Home's section. Started once by the shell (AppRail.astro); it survives soft
+ * Quick Actions in the browser: what a press does, the one sheet they share (Customize, Request feedback, Record
+ * idea), where Create's rows lead and Home's section. Create itself, opening and closing, is create-menu.ts. Started once by the shell (AppRail.astro); it survives soft
  * navigation. What exists and who may use it is src/lib/quick-actions.ts and never decided here.
  *
  * An action is a link (`[data-qa]`) that works by itself. Here it is done where the member already is when that is
@@ -8,7 +8,7 @@
  * it and whose it is.
  */
 import { ACTION, MAX_PINS, actionIcon, findActions, isAction, linkOf, withPins, type ActionKey, type QuickState } from '@/lib/quick-actions';
-import { gridHtml, homeHtml, menuHtml } from '@/lib/quick-actions-html';
+import { homeHtml, lineHtml } from '@/lib/quick-actions-html';
 import { ACCEPT } from '@/lib/demos';
 import { softPlace } from '@/lib/soft-place';
 import { dur, motion } from '@/lib/motion';
@@ -17,7 +17,7 @@ import { flip } from './interact/leave';
 import { reorder } from './interact/reorder-marked';
 
 type State = QuickState & { uid: string; handle: string | null; at: number };
-type View = 'menu' | 'edit' | 'feedback' | 'record';
+type View = 'edit' | 'feedback' | 'record';
 const KEY = 'opus.qa.v1', FRESH = 10 * 60_000;
 const $ = <T extends HTMLElement>(s: string, r: ParentNode = document) => r.querySelector<T>(s);
 
@@ -55,13 +55,17 @@ const setPins = (pins: ActionKey[] | null) => {
 };
 
 // ---------- drawing ----------
-const menu = () => $('#rail-create');
+/** Create's rows are always the same five in the same order. Only what cannot work on this build or this device is left out; one step away, a row says which step. */
+function paintCreate(s: State) {
+  document.querySelectorAll<HTMLAnchorElement>('[data-create-menu] [data-qa]').forEach((r) => {
+    const k = r.dataset.qa as ActionKey, on = s.pins.includes(k) || s.rest.includes(k), step = s.steps.find((x) => x.key === k);
+    r.hidden = !on && !step; r.href = step ? step.href : linkOf(k, s);
+  });
+}
 function paint() {
   if (!state) return;
-  const m = menu();
-  if (m) { const html = menuHtml(state); if (m.dataset.was !== html) { m.dataset.was = html; m.innerHTML = html; } }
-  document.querySelectorAll<HTMLElement>('[data-qa-home]').forEach((h) => { h.innerHTML = homeHtml(state!); h.hidden = !state!.pins.length; });
-  if (sheet()?.open && view === 'menu') $('[data-qa-body]', sheet()!)!.innerHTML = gridHtml(state);
+  paintCreate(state);
+  document.querySelectorAll<HTMLElement>('[data-qa-home]').forEach((h) => { h.innerHTML = (h.dataset.qaHome === 'line' ? lineHtml : homeHtml)(state!); h.hidden = !state!.pins.length; });
 }
 
 // ---------- going ----------
@@ -101,26 +105,30 @@ async function bring(file: File, need: string) {
 }
 
 const composer = () => (document.querySelector('[data-sheet-open="fd-new"]') ? $<HTMLDialogElement>('dialog#fd-new') : null);
-function compose(attach: boolean): boolean {
+/** `ref`: one of the member's own things, already in the post when it opens (Share, on a Sound). */
+function compose(attach: boolean, ref = ''): boolean {
   const d = composer(); if (!d) return false;
   const mine = sheet();
   // Over the sheet, then the sheet goes: the keyboard only rises for a field focused within the press itself.
   openSheet(d); $('[data-new-text]', d)?.focus({ preventScroll: true });
-  if (attach) { const b = $<HTMLButtonElement>('[data-new-ref]', d); if (b && !b.disabled && $('[data-new-attach]', d)?.hidden) b.click(); }
+  if (ref) d.dispatchEvent(new CustomEvent('opus:attach', { detail: ref }));
+  else if (attach) { const b = $<HTMLButtonElement>('[data-new-ref]', d); if (b && !b.disabled && $('[data-new-attach]', d)?.hidden) b.click(); }
   if (mine?.open) {
     mine.close();
     d.addEventListener('close', () => setTimeout(() => { if (!document.querySelector('dialog[open]') && history.state?.sheet) history.back(); }, 90), { once: true });
   }
   return true;
 }
-const later = (key: ActionKey) => { try { sessionStorage.setItem('opus.compose', key); } catch { /* private window */ } };
+const later = (key: ActionKey, ref = '') => { try { sessionStorage.setItem('opus.compose', ref ? key + ' ' + ref : key); } catch { /* private window */ } };
 
 /** Does it here when that is possible; false = follow the link. `pressed`: a real press, which the file picker and the microphone need. */
-function act(key: ActionKey, pressed: boolean): boolean {
+function act(key: ActionKey, pressed: boolean, ref = ''): boolean {
+  const step = state!.steps.find((x) => x.key === key);
+  if (step) { toast(step.why + '.', { action: { label: step.go, run: () => go(step.href) } }); return true; }
   switch (ACTION[key].behaviour) {
     case 'file': if (!pressed) return false; pickAudio(); return true;
     case 'compose': case 'attach':
-      if (!compose(ACTION[key].behaviour === 'attach')) { later(key); leaveTo('/account/world'); }
+      if (!compose(ACTION[key].behaviour === 'attach', ref)) { later(key, ref); leaveTo('/account/world'); }
       return true;
     case 'feedback': show('feedback'); return true;
     case 'record': if (!canRecord()) return false; show('record', pressed); return true;
@@ -134,20 +142,21 @@ function arrive() {
   try { key = sessionStorage.getItem('opus.compose'); sessionStorage.removeItem('opus.compose'); } catch { /* private window */ }
   const u = new URL(location.href), asked = /^\/account\/(world|yours)$/.test(u.pathname) ? u.searchParams.get('do') : null;
   if (asked !== null) { u.searchParams.delete('do'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); key = asked; }
-  if (!isAction(key)) return;
-  const want = key;
+  const [name, ref = ''] = (key ?? '').split(' ');
+  if (!isAction(name)) return;
+  const want = name;
   void load().then(() => {
     if (!state || ![...state.pins, ...state.rest].includes(want)) return;
     if (!/compose|attach/.test(ACTION[want].behaviour)) { act(want, false); return; }
-    let n = 0; const open = () => { if (!compose(ACTION[want].behaviour === 'attach') && ++n < 12) setTimeout(open, 150); };
+    let n = 0; const open = () => { if (!compose(ACTION[want].behaviour === 'attach', ref) && ++n < 12) setTimeout(open, 150); };
     setTimeout(open, 200);
   });
 }
 
 // ---------- the sheet ----------
 const sheet = () => $<HTMLDialogElement>('dialog#qa-sheet');
-let view: View = 'menu', first: View = 'menu', stop: (() => void) | null = null;
-const TITLES: Record<View, string> = { menu: 'Quick actions', edit: 'Customize', feedback: 'Request feedback', record: 'Record idea' };
+let view: View = 'edit', first: View = 'edit', stop: (() => void) | null = null;
+const TITLES: Record<View, string> = { edit: 'Quick actions', feedback: 'Request feedback', record: 'Record idea' };
 const say = (t: string) => { const l = $('[data-qa-say]'); if (l) l.textContent = t; };
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 
@@ -159,11 +168,9 @@ function show(v: View, pressed = false) {
   view = v; d.dataset.view = v; say('');
   $('#qa-h', d)!.textContent = TITLES[v];
   $('[data-qa-back]', d)!.hidden = v === first;
-  $('[data-qa-edit]', d)!.hidden = v !== 'menu';
   $('[data-qa-foot]', d)!.hidden = v !== 'edit';
   body.scrollTop = 0;
-  if (v === 'menu') { body.innerHTML = state ? gridHtml(state) : '<div class="qa-grid" aria-busy="true">' + '<span class="qa-tile skel"></span>'.repeat(6) + '</div>'; void load(); }
-  else if (v === 'edit') edit(body);
+  if (v === 'edit') edit(body);
   else if (v === 'feedback') void feedback(body);
   else { body.replaceChildren(); void import('./quick-record').then((m) => { if (view === 'record') stop = m.record(body, { now: pressed, say, use: (f) => void bring(f, ''), uid: state?.uid ?? '' }); }); }
   if (!was) { openSheet(d); return; }
@@ -179,7 +186,7 @@ const rowT = (k: ActionKey, small: string) => '<span class="qa-pic">' + actionIc
 /** Customize: the pinned ones in order, the others to add, and anything one step away. Every change saves itself. */
 function edit(body: HTMLElement) {
   if (!state) { body.innerHTML = '<p class="qa-note">Loading</p>'; void load().then(() => { if (view === 'edit' && state) edit(body); }); return; }
-  body.innerHTML = '<h3 id="qa-e1">Pinned</h3><p class="qa-note">Shown on Home, and first in every menu.</p><ul class="qa-list" data-pins role="list" aria-labelledby="qa-e1"></ul><h3>More</h3><p class="qa-note" data-full hidden>Four is the most. Unpin one to add another.</p><ul class="qa-list" data-more role="list"></ul><div data-steps></div><p class="sr-only" id="qa-gh">Drag, use the up and down arrow keys, or press for buttons.</p>';
+  body.innerHTML = '<h3 id="qa-e1">Pinned</h3><p class="qa-note">Shown on Home, and first when you search.</p><ul class="qa-list" data-pins role="list" aria-labelledby="qa-e1"></ul><h3>More</h3><p class="qa-note" data-full hidden>Four is the most. Unpin one to add another.</p><ul class="qa-list" data-more role="list"></ul><div data-steps></div><p class="sr-only" id="qa-gh">Drag, use the up and down arrow keys, or press for buttons.</p>';
   const pins = $('[data-pins]', body)!, more = $('[data-more]', body)!;
   const li = (k: ActionKey, pinned: boolean) => { const n = document.createElement('li'); n.dataset.k = k; const a = ACTION[k];
     n.innerHTML = pinned
@@ -241,8 +248,7 @@ export function initQuickActions() {
   document.addEventListener('click', (e) => {
     if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const t = e.target as Element | null, a = t?.closest?.<HTMLElement>('[data-qa]');
-    if (a && isAction(a.dataset.qa)) { if (state && act(a.dataset.qa, true)) e.preventDefault(); return; }
-    if (t?.closest('[data-qa-open]')) { show('menu'); return; }
+    if (a && isAction(a.dataset.qa)) { if (state && act(a.dataset.qa, true, a.dataset.ref)) e.preventDefault(); return; }
     if (t?.closest('[data-qa-edit]')) { show('edit'); return; }
     if (t?.closest('[data-qa-back]')) { show(first); return; }
     if (t?.closest('[data-qa-reset]')) { flip(() => document.querySelectorAll<HTMLElement>('#qa-sheet li[data-k]'), () => { setPins(null); redraw?.(); }, { ms: 220, key: (x) => x.dataset.k }); say('Defaults restored'); return; }

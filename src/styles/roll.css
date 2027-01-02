@@ -1,0 +1,6 @@
+/* A number that can roll (src/scripts/roll.ts). Every digit has the same width, so what stands beside it never moves. */
+.roll { display: inline-block; }
+.roll__v { display: inline-flex; line-height: 1; }
+.roll__d { display: block; width: var(--dw, .6em); text-align: center; height: 1em; overflow: hidden; overflow: clip; }
+.roll__s { display: block; transform: translateY(calc(var(--at) * -1em)); }
+.roll__s i { display: block; height: 1em; line-height: 1; font-style: normal; }

@@ -1,5 +1,6 @@
 ---
 /** The member's link-in-bio page: opuscollect.net/<handle>/links. One compact page for any social profile. */
+import { faceProps } from '@/lib/face';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { SPECIALTIES, allSpecialties } from '@/data/specialties';
 import { canShowcase, showcasePicks } from '@/lib/showcase';
@@ -44,7 +45,7 @@ const hue = [...p.handle].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 0);
     <div class="lk__bd pf-bd" data-backdrop={look.backdrop} aria-hidden="true"></div>
     <div class="lk__col">
       {isOwner && p.status !== 'published' && <p class="lk__draft">Draft preview. Publish your profile to share this link.</p>}
-      <div class:list={['lk__photo', { 'st-blank': !photo }]} style={photo ? `background-image:url(${photo})` : ''} role="img" aria-label={p.displayName}></div>
+      <div class:list={['lk__photo', { 'st-blank': !photo }]} {...faceProps(p.displayName, photo)} style={photo ? `background-image:url(${photo})` : ''} role="img" aria-label={p.displayName}></div>
       <h1>{p.displayName}{p.verification === 'verified' && <VerifiedBadge size={18} />}</h1>
       <p class="lk__sub">{[roles[0], where].filter(Boolean).join(' · ')}</p>
       {page.tagline && <p class="lk__tag">{page.tagline}</p>}
@@ -77,19 +78,19 @@ const hue = [...p.handle].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 0);
   .lk__btns a:hover { box-shadow: inset 0 0 0 1px var(--pf-ink); }
   .lk__col { position: relative; width: min(460px, 100%); display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; }
   .lk__photo { margin-top: 70px; width: 112px; height: 112px; border: 4px solid var(--bg); border-radius: 50%; display: grid; place-items: center; font-size: 44px; font-weight: 300; color: #fff; background: linear-gradient(145deg, hsl(var(--h) 45% 38%), hsl(calc(var(--h) + 50) 50% 22%)) center / cover; box-shadow: 0 24px 50px -24px rgba(0, 0, 0, .6); margin-bottom: 12px; }
-  h1 { margin: 0; font-size: 34px; font-weight: 600; letter-spacing: -0.045em; }
+  h1 { margin: 0; font-size: 34px; font-weight: var(--fw-title); letter-spacing: -0.045em; }
   .lk__sub { margin: 0; font-size: 14px; color: var(--text-2); }
   .lk__tag { margin: 10px 0 0; font-size: 16px; color: var(--text-2); max-width: 36ch; }
   .lk__draft { margin: 0 0 20px; font-size: 13px; color: var(--text-2); }
   .lk__feat { display: flex; align-items: center; gap: 14px; width: 100%; margin-top: 26px; padding: 10px 16px 10px 10px; border-radius: 16px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); text-align: left; text-decoration: none; color: inherit; }
   .lk__feat > span:nth-child(2) { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .lk__feat small { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--text-3); }
-  .lk__feat b { font-weight: 500; font-size: 17px; letter-spacing: -0.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lk__feat b { font-weight: var(--fw-label); font-size: 17px; letter-spacing: -0.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .lk__cover { width: 64px; height: 64px; border-radius: 8px; background: linear-gradient(135deg, hsl(var(--h) 45% 42%), hsl(calc(var(--h) + 50) 50% 20%)) center / cover; }
   .lk__btns { width: 100%; margin-top: 14px; display: grid; gap: 10px; }
   .lk__btns a { display: flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 20px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text); font-size: 15px; text-decoration: none; transition: background .15s; }
   .lk__btns a:hover { background: var(--surface-hover); }
-  .lk__btns a.is-main { background: var(--text); color: var(--bg); box-shadow: none; font-weight: 500; }
+  .lk__btns a.is-main { background: var(--text); color: var(--bg); box-shadow: none; font-weight: var(--fw-label); }
   .lk__foot { margin: 28px 0 0; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
   .lk__foot a { color: var(--text-3); text-decoration: none; }
 </style>

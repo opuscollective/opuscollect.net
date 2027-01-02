@@ -7,7 +7,7 @@
 .ev-poster--img::before { background: linear-gradient(180deg, transparent 45%, rgba(0, 0, 0, 0.55)); inset: 0; }
 .ev-poster__cat { font-size: var(--fs-meta); font-weight: var(--fw-title); letter-spacing: 0.04em; text-transform: uppercase; color: rgba(244, 244, 244, 0.72); }
 .ev-poster__date { display: flex; align-items: baseline; gap: 10px; }
-.ev-poster__day { font-size: clamp(44px, 7vw, 76px); font-weight: 600; line-height: 0.9; letter-spacing: -0.04em; }
+.ev-poster__day { font-size: clamp(44px, 7vw, 76px); font-weight: var(--fw-title); line-height: 0.9; letter-spacing: -0.04em; }
 .ev-poster__mon { font-size: var(--fs-ui); color: rgba(244, 244, 244, 0.8); }
 .ev-poster--sm .ev-poster__day { font-size: 40px; }
 

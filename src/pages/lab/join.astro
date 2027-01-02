@@ -1,0 +1,36 @@
+---
+/**
+ * Joining Opus, walked without an account (previews and local builds only: LAB_PAGES in lib/private-access.ts; production
+ * answers 404). The real screens of /start; the answers the server would give are src/scripts/lab-join.ts. Nothing is saved.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Setup from '@/components/onboarding/Setup.astro';
+import { labOpen } from '@/lib/private-access';
+export const prerender = false;
+if (!labOpen('/lab/join', 'GET', Astro.locals.runtime.env.SITE_ENV)) return new Response(null, { status: 404 });
+const state = { stage: 'who', verified: true, name: '', handle: '', photo: '', gated: true, roles: [], place: '', uid: 'lab', vis: 'city', arrival: null, home: '/lab/join' };
+---
+<BaseLayout title="Joining Opus, walk-through" noindex assistant={false} messages={false}>
+  <script is:inline>
+    // Put in before the screens' own script: every request they would make to Opus is answered here instead.
+    (() => {
+      try { for (const k of Object.keys(sessionStorage)) if (k.startsWith('opus.start.') && k.endsWith('.lab')) sessionStorage.removeItem(k); } catch {}
+      const real = window.fetch.bind(window);
+      let ready; const answers = new Promise((r) => { ready = r; });
+      window.__labJoin = (f) => ready(f);
+      window.fetch = (input, init) => {
+        const u = new URL(typeof input === 'string' ? input : input.url ?? input, location.href);
+        return /^\/api\/(profile|population|access)(\/|$)/.test(u.pathname) ? answers.then((f) => f(u, init)) : real(input, init);
+      };
+    })();
+  </script>
+  <Setup state={state} canInvite={true} />
+  <p class="lab-note">Walk-through. Example numbers, nothing is saved.</p>
+</BaseLayout>
+
+<script>
+  import '@/scripts/lab-join';
+</script>
+<style>
+  .lab-note { position: fixed; z-index: 40; left: 0; right: 0; bottom: calc(8px + env(safe-area-inset-bottom)); margin: 0; text-align: center; font-size: 13px; color: var(--text-2); pointer-events: none; }
+</style>
