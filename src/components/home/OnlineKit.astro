@@ -1,7 +1,7 @@
 ---
 /**
- * The overlay Online needs, once per page (Home, Connections): the card for one person (a popover on desktop, a
- * bottom sheet on phones). Behaviour: src/scripts/online.ts. The member's own status is in the shell (StatusSheet.astro).
+ * The member's own presence, handed to the page's script (src/scripts/online.ts). A press on somebody opens the shell's one
+ * person sheet (PersonSheet.astro). The member's own status is in the shell (StatusSheet.astro).
  */
 import type { OnlineMe } from '@/server/online';
 import '@/styles/online.css';
@@ -9,6 +9,3 @@ interface Props { me: OnlineMe }
 const { me } = Astro.props;
 ---
 <span hidden data-online-me={JSON.stringify({ status: me.status, invisible: me.invisible, dnd: me.dnd, canSet: me.canSet, pid: me.pid, discord: me.discord, shareListening: me.shareListening, showSeen: me.showSeen, hosting: me.hosting, studio: me.studio })} data-alerts-on={me.dnd != null || undefined}></span>
-<!-- The card for one person: a popover under their picture on desktop, a bottom sheet on phones. Filled by the script. -->
-<div class="on-pop" id="on-pop" popover="manual" role="dialog" aria-label="Connection" data-online-pop></div>
-<dialog class="sheet on-card" id="on-card" aria-label="Connection"><button class="sr-only" type="button" data-sheet-close>Close</button><div class="sheet__body" data-online-card></div></dialog>

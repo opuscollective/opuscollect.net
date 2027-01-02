@@ -1,0 +1,49 @@
+/* One person, one surface (src/scripts/person-sheet.ts): a glance, then the profile in brief. In the shell, so nothing here is page-specific. */
+html { --ps-ground: color-mix(in srgb, var(--bg) 94%, #fff); } html[data-theme='light'] { --ps-ground: var(--bg); }
+dialog.ps { position: fixed; inset: 0; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: none; color: var(--text); } dialog.ps::backdrop { background: none; }
+.ps-scrim { position: absolute; inset: 0; background: #000; opacity: 0; }
+.ps-el { position: absolute; inset: 0; overflow: hidden; border-radius: 28px 28px 0 0; background: var(--ps-ground); outline: 0; touch-action: none; will-change: transform; }
+.ps-scroll { position: absolute; inset: 0; overflow: hidden; overscroll-behavior: contain; } .ps-in { position: relative; }
+.ps-el[data-level='2'] .ps-scroll { overflow-y: auto; touch-action: pan-y; scrollbar-width: none; }
+.ps :is(button, a):focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.ps-grab { position: absolute; top: 8px; left: 50%; width: 38px; height: 5px; margin-left: -19px; border-radius: 3px; background: rgb(255 255 255 / .66); box-shadow: 0 0 6px rgb(0 0 0 / .3); }
+.ps-x { position: absolute; z-index: 4; top: 4px; right: 4px; display: none; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; } .ps-x svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; filter: drop-shadow(0 0 5px rgb(0 0 0 / .7)); }
+
+/* What stands behind them: the room they are in, their banner, or their own picture far out of focus. */
+.ps-art { position: absolute; inset: 0 0 auto; height: 196px; overflow: hidden; background: var(--fill-2); -webkit-mask: linear-gradient(#000 46%, rgb(0 0 0 / .5) 76%, transparent); mask: linear-gradient(#000 46%, rgb(0 0 0 / .5) 76%, transparent); } .ps-art > * { position: absolute !important; inset: 0; width: 100%; height: 100%; } .ps-art > i { background: center / cover no-repeat; } .ps-art .is-far { inset: -40px; width: auto; height: auto; filter: blur(34px) saturate(1.2); opacity: .8; } .ps-art .is-plain { background: linear-gradient(var(--fill-2), transparent); } .ps-art .rart { border-radius: 0; }
+.ps-face { position: absolute !important; top: 0; left: 0; width: 92px !important; height: 92px !important; margin: 0 !important; transform-origin: 0 0; will-change: transform; border-radius: 50%; box-shadow: 0 0 0 4px var(--ps-ground); pointer-events: none; } .ps-face .person__pic { display: block; width: 100%; height: 100%; } .ps-face.on-p__pic::after { content: none; } .ps-face :is(.on-dot, .on-wave) { box-shadow: 0 0 0 3px var(--ps-ground); } .ps-face[data-state='session'] { box-shadow: 0 0 0 3px var(--ps-ground), 0 0 0 5.5px var(--now); } .ps-face[data-state='available'] { box-shadow: 0 0 0 3px var(--ps-ground), 0 0 0 5px var(--c-live); }
+
+/* ---------- a glance ---------- */
+.ps-q { position: absolute; inset: 0 0 auto; padding: var(--aq, 200px) 20px calc(8px + env(safe-area-inset-bottom)); text-align: center; } .ps h2 { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--text); font-size: 22px; font-weight: 640; line-height: 1.2; letter-spacing: -.022em; text-wrap: balance; } .ps-q h2 { justify-content: center; } .ps h2 svg { flex: none; width: 18px; height: 18px; fill: #fff; } .ps h2 svg .s { fill: var(--c-verified); }
+.ps p { margin: 3px 0 0; color: var(--text-2); font-size: 15px; line-height: 1.4; }
+.ps .ps-now { display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 8px; color: var(--text); font-weight: 520; } .ps-now .on-dot { position: static; transform: none; flex: none; width: 8px; height: 8px; box-shadow: none; } .ps-now[data-s='away'] { color: var(--text-2); font-weight: 450; }
+.ps-live { flex: none; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--now); }
+.ps .ps-room { display: grid; gap: 1px; margin-top: 12px; } .ps-room b { color: var(--text); font-size: 17px; font-weight: 600; letter-spacing: -.014em; } .ps-room span { font-size: 14px; } .ps .ps-mut { margin-top: 8px; font-size: 14px; }
+.ps-acts { display: grid; gap: 8px; margin-top: 18px; } .ps-acts .btn-app { width: 100%; min-height: 50px; margin: 0; } .ps-pair { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; } .ps-sk { display: block; height: 50px; border-radius: 25px; }
+.ps-view { display: block; min-height: 48px; border: 0; background: none; color: var(--text); font: inherit; font-size: 15.5px; font-weight: 560; cursor: pointer; }
+
+/* ---------- the profile in brief ---------- */
+.ps-p { position: relative; padding: var(--ap, 176px) 20px 8px; visibility: hidden; } .ps-id { display: grid; align-content: center; min-height: 58px; margin: -12px 0 12px 106px; } .ps-id p { margin: 1px 0 0; }
+.ps dl.ps-nums { display: flex; gap: 24px; margin: 0 0 12px; } .ps-nums div { position: relative; display: flex; align-items: baseline; gap: 5px; } .ps-nums dd { margin: 0; font-size: 16.5px; font-weight: 640; font-variant-numeric: tabular-nums; } .ps-nums dt { color: var(--text-2); font-size: 14px; } .ps-nums a { position: absolute; inset: -10px -8px; border-radius: 10px; }
+.ps .ps-role { margin: 0; color: var(--text); font-weight: 580; } .ps-role span { color: var(--text-2); font-weight: 450; } .ps .ps-place { margin-top: 1px; font-size: 14.5px; } .ps .ps-bio { display: -webkit-box; margin-top: 8px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; color: var(--text); white-space: pre-line; text-wrap: pretty; }
+.ps .ps-know { display: flex; align-items: center; gap: 9px; margin-top: 10px; font-size: 14px; } .ps-know span { flex: none; display: inline-flex; } .ps-know .person__pic { width: 26px; height: 26px; box-shadow: 0 0 0 2px var(--ps-ground); } .ps-know .person__pic + .person__pic { margin-left: -8px; }
+.ps-ses { display: grid; grid-template-columns: 68px minmax(0, 1fr); align-items: center; gap: 12px; margin-top: 14px; padding: 8px; border-radius: 16px; background: var(--pane, var(--fill)); } .ps-ses .rart { height: 52px; border-radius: 10px; } .ps-ses b { display: block; font-size: 15.5px; font-weight: 600; } .ps-ses small { display: flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 13.5px; }
+.ps-row { display: flex; gap: 8px; margin: 14px 0 0; } .ps-row .btn-app { flex: 1 1 auto; min-width: 0; min-height: 46px; margin: 0; padding-inline: 14px; white-space: nowrap; }
+
+.ps-row .ps-bell { flex: 0 0 46px; padding: 0; }
+.ps-work { position: relative; display: grid; grid-template-columns: 88px minmax(0, 1fr); align-items: center; gap: 2px 14px; margin-top: 18px; } .ps-work__a { grid-row: 1 / span 2; display: grid; place-items: center; width: 88px; height: 88px; padding: 0; border: 0; border-radius: 12px; background: var(--fill-2) center / cover; cursor: pointer; } .ps-work a { align-self: end; display: grid; color: var(--text); text-decoration: none; } .ps-work a:only-of-type:last-child { align-self: center; } .ps-work small { color: var(--text-2); font-size: 13.5px; } .ps-work b { overflow: hidden; font-size: 17px; font-weight: 620; letter-spacing: -.014em; text-overflow: ellipsis; white-space: nowrap; }
+.ps-play { width: 42px; height: 42px; padding: 9px; border-radius: 50%; background: rgb(12 12 14 / .62); fill: #fff; } .ps-play .b, .is-playing .ps-play .a { display: none; } .is-playing .ps-play .b { display: inline; }
+.ps-wave { align-self: start; width: 100%; height: 26px; fill: none; stroke: var(--text); stroke-width: 1.7; opacity: .5; } .is-playing .ps-wave { opacity: 1; -webkit-mask: linear-gradient(to right, #000 calc(var(--f, 0) * 100%), rgb(0 0 0 / .36) 0); mask: linear-gradient(to right, #000 calc(var(--f, 0) * 100%), rgb(0 0 0 / .36) 0); }
+/* The way to the whole page is part of the sheet, under what it shows, never over it. */
+.ps-foot { position: absolute; z-index: 3; left: 0; right: 0; visibility: hidden; } .ps-foot button { display: flex; align-items: center; justify-content: center; gap: 5px; width: 100%; min-height: calc(56px + env(safe-area-inset-bottom)); padding: 0 0 env(safe-area-inset-bottom); border: 0; background: var(--ps-ground); color: var(--text); font: inherit; font-size: 15.5px; font-weight: 580; cursor: pointer; } .ps-foot svg { width: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+html:has(dialog.ps[open]) .toasts { top: calc(12px + env(safe-area-inset-top)) !important; bottom: auto !important; }
+
+/* ---------- a Session's own picture, from who is in it ---------- */
+.rart { display: grid; overflow: hidden; border-radius: inherit; background: var(--fill-2) center / cover; } .rart > i { background: center 28% / cover no-repeat; } .rart[data-n='2'] { grid-template-columns: 1.35fr 1fr; gap: 1px; } .rart[data-n='3'] { grid-template-columns: 1.5fr 1fr 1fr; gap: 1px; }
+
+@media (min-width: 961px) {
+  .ps-el { inset: auto; border-radius: 24px; box-shadow: 0 0 0 1px var(--line-faint), 0 24px 70px -18px rgb(0 0 0 / .6); will-change: auto; } .ps-grab { display: none; } .ps-x { display: grid; } .ps-scrim { transition: opacity 180ms ease; }
+  .ps-acts .btn-app { min-height: 44px; } .ps-sk { height: 44px; } .ps-view { min-height: 44px; } .ps-view:hover, .ps-foot button:hover { color: var(--text-2); } .ps-row .btn-app { min-height: 42px; }
+}
+@media (max-width: 350px) { .ps dl.ps-nums { gap: 14px; } .ps-nums dt { font-size: 13px; } .ps-row .btn-app { padding-inline: 8px; font-size: 14px; } }
+@media (max-height: 520px) and (max-width: 960px) { .ps-el { left: max(0px, calc(50vw - 240px)); right: max(0px, calc(50vw - 240px)); } .ps-art { height: 124px; } }

@@ -10,7 +10,7 @@
  * The element is made with createElement, not `new Audio()`: soft-boot.js stops every `new Audio()` when a page is left.
  */
 ---
-<aside class="pdock" data-pdock hidden aria-label="Now playing">
+<aside class="pdock" data-pdock data-uid={Astro.locals.user?.id} hidden aria-label="Now playing">
   <a class="pdock__what" data-pdock-open href="/" aria-haspopup="dialog">
     <span class="pdock__cover" data-pdock-cover aria-hidden="true"></span>
     <span class="pdock__t"><b data-pdock-title></b><span data-pdock-by></span></span>
@@ -41,6 +41,7 @@
   import { arriveFrom, onScreen, spot } from '@/scripts/interact/object';
   import { shareOrCopy } from '@/scripts/share';
   import { toast } from '@/scripts/ui';
+  import { keepPlace } from '@/scripts/resume';
   startPresence();
   interface Track { src: string; title: string; by: string; cover: string; href: string; ms: number }
   interface State { src: string; playing: boolean; loading: boolean; t: number; d: number; error: string; /** The page of what is playing (a post). */ href: string }
@@ -118,12 +119,12 @@
       });
     }
     const api = {
-      play(t: Track) {
+      play(t: Track, at = 0) {
         error = '';
         // One sound at a time: a page's own player (a Sound, a release's preview) gives way.
         document.dispatchEvent(new Event('opus:preview-close'));
         document.dispatchEvent(new Event('opus:dock-play'));
-        if (cur?.src !== t.src) { cur = t; loading = true; el.src = t.src; show(t); }
+        if (cur?.src !== t.src) { cur = t; loading = true; el.src = t.src; show(t); if (at > 1) el.addEventListener('loadedmetadata', () => { if (cur === t && at < el.duration - 3) el.currentTime = at; }, { once: true }); }
         el.play().catch(() => { loading = false; error = 'This sound couldn’t be played.'; tell(); });
         tell();
       },
@@ -135,6 +136,7 @@
       state,
     };
     w.opusPlayer = api;
+    keepPlace(el, () => cur);
     for (const ev of ['play', 'pause', 'ended', 'timeupdate', 'durationchange', 'seeked'] as const) el.addEventListener(ev, tell);
     el.addEventListener('playing', () => { loading = false; tell(); });
     el.addEventListener('waiting', () => { loading = true; tell(); });

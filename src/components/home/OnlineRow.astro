@@ -3,18 +3,16 @@
  * Online (Bogo 2026-12-23): the live people at the top of Home, a permanent part of it (never collapsible; it scrolls
  * away with the page). The member's own picture first (the door to their status), then their accepted connections in
  * one swipe row: who is here, then who is not (Bogo 2026-12-31). No container, no explanation, and it never says that
- * nobody is around. With few connections it is followed by real people to meet.
+ * nobody is around.
  * Data: src/server/online.ts. Markup: src/lib/online-html.ts. Behaviour: src/scripts/online.ts. Styles: online.css.
  */
 import type { OnlineNow } from '@/server/online';
 import type { Heading } from '@/lib/online';
-import type { PersonItem } from '@/server/discover';
 import { onlineHeadHtml, onlineRowHtml } from '@/lib/online-html';
-import { facePic } from '@/lib/person';
 import '@/styles/online.css';
 
-interface Props { now: OnlineNow; t: number; /** Preview fixtures are showing: a refresh must not replace them. */ example?: boolean; heading?: Heading; /** Real people to meet, for someone with few connections. */ meet?: PersonItem[]; canConnect?: boolean }
-const { now, t, example = false, heading, meet = [], canConnect = false } = Astro.props;
+interface Props { now: OnlineNow; t: number; /** Preview fixtures are showing: a refresh must not replace them. */ example?: boolean; heading?: Heading }
+const { now, t, example = false, heading } = Astro.props;
 const viewer = { hosting: now.me.hosting };
 const CHEV = 'M9 5l7 7-7 7';
 ---
@@ -30,14 +28,3 @@ const CHEV = 'M9 5l7 7-7 7';
     ))}
   </div>
 </section>
-{meet.length > 0 && (
-  <section class="on on-meet" data-few={now.total + now.away.length > 0 ? '' : undefined} data-online-meet aria-label="People to meet">
-    <header class="on__head"><h2 class="on__h">People to meet</h2><a class="on__all" href="/search?scope=people">See all</a></header>
-    <div class="on__row"><ul class="on__list" role="list">
-      {meet.map((p) => (
-        <li class="on-p"><a class="on-p__b" href={p.href}><span class="on-p__pic"><Fragment set:html={facePic(p.photo, '', false, p.name)} /></span><span class="on-p__n">{p.name}</span><span class="on-p__l">{p.specialtyLabel || p.city}</span></a>
-          {canConnect && <button class="btn-app btn-app--ghost btn-app--sm" type="button" data-meet={p.handle} aria-label={'Connect with ' + p.name}>Connect</button>}</li>
-      ))}
-    </ul></div>
-  </section>
-)}

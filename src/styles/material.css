@@ -58,11 +58,11 @@
 }
 
 /* #rail-menu gives this list the weight of an id, so the two after it carry one too (#_ matches nothing). */
-:is(.glass, .menu, .ms-menu, #rail-menu, .theme__menu, .acct__menu, .on-pop, .mp__more > div, .mp__vf > div) { --glass-a: var(--glass-thin); --glass-off: var(--glass-drop); border: 0; border-radius: var(--glass-r); }
-:is(.glass--dense, .on-pop, #_) { --glass-a: var(--glass-dense); --glass-off: var(--glass-far); }
+:is(.glass, .menu, .ms-menu, #rail-menu, .theme__menu, .acct__menu, .mp__more > div, .mp__vf > div) { --glass-a: var(--glass-thin); --glass-off: var(--glass-drop); border: 0; border-radius: var(--glass-r); }
+:is(.glass--dense, #_) { --glass-a: var(--glass-dense); --glass-off: var(--glass-far); }
 /* The player and the Session in progress stand over the page the way the tab bar does. */
 :is(.glass--liquid, .pdock, #_) { --glass-a: var(--glass-regular); --glass-off: var(--glass-drop); --text-2: var(--glass-ink-2); }
-:is(.glass, .menu, .ms-menu, #rail-menu, .theme__menu, .acct__menu, .on-pop, .mp__more > div, .mp__vf > div, .pdock) {
+:is(.glass, .menu, .ms-menu, #rail-menu, .theme__menu, .acct__menu, .mp__more > div, .mp__vf > div, .pdock) {
   background: var(--glass-sheen), color-mix(in srgb, var(--glass-tint) var(--glass-a), transparent);
   -webkit-backdrop-filter: blur(28px) saturate(1.8); backdrop-filter: var(--glass-fx);
   box-shadow: var(--glass-edge), var(--glass-off);

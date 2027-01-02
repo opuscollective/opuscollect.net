@@ -1,0 +1,28 @@
+---
+/**
+ * The one person sheet of the app (Bogo 2027-01-02: "one reusable component platform-wide"), in the shell and empty until
+ * somebody is opened. Anything that carries `data-on-person` (a row's own facts) or `data-person` (a handle) opens it.
+ * Rules and markup: src/lib/person-card.ts; behaviour: src/scripts/person-sheet.ts; facts: GET /api/people/<handle>.
+ */
+import '@/styles/person-sheet.css';
+---
+<dialog class="ps" id="person-sheet" aria-labelledby="ps-h">
+  <div class="ps-scrim" data-ps-scrim></div>
+  <div class="ps-el" data-ps-el tabindex="-1">
+    <div class="ps-scroll" data-ps-scroll>
+      <div class="ps-in">
+        <div class="ps-art" data-ps-art aria-hidden="true"></div>
+        <div class="ps-q" data-ps-q></div>
+        <div class="ps-p" data-ps-p></div>
+        <div class="ps-face on-p__pic" data-ps-face aria-hidden="true"></div>
+      </div>
+    </div>
+    <i class="ps-grab" aria-hidden="true"></i>
+    <button class="ps-x" type="button" data-ps-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.500 6.500l11 11M17.500 6.500l-11 11" /></svg></button>
+    <div class="ps-foot" data-ps-foot><button type="button" data-ps-open>Open full profile<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></button></div>
+  </div>
+</dialog>
+<script>
+  import { initPersonSheet } from '@/scripts/person-sheet';
+  initPersonSheet();
+</script>

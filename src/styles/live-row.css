@@ -1,24 +1,33 @@
-/* Live Sessions in the feed (src/lib/live-row.ts): people first, red only for live, the same quiet surface as any group. */
-.lvr { padding: 20px 0 22px; border-bottom: 1px solid var(--line-faint); }
-.lvr__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-.lvr__head h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--fs-sec); font-weight: var(--fw-title); }
-.lvr__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--now); }
-.lvr__l { display: flex; gap: 10px; margin: 0 calc(var(--lvr-x, 0px) * -1); padding: 0 var(--lvr-x, 0px); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: var(--lvr-x, 0px); scrollbar-width: none; list-style: none; }
-.lvr__l::-webkit-scrollbar { display: none; }
-.lvr__c { position: relative; flex: 0 0 244px; display: flex; flex-direction: column; min-width: 0; padding: 16px; border-radius: var(--r-panel); background: var(--pane, var(--fill)); scroll-snap-align: start; }
-.lvr__c p { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lvr__top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-.lvr__f { display: flex; align-items: center; }
-.lvr__f .person__pic { display: block; width: 40px; height: 40px; }
-.lvr__f .person__pic + .person__pic { margin-left: -10px; -webkit-mask: radial-gradient(circle at -10px 50%, #0000 21.5px, #000 22px); mask: radial-gradient(circle at -10px 50%, #0000 21.5px, #000 22px); }
-.lvr__f i { margin-left: 6px; color: var(--text-2); font-size: var(--fs-meta); font-style: normal; }
-.lvr__n { color: var(--text-2); font-size: var(--fs-meta); font-variant-numeric: tabular-nums; }
-.lvr__t { overflow: hidden; color: var(--text); font-size: var(--fs-body); font-weight: var(--fw-title); line-height: 1.3; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
-/* The whole card is its door; the button stands above it. */
-.lvr__t::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
-.lvr__t:focus-visible { outline: 0; } .lvr__c:has(.lvr__t:focus-visible) { outline: var(--focus-ring); outline-offset: -2px; }
-.lvr__h { color: var(--text); font-size: var(--fs-sub); }
-.lvr__k { color: var(--text-2); font-size: var(--fs-meta); }
-.lvr__go { position: relative; z-index: 1; margin-top: 14px; }
-.lvr__go[data-quiet] { color: var(--text-2); }
-@media (max-width: 960px) { .lvr__c { flex-basis: min(264px, 74vw); } .lvr__go { min-height: 44px; } }
+/* Live now on Home (src/lib/live-row.ts). The people in the room are its picture; red is only for live. One Session is a
+   short landscape card, two are a pair, from three on the first one leads and two stand beneath it. */
+.lvn { padding: 16px 0 6px; }
+.lvn__head { display: flex; align-items: center; justify-content: space-between; min-height: 24px; margin-bottom: 10px; }
+.lvn__head h2 { margin: 0; font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.01em; }
+.lvn__l { margin: 0; padding: 0; list-style: none; }
+.lvn__c { position: relative; display: grid; min-width: 0; overflow: hidden; border-radius: 18px; background: var(--pane, var(--fill)); }
+.lvn__art { position: relative; min-width: 0; } .lvn__art .rart { position: absolute; inset: 0; border-radius: 0; }
+.lvn__live { position: absolute; left: 10px; top: 10px; display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px 0 8px; border-radius: 12px; background: rgb(0 0 0 / .58); color: #fff; font-size: var(--fs-meta); font-weight: var(--fw-ui); } .lvn__live .on-wave { position: static; width: auto; height: 12px; transform: none; background: none; box-shadow: none; } .lvn__live .on-wave b { background: var(--now); }
+.lvn__b { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; padding: 14px 16px 16px; }
+.lvn__b p { max-width: 100%; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lvn__t { max-width: 100%; overflow: hidden; color: var(--text); font-size: var(--fs-body); font-weight: var(--fw-title); line-height: 1.3; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+/* The whole card is its door; the host and the button stand above it. */
+.lvn__t::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.lvn__t:focus-visible { outline: 0; } .lvn__c:has(.lvn__t:focus-visible) { outline: var(--focus-ring); outline-offset: -2px; }
+.lvn__h { color: var(--text-2); font-size: var(--fs-sub); } .lvn__h > span::before { content: ' · '; }
+.lvn__h button { position: relative; z-index: 1; padding: 0; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; } .lvn__h button::after { content: ''; position: absolute; inset: -12px -6px; } .lvn__h button:focus-visible { outline: var(--focus-ring); outline-offset: 2px; border-radius: 4px; }
+.lvn__k { color: var(--text-2); font-size: var(--fs-meta); }
+.lvn__go { position: relative; z-index: 2; margin-top: auto; } .lvn__k + .lvn__go { margin-top: auto; } .lvn__k { margin-bottom: 14px !important; }
+.lvn__go[data-quiet] { color: var(--text-2); }
+
+@media (min-width: 720px) {
+  .lvn .lvn__l { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .lvn__c:nth-child(n + 4) { display: none; }
+  .lvn:is([data-n='1'], [data-n='3']) .lvn__c:first-child { grid-column: 1 / -1; grid-template-columns: 300px minmax(0, 1fr); min-height: 176px; } .lvn:is([data-n='1'], [data-n='3']) .lvn__c:first-child .lvn__b { padding: 18px 20px; } .lvn:is([data-n='1'], [data-n='3']) .lvn__c:first-child .lvn__t { font-size: var(--fs-head); }
+  .lvn[data-n='2'] .lvn__art { height: 116px; }
+  .lvn[data-n='3'] .lvn__c:nth-child(n + 2) { grid-template-columns: 92px minmax(0, 1fr); min-height: 124px; } .lvn[data-n='3'] .lvn__c:nth-child(n + 2) .lvn__b { padding: 12px 14px; } .lvn[data-n='3'] .lvn__c:nth-child(n + 2) .lvn__k { margin-bottom: 8px !important; } .lvn[data-n='3'] .lvn__c:nth-child(n + 2) .lvn__live { left: 8px; top: 8px; padding: 0 7px; font-size: 0; gap: 0; }
+}
+@media (max-width: 719px) {
+  .lvn .lvn__l { display: flex; gap: 10px; margin: 0 calc(-1 * var(--page-x, 20px)); padding: 0 var(--page-x, 20px); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: var(--page-x, 20px); scrollbar-width: none; } .lvn__l::-webkit-scrollbar { display: none; }
+  .lvn__c { flex: 0 0 min(286px, 82%); grid-template-rows: 124px auto; scroll-snap-align: start; } .lvn[data-n='1'] .lvn__c { flex: 1 1 100%; grid-template-rows: 148px auto; }
+  .lvn__go { width: 100%; min-height: 44px; }
+}

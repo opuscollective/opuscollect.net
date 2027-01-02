@@ -12,6 +12,7 @@ import Assistant from '@/components/assistant/Assistant.astro';
 import ChatKit from '@/components/messages/ChatKit.astro';
 import ReportDialog from '@/components/ui/ReportDialog.astro';
 import StatusSheet from '@/components/layout/StatusSheet.astro';
+import PersonSheet from '@/components/layout/PersonSheet.astro';
 import AlertHost from '@/components/layout/AlertHost.astro';
 import NotesSheet from '@/components/ui/NotesSheet.astro';
 import PlayerDock from '@/components/layout/PlayerDock.astro';
@@ -191,6 +192,7 @@ const ogImage = new URL(image, SITE.url).href;
     <ReportDialog />
     <NotesSheet />
     <StatusSheet />
+    <PersonSheet />
     <AlertHost />
     <PlayerDock />
     <script>

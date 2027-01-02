@@ -59,11 +59,11 @@ export function onlineItemHtml(p: OnlinePerson, viewer: { hosting: string | null
 export interface MeView { name: string; photo: string | null; status: StatusDoc | null; invisible: boolean; /** Do Not Disturb is on. */ dnd?: boolean | null; canSet: boolean }
 /** The member's own picture, first in the row: the door to their status. */
 export function onlineMeHtml(me: MeView, now: number): string {
-  const line = me.invisible ? 'Invisible' : me.dnd ? 'Do Not Disturb' : me.status ? statusShort(me.status) : me.canSet ? 'Set status' : '';
+  const line = me.invisible ? 'Invisible' : me.dnd ? 'Do Not Disturb' : me.hosting ? 'Hosting' : me.status ? statusShort(me.status) : me.canSet ? 'Set status' : '';
   const label = me.invisible ? 'You are invisible. Change your status' : me.dnd ? 'Do Not Disturb is on. Change your status' : me.status ? 'Your status: ' + statusLabel(me.status) + ', ' + clearsWords(me.status.until, now) + '. Change it' : 'Set your status';
-  return `<li class="on-p on-p--me" data-pid="me" data-state="${me.invisible ? 'invisible' : me.status ? (me.status.k === 'available' ? 'available' : 'activity') : 'online'}">` +
+  return `<li class="on-p on-p--me" data-pid="me" data-state="${me.invisible ? 'invisible' : me.hosting ? 'session' : me.status ? (me.status.k === 'available' ? 'available' : 'activity') : 'online'}">` +
     `<button class="on-p__b" type="button" data-sheet-open="on-status" aria-haspopup="dialog" aria-label="${esc(label)}">` +
-    `<span class="on-p__pic">${pic(me.photo, me.name)}${me.invisible ? '<i class="on-dot on-dot--off" aria-hidden="true"></i>' : me.dnd ? '<i class="on-dot" data-mode="dnd" aria-hidden="true"></i>' : me.status ? '<i class="on-dot" aria-hidden="true"></i>' : '<i class="on-plus" aria-hidden="true"></i>'}</span>` +
+    `<span class="on-p__pic">${pic(me.photo, me.name)}${me.invisible ? '<i class="on-dot on-dot--off" aria-hidden="true"></i>' : me.dnd ? '<i class="on-dot" data-mode="dnd" aria-hidden="true"></i>' : me.hosting ? '<i class="on-wave" aria-hidden="true"><b></b><b></b><b></b></i>' : me.status ? '<i class="on-dot" aria-hidden="true"></i>' : '<i class="on-plus" aria-hidden="true"></i>'}</span>` +
     `<span class="on-p__n">You</span>` +
     (line ? `<span class="on-p__l">${esc(line)}</span>` : '') +
     `</button></li>`;

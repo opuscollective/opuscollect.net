@@ -64,7 +64,7 @@ export const TOUR_GAP_MS = 20_000;
 export const GUIDES: GuideItem[] = [
   {
     id: 'tour-home', version: 1, kind: 'hint', tour: true, order: 1,
-    anchor: '.fd-new:not(.fd-new--link), .fd-fab',
+    anchor: '.fd-new:not(.fd-new--link), .mtop__new',
     on: ['/account/world$'],
     title: 'Post what you’re making',
     body: 'Words, pictures or a sound. Home is where creatives on Opus see each other’s work, so this is how people find yours.',
