@@ -131,7 +131,8 @@
   /* A row is swiped sideways; up or down on it moves the sheet like anywhere else. */
   .world[data-view='map'] .world__panel:not([data-sheet='full']) :is(.prow, .wg__row, .wls__l) { touch-action: pan-x; }
   /* What floats on the map stands above the sheet. Zoom buttons only while the map has the screen: two fingers do it everywhere. */
-  .world .maplibregl-ctrl-bottom-right, .world .maplibregl-ctrl-bottom-left { bottom: calc(var(--sheet-h, 57%) + 14px); }
+  /* At rest with cards over the map, they stand above the cards instead (world.css). */
+  .world:is([data-sheet='half'], [data-sheet='full'], :not(.has-cards)) .world__map :is(.maplibregl-ctrl-bottom-right, .maplibregl-ctrl-bottom-left) { bottom: calc(var(--sheet-h, 57%) + 14px); }
   .world:is([data-sheet='half'], [data-sheet='full']) .maplibregl-ctrl-group { display: none; }
   .world[data-sessions] .world__panel { height: 100%; border-radius: 0; transform: none !important; overflow-y: auto !important; touch-action: auto !important; box-shadow: none; }
   .world[data-sessions] .world__grip { display: none; }

@@ -229,11 +229,14 @@ export async function mountWorldMap(
     // The opening view is as far out as World goes (Bogo 2026-11-24): the Earth never shrinks to a dot.
     minZoom: Math.min(home, opts.camera?.zoom ?? home),
     maxZoom: 17,
-    attributionControl: { compact: true },
+    attributionControl: false,
     dragRotate: false,
     pitchWithRotate: false,
     renderWorldCopies: false,
   });
+  // On a phone the credits have the left side, so opening or folding them never moves the switch on the right.
+  const small = el.clientWidth < 861;
+  map.addControl(new maplibregl.AttributionControl({ compact: true }), small ? 'bottom-left' : 'bottom-right');
   map.touchZoomRotate.disableRotation();
   // On phones the bottom sheet covers the lower edge; centre the globe in the visible area.
   if (opts.padBottom) map.setPadding({ top: 0, left: 0, right: 0, bottom: opts.padBottom });
@@ -321,7 +324,14 @@ export async function mountWorldMap(
     // Perspective is there for whoever wants it: two fingers, or the right button and a drag.
     map.dragRotate.enable(); map.touchZoomRotate.enableRotation(); map.touchPitch.enable(); map.keyboard.enableRotation();
     // The credits open by themselves, then fold to their button on a small screen, where they would stand over the city.
-    if (el.clientWidth < 861) setTimeout(() => { const c = el.querySelector('.maplibregl-ctrl-attrib.maplibregl-compact-show'); c?.classList.remove('maplibregl-compact-show'); }, 5000);
+    // They open again when the map's first pictures or streets bring their own, so each opening that was not a press folds too.
+    const credits = small ? el.querySelector<HTMLDetailsElement>('.maplibregl-ctrl-attrib') : null;
+    if (credits) {
+      let fold = 0, pressed = false;
+      credits.addEventListener('click', () => { pressed = true; clearTimeout(fold); credits.classList.remove('is-said'); });
+      const watch = () => { if (!pressed && !fold && credits.classList.contains('maplibregl-compact-show')) credits.classList.add('is-said'), fold = window.setTimeout(() => { fold = 0; if (!pressed) { credits.classList.remove('maplibregl-compact-show', 'is-said'); credits.open = false; } }, 5000); };
+      new MutationObserver(watch).observe(credits, { attributes: true, attributeFilter: ['class'] }); watch();
+    }
   }
   /** Turned or leaning, so the way back to north and overhead is offered. */
   const leaning = () => Math.abs(map.getBearing()) > 0.5 || map.getPitch() > 1;
@@ -478,7 +488,7 @@ export async function mountWorldMap(
     const c = map.getCenter(), a = away.map((g) => ({ g, d: c.distanceTo(new maplibregl.LngLat(g.lng, g.lat)) })).filter((x) => x.d < 40_000).sort((x, y) => x.d - y.d)[0]?.g;
     chip.hidden = !a; chipFor = a ? { name: a.cities[0]?.name ?? a.name, lat: a.lat, lng: a.lng } : null;
     if (!a) return;
-    const who = whoIsHere(a.people, a.ids.filter((id) => byId.get(id)?.kind === 'studio').length), i = base(); chip.hidden = !who; chip.style.setProperty('--dx', i.left / 2 + 'px'); chip.style.bottom = i.bottom + 48 + 'px';
+    const who = whoIsHere(a.people, a.ids.filter((id) => byId.get(id)?.kind === 'studio').length), i = base(); chip.hidden = !who; chip.style.setProperty('--dx', i.left / 2 + 'px'); if (!small) chip.style.bottom = i.bottom + 48 + 'px';
     chip.innerHTML = faces(a.ids, 0) + `<span>${attr(chipFor!.name)}</span><em>${who}</em>`;
     chip.setAttribute('aria-label', `${who} in ${chipFor!.name}. Open ${chipFor!.name}`);
   }
