@@ -26,9 +26,9 @@ export const SITE = {
 };
 
 /**
- * What stands at the top of a member's side bar, beside the monogram (Bogo 2026-12-31: compare four; docs/sidebar-proportions.md).
- *   'opus'  the monogram and "Opus": his choice (2027-01-01), on previews until the release.
- *   'full'  the stacked OPUS COLLECTIVE wordmark      'mark'  the monogram alone
+ * What stands at the top of a member's open side bar (Bogo 2026-12-31: compare four; docs/sidebar-proportions.md).
+ *   'opus'  OPUS alone (his word, 2027-01-01 evening: the brand symbol is being reconsidered), on previews until the release.
+ *   'full'  the monogram and the stacked OPUS COLLECTIVE wordmark      'mark'  the monogram alone
  * Closed, every one of them is the monogram alone. The wordmark stays the Collective's: the entrance, sign-in, emails, legal.
  */
 export const RAIL_BRAND = 'opus' as 'opus' | 'full' | 'mark';

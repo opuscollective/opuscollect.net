@@ -19,7 +19,9 @@ Desktop (961px and up). PREVIEW ONLY: nothing here is in production until Bogo s
 - Names beside the closed bar stand on a raised surface and arrive 4px from their icon; the next one is there at once.
 - Short windows: rows give way first. Nothing scrolls from 600px tall, with or without a Session running, or at 520 without one.
 
-## The name in the bar: the OC mark and "Opus"
+## The name in the bar: OPUS
+**Now, Bogo 2027-01-01, 5:04 PM PT:** "Update the expanded sidebar branding to display OPUS alone. Remove the OC monogram beside the expanded wordmark for now." The long-term symbol is being reconsidered; the closed bar keeps the monogram until there is a new one. The name starts on the icons' left edge, and opening or closing fades one into the other. What follows is how it got there.
+
 Bogo 2027-01-01: "Proceed with the official OC monogram alongside “Opus” as the proposed expanded sidebar branding" (private preview; production waits for the release). Since 3:58 PM PT the same day it reads OPUS in capitals, his pick "A" (Signature: 19.5px, 600, .1em), through `RAIL_BRAND = 'opus'` in `site.ts`. Closed, the bar shows the monogram alone. Nothing else changed name: the entrance, sign-in, emails and legal pages keep OPUS COLLECTIVE.
 
 ## The Messages list
