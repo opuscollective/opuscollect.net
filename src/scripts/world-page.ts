@@ -1036,6 +1036,7 @@ export async function initWorld(root: HTMLElement) {
   }
   function choose(s: Suggestion) {
     closeSuggest();
+    if (mobile.matches) q.blur(); // a choice is made: the keyboard goes and the tab bar is back
     q.value = ''; f.text = '';
     if (s.type === 'place') { goPlace({ name: s.label, lat: s.lat, lng: s.lng }); return; }
     if (s.type === 'specialty') { f.kinds = ['musician']; f.specialty = s.value; }
@@ -1066,6 +1067,7 @@ export async function initWorld(root: HTMLElement) {
       const p = PLACES.find((x) => norm(x.name) === v) ?? (() => { const c = findCity(q.value); return c && norm(c.name) === v ? { name: c.name, lat: c.lat, lng: c.lng } : null; })();
       const first = sugItems.find((s) => s.type === 'place' && norm(s.label) === v);
       closeSuggest();
+      if (mobile.matches) q.blur();
       if (p) { q.value = ''; f.text = ''; goPlace(p); }
       else if (first && first.type === 'place') { q.value = ''; f.text = ''; goPlace({ name: first.label, lat: first.lat, lng: first.lng }); }
       else { clearTimeout(qt); f.text = q.value.trim(); render(true, true); }
@@ -1496,6 +1498,14 @@ export async function initWorld(root: HTMLElement) {
   };
   /** Sessions on a phone is a page of its own, never half a sheet. */
   const sheetActive = () => mobile.matches && view === 'map' && !root.hasAttribute('data-sessions');
+  function placeSheet() {
+    const st = sheet;
+    // The position is written as the panel's own transform, not as an inherited custom property: changing a
+    // custom property restyles every card inside the panel on each frame of a drag.
+    if (sheetActive() && !root.classList.contains('is-nomap')) panel.style.transform = `translate3d(0, ${sheetY(st)}px, 0)`;
+    else panel.style.transform = '';
+    if (sheetActive()) root.style.setProperty('--sheet-h', `${Math.max(0, panel.offsetHeight - sheetY(st === 'full' ? 'half' : st))}px`);
+  }
   function setSheet(st: Sheet | boolean) {
     if (typeof st === 'boolean') st = st ? 'half' : 'peek';
     measurePeek();
@@ -1505,15 +1515,14 @@ export async function initWorld(root: HTMLElement) {
     root.dataset.sheet = st;
     panel.classList.toggle('is-open', st !== 'peek');
     toggle.setAttribute('aria-expanded', String(st !== 'peek'));
-    // The position is written as the panel's own transform, not as an inherited custom property: changing a
-    // custom property restyles every card inside the panel on each frame of a drag.
-    if (sheetActive() && !root.classList.contains('is-nomap')) panel.style.transform = `translate3d(0, ${sheetY(st)}px, 0)`;
-    else panel.style.transform = '';
-    if (sheetActive()) root.style.setProperty('--sheet-h', `${Math.max(0, panel.offsetHeight - sheetY(st === 'full' ? 'half' : st))}px`);
+    placeSheet();
     if (st !== 'full') panel.scrollTop = 0;
     // The Earth keeps to the part of the map above the sheet. A flight already knows where it is going.
     if (moved && map && !flying) map.reframe();
   }
+  // The keyboard takes the tab bar away and brings it back, so the sheet's own height changes: what floats above it follows.
+  let tall = panel.offsetHeight;
+  new ResizeObserver(() => { if (panel.offsetHeight === tall) return; tall = panel.offsetHeight; if (dragStart < 0) { measurePeek(); placeSheet(); } }).observe(panel);
   toggle.addEventListener('click', (e) => {
     if (dragMoved) { e.preventDefault(); return; }
     setSheet(sheet === 'peek' ? 'half' : sheet === 'half' ? 'full' : 'peek');
@@ -1816,6 +1825,8 @@ export async function initWorld(root: HTMLElement) {
   syncControls();
   setView(view, false);
   applyRz(false);
+  // The map's code, the Earth and the outlines come while the directory is being read, not after it.
+  if (view !== 'list' && !(mobile.matches && root.hasAttribute('data-sessions'))) void import('@/scripts/world-map').then((m) => m.warmWorldMap(mobile.matches)).catch(() => undefined);
   load().then(() => { if (view !== 'list') boot(); });
   loadMyCities();
 }
