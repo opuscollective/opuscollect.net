@@ -95,9 +95,12 @@ html[data-motion='reduced'] :is(.hm-top, #app-rail, .qplus, .pdock), html[data-m
 
 /* ================= A. Familiar Social: people large, one-line names, the picture before the words ================= */
 html[data-hm-x='a'] .hm-top { background: var(--bg); }
-html[data-hm-x='a'] .hm .fp { padding-top: 10px; }
-html[data-hm-x='a'] .hm .fp:has(.fp__pics, .fp__car) { & .fp__media { order: 1; } & .fp__acts { order: 2; } & .fp__body { order: 3; margin: -2px 0 10px; font-size: 15px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; white-space: normal; } & .fp__body.is-whole { display: block; white-space: pre-wrap; } }
+:is(html[data-hm-x='a'], html[data-hm-x='d']) .hm .fp { padding-top: 10px; }
+:is(html[data-hm-x='a'], html[data-hm-x='d']) .hm .fp:has(.fp__pics, .fp__car) { & .fp__media { order: 1; } & .fp__acts { order: 2; } & .fp__body { order: 3; margin: -2px 0 10px; font-size: 15px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; white-space: normal; } & .fp__body.is-whole { display: block; white-space: pre-wrap; } }
 html[data-hm-x='a'] #app-rail .rail__lens { opacity: 0; }
+
+/* D, Connection Driven, has its own page (/lab/connect, connect.css) and A's header and proportions. */
+html[data-hm-x='d'] .hm-top { background: var(--bg); } html[data-hm-x='d'] #app-rail .rail__lens { opacity: 0; }
 
 /* ================= B. Opus Native: no bars at all, only glass that floats and makes room ================= */
 html[data-hm-x='b'] { --hm-h: 54px; --hm-face: 36px; --hm-see: 4.35; --hm-air: 14px; }
@@ -125,8 +128,8 @@ html[data-hm-x='c'] #app-rail .rail__lens { opacity: 0; }
 
 /* ---------- the review button and sheet ---------- */
 .hm-rev { position: fixed; z-index: 44; right: 8px; top: 46%; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; color: var(--text); font: inherit; font-size: 16px; }
-.hm-dirs { display: grid; gap: 4px; margin: 0 -8px 10px; } .hm-dirs button { display: grid; grid-template-columns: 36px 1fr; gap: 12px; align-items: center; padding: 10px; border: 0; border-radius: 16px; background: none; color: var(--text); font: inherit; text-align: left; }
-.hm-dirs i { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--fill-2); font-style: normal; font-weight: 620; } .hm-dirs [aria-pressed='true'] i { background: var(--text); color: var(--bg); } .hm-dirs [aria-pressed='true'] { background: var(--fill); }
+.hm-dirs { display: grid; gap: 4px; margin: 0 -8px 10px; } .hm-dirs :is(button, a) { display: grid; grid-template-columns: 36px 1fr; gap: 12px; align-items: center; padding: 10px; border: 0; border-radius: 16px; background: none; color: var(--text); font: inherit; text-align: left; }
+.hm-dirs a { text-decoration: none; } .hm-dirs i { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--fill-2); font-style: normal; font-weight: 620; } .hm-dirs [aria-pressed='true'] i { background: var(--text); color: var(--bg); } .hm-dirs [aria-pressed='true'] { background: var(--fill); }
 .hm-dirs span { display: grid; gap: 2px; } .hm-dirs b { font-size: 16px; font-weight: 600; } .hm-dirs small { color: var(--text-2); font-size: 13.5px; line-height: 1.35; }
 .hm-opt p { margin: 12px 0 6px; color: var(--text-2); font-size: 13px; } .hm-opt div { display: flex; gap: 6px; } .hm-opt button { flex: 1 1 auto; min-height: 44px; padding: 0 8px; border: 0; border-radius: 22px; background: var(--fill); color: var(--text); font: inherit; font-size: 14px; font-weight: 540; } .hm-opt [aria-pressed='true'] { background: var(--text); color: var(--bg); }
 .hm-note { margin: 18px 0 0; color: var(--text-2); font-size: 13px; }

@@ -15,7 +15,7 @@ const H = 3_600_000, AGE: Record<string, number> = { h: H, m: 60_000, d: 24 * H,
 const at = (t: number, when: string) => { const m = /^(\d+)([mhdw])$/.exec(when); return m ? t - Number(m[1]) * AGE[m[2]!]! : t - 8 * 24 * H; };
 const LONG = 'Alexandria Montgomery-Whitfield', FOLLOWED = ['hour', 'trouble', 'desert', 'nightschool', 'crowd'];
 
-function toPost(p: Post, t: number): PostLike {
+export function toPost(p: Post, t: number): PostLike {
   const first = p.release?.tracks.find((x) => x.sound)?.sound;
   return {
     id: p.id, href: '/p/' + p.id, body: p.text, at: at(t, p.when), by: { handle: p.by.handle, name: p.by.name, photo: p.by.photo, verified: !!p.by.verified }, pics: (p.shots ?? []).map((s) => s.src),
@@ -25,7 +25,7 @@ function toPost(p: Post, t: number): PostLike {
   };
 }
 /** The product keeps a picture's size in its stored name; the playground's files don't have it, so it is written in. */
-function sized(html: string, p: Post): string {
+export function sized(html: string, p: Post): string {
   const s = p.shots ?? [];
   if (s.length === 1) return html.replace('alt="" loading', `alt="${s[0]!.alt}" width="${s[0]!.w}" height="${s[0]!.h}" loading`);
   if (s.length > 1) { let i = 0; return html.replace(/--ar:[\d.]+/, '--ar:' + Math.min(1.91, Math.max(0.8, s[0]!.w / s[0]!.h)).toFixed(3)).replace(/alt=""/g, () => `alt="${s[i++]?.alt ?? ''}"`); }

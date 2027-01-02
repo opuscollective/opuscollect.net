@@ -17,6 +17,42 @@ The button at the right edge (a letter) changes theme, how full it is, the selec
 
 **Recommended**: A, with the choice of feed behind OPUS, the word rather than the mark, Create in the header, and from C the large artwork for a sound.
 
+## D, Connection Driven: `/lab/connect` (Bogo 2027-01-02; previews and local only; not chosen yet)
+
+His words: people, then presence, participation, creation, discovery, and content last. "Keep this exploration separate from production and the existing January 3 release candidate." "Do not implement major architectural or relationship changes until we review the direction together."
+
+- Address: `?n=full|three|new` (connections), `?k=audio|mixed`, `?t=dark|light`, `?f=line|top|menu` (For You and Following under people, over them, or behind OPUS), `?s=1..15` a scenario, `?bare=1` no review button. The round D on the page lists the fifteen scenarios and three changes that happen while a sheet is open.
+- Code: `src/data/lab/connect.ts` (example people), `src/scripts/lab/connect/` (`html.ts` markup, `sheet.ts` the surface, `main.ts` behaviour), `src/styles/lab/connect.css`. `HomeMock.astro` answers `/api` in the page for both playgrounds.
+- **Home**: people, the two feeds, a waiting request, Live now (one large, two small), Continue (the one swiping row besides people), then posts with "Made for your voice", "People to meet" and "Around Birmingham" between them. Following is posts only.
+- **One surface, four steps**: portrait, what they are doing, preview, whole profile. One number `t` (0 to 3) places everything; a spring moves it and a finger can take it at any moment. Never a second sheet. Transform and opacity only. A flick is one step.
+- **The main action follows from what is true**: hosting = Request to join, or Join session only when invited or let in; available = Start a session together; producing = Invite to session; offline = Message. A private Session has no name and no door.
+- **Computers**: a glance on hover, a card beside the face, a larger card, then the profile beside the side bar.
+
+### Where For You and Following stand
+| | For | Against |
+|---|---|---|
+| Under people (recommended) | People stay when the feed changes, and the control touches what it changes | 44px more before the first content |
+| Over people | The first thing read | Reads as if Following also filters the people |
+| Behind OPUS (A) | The most room | Following is not seen, so it is not used |
+
+### Followers, following and connections, from the code
+| | What it is | What changes it |
+|---|---|---|
+| Follow | One way, no answer needed. Their posts come to Following | Follow, Unfollow, a block |
+| Connection | Mutual, accepted by both | Accept, Remove, a block |
+| Message request | One message until accepted | Its own Accept |
+
+They are already independent: own tables (`follows`, `connections`), accepting creates no follow, unfollowing leaves the connection, removing a connection leaves both follows, accepting a connection does not accept a message request. A connection already opens: presence and status, listening if switched on, alerts, connections-only Sounds, messages, adding to a Sound, weight in For You. **No database change is needed for D's relationship model.**
+
+**Follow on accept: recommended no, for now.** It would fill Following on day one, but it would raise public follower counts without anybody choosing to follow, make Following something nobody asked for, and leave a follow behind when a connection is removed. Instead: offer Follow once, as its own press, just after a connection is made. If he wants it automatic, it needs a stored reason on the follow (so it can be taken back with the connection) and a line on the request.
+
+### What is real
+| In Opus today (examples here) | Simulated on this page | Proposed, not in Opus |
+|---|---|---|
+| Connections row, statuses, rings, last active; a card with the right action from a portrait; requests and answers; request to join, invitations; Follow; Live Sessions; the four profile tabs; player, comments, Create | Every answer (let in after three seconds, a Session ending, someone leaving), playing in the page's own player, the room (in Opus the call is in Discord) | The sheet that grows into the profile; artwork for a Session; Continue on Home; "Made for your voice" (needs what a Sound is looking for matched with a specialty); People to meet inside the feed; the hover glance |
+
+Checks: real touch events, the scenarios, 320 to 430 and 1440, dark and light, reduced motion. Chromium only. Recordings: project files, `mobile-home-2027-01-02/`.
+
 ## Audit, ranked (local Chromium, emulated phones)
 47 screens at 390x844, 320x568 and 844x390: no sideways overflow, no script errors, layout shift 0 except World (0.044).
 

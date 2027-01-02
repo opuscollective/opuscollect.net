@@ -28,7 +28,7 @@ export function initHomeLab(): void {
 }
 
 /** Reading down puts the bars away, turning back brings them: transform only, nothing under them moves. */
-function bars() {
+export function bars() {
   let y = scrollY, from = y, down = false, asked = 0;
   const paint = () => {
     asked = 0;
@@ -44,7 +44,7 @@ function bars() {
   document.addEventListener('focusin', (e) => { if ((e.target as HTMLElement).closest('[data-hm-top], #app-rail, .pdock')) root.classList.remove('hm-down'); });
 }
 
-function feeds() {
+export function feeds() {
   const menu = document.querySelector<HTMLElement>('[data-hm-menu]')!, pick = document.querySelector<HTMLButtonElement>('[data-hm-pick]')!;
   const paint = () => { const f = root.dataset.hmFeed; all('[data-hm-set]').forEach((b) => b.setAttribute(b.role === 'tab' ? 'aria-selected' : 'aria-checked', String(b.dataset.hmSet === f))); };
   const open = (on: boolean) => {

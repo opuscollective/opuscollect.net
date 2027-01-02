@@ -1,0 +1,116 @@
+---
+/**
+ * Home D, Connection Driven (Bogo 2027-01-02: people, presence and participation first). docs/mobile-first.md.
+ *   ?n=full|three|new   ?k=audio|mixed   ?t=dark|light   ?f=line|top|menu (tabs under people, over them, behind OPUS)   ?s=1..15 a scenario   ?bare=1
+ * Preview and local only. It stands in the real shell, with the product's posts, player, Create and bars; people, Sessions
+ * and sounds are examples, and every change stays in the page. Phones and computers both: src/scripts/lab/connect/.
+ */
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import HomeMock from '@/components/lab/HomeMock.astro';
+import FeedKit from '@/components/feed/FeedKit.astro';
+import OnlineKit from '@/components/home/OnlineKit.astro';
+import { PICK, decode, encode, look, lookAttrs } from '@/lib/look';
+import { worldOf, postsFor, type Amount, type Mix } from '@/data/lab/connect';
+import { ICON, rowHtml, asksHtml, liveHtml, contHtml, needsHtml, meetHtml, nearHtml, addHtml } from '@/scripts/lab/connect/html';
+import '@/styles/app.css';
+import '@/styles/feed.css';
+import '@/styles/online.css';
+import '@/styles/live-row.css';
+import '@/styles/lab/home.css';
+import '@/styles/lab/connect.css';
+export const prerender = false;
+const env = (Astro.locals as { runtime?: { env?: { SITE_ENV?: string } } }).runtime?.env;
+if (env?.SITE_ENV !== 'preview' && env?.SITE_ENV !== 'development') return new Response(null, { status: 404, statusText: 'Not found' });
+const q = Astro.url.searchParams, one = <T extends string>(k: string, of: readonly T[], or: T): T => (of.includes(q.get(k) as T) ? (q.get(k) as T) : or);
+const n = one('n', ['full', 'three', 'new'] as const, 'full') as Amount, k = one('k', ['audio', 'mixed'] as const, 'audio') as Mix;
+const set = { x: 'd', n, k, t: one('t', ['dark', 'light'] as const, 'dark'), f: one('f', ['line', 'top', 'menu'] as const, 'line'), p: '0', b: 'opus' };
+const l = decode(PICK) ?? look('c'), t = Date.now(), w = worldOf(n, k), d = postsFor(n, k, t);
+const PHOTO = w.me.photo, me = { pid: null, handle: 'bogo', name: 'Bogo', photo: PHOTO, status: null, invisible: false, dnd: false, shareListening: false, showSeen: true, hosting: null, canSet: true, studio: null, discord: true };
+const wren = w.people.find((p) => p.id === 'wren')!;
+const notes = n === 'new' ? [] : [{ id: 'ex-c', kind: 'connection_request', at: t - 540_000, unread: true, who: { name: wren.name, handle: 'wren', photo: wren.photo }, line: 'wants to connect', href: '/wren', note: '', acts: [], done: '' }];
+const boot = JSON.stringify({ id: l.id, attrs: lookAttrs(l), set, talk: d.talk, notes, bell: n === 'full' ? 3 : n === 'three' ? 1 : 0, dm: n === 'full' ? 1 : 0 });
+const I = { plus: 'M12 4.500v15M4.500 12h15', bell: 'M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 2h-15zM10 21h4', msg: 'M21 12a8 8 0 0 1-11.600 7.100L4 20.500l1.500-4.600A8 8 0 1 1 21 12z', chev: 'M7 10l5 5 5-5' };
+/** The posts with the other parts of Home between them, so neither becomes a wall: about two posts, then something to take part in. */
+const between = [needsHtml(w), `<div data-cn-meet>${meetHtml(w)}</div>`, nearHtml(w)];
+const body = d.forYou.map((p, i) => p + (i % 2 === 1 ? between[(i - 1) / 2] ?? '' : '')).join('') + between.slice(Math.floor(d.forYou.length / 2)).join('');
+const SCN: [string, string, string][] = [['1', 'A new member, nobody yet', 's'], ['2', 'Three connections', 's'], ['3', 'Many connections', 's'], ['4', 'Only audio and activity', 's'], ['5', 'A mixture of mediums', 's'], ['6', 'Tap someone hosting', 'w'], ['7', 'Tap someone available', 'w'], ['8', 'Tap someone offline', 'w'], ['9', 'Grow the sheet into a preview', 'p'], ['10', 'From preview to full profile', 'p'], ['11', 'Back to Home, same place', 'w'], ['12', 'Send a connection request', 'w'], ['13', 'Accept one, apart from messages', 'w'], ['14', 'Play a connection’s featured work', 'p'], ['15', 'Join a session through a connection', 'w']];
+const SAY: Record<string, string> = { w: 'In Opus today, shown here with examples', p: 'Proposed', s: 'Proposed layout' };
+const OPTS: [string, string, [string, string][]][] = [['t', 'Theme', [['dark', 'Dark'], ['light', 'Light']]], ['f', 'For You and Following', [['line', 'Under people'], ['top', 'Over people'], ['menu', 'Behind OPUS']]], ['n', 'Connections', [['full', 'Many'], ['three', 'Three'], ['new', 'None']]], ['k', 'What is in the feed', [['audio', 'Audio only'], ['mixed', 'Mixed']]]];
+---
+<BaseLayout title="Home" noindex assistant={false} messages={false} hideFooter>
+  <Fragment slot="head">
+    <link rel="stylesheet" href={'/lab/identity/look.css?c=' + encode(l)} />
+    <HomeMock boot={boot} />
+  </Fragment>
+  <section class="app hm cn" data-hm data-amount={n}>
+    <h1 class="sr-only">Home</h1>
+    <header class="hm-top" data-hm-top>
+      <div class="hm-top__l"><button class="hm-ic hm-create" type="button" aria-label="Create" aria-haspopup="menu" aria-expanded="false" aria-controls="create-menu" data-create><svg viewBox="0 0 24 24" aria-hidden="true"><path d={I.plus} /></svg></button></div>
+      <div class="hm-top__m"><button class="hm-brand" type="button" data-hm-pick aria-haspopup="menu" aria-expanded="false" aria-controls="hm-feeds"><span class="hm-brand__w">OPUS</span><span class="hm-brand__f">Following</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d={I.chev} /></svg><span class="sr-only">Choose what Home shows</span></button></div>
+      <div class="hm-top__r">
+        <a class="hm-ic" href="/account/yours#for-you" aria-label="Notifications" aria-haspopup="dialog" data-notes-open><svg viewBox="0 0 24 24" aria-hidden="true"><path d={I.bell} /></svg><b class="hm-n" data-hdr-home hidden></b></a>
+        <a class="hm-ic" href="/messages" aria-label="Messages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={I.msg} /></svg><b class="hm-n" data-hdr-msg hidden></b></a>
+      </div>
+    </header>
+    <div class="glass hm-feeds" id="hm-feeds" role="menu" aria-label="Feed" data-hm-menu hidden>
+      {[['for-you', 'For You', 'People, Sessions, sounds and posts'], ['following', 'Following', 'Only people you follow, newest first']].map(([k, a, b]) => <button type="button" role="menuitemradio" aria-checked="false" data-hm-set={k}><span><b>{a}</b><small>{b}</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500" /></svg></button>)}
+    </div>
+    <div class="cn-grid">
+      <div class="cn-main">
+        <section class="on hm-on" data-online data-example data-hosting="" aria-label="Your connections">
+          <div class="on__row" data-online-row><ul class="on__list" role="list" data-online-list set:html={rowHtml(w)} /></div>
+        </section>
+        <div class="hm-line" role="tablist" aria-label="Feed"><button type="button" role="tab" data-hm-set="for-you">For You</button><button type="button" role="tab" data-hm-set="following">Following</button></div>
+        <div class="hm-feed" data-feed>
+          <div class="fd-list" data-feed-list data-tab="for-you" data-loaded="1">
+            <div data-cn-asks set:html={asksHtml(w)} />
+            <div data-cn-live set:html={liveHtml(w)} />
+            <div class="cn-phone" data-cn-cont set:html={contHtml(w)} />
+            <Fragment set:html={body} />
+            <p class="hm-none">You’re caught up.</p>
+          </div>
+          <div class="fd-list" data-feed-list data-tab="following" data-loaded="1"><Fragment set:html={d.following.join('')} /><p class="hm-none">{d.following.length ? 'You’re caught up.' : 'Posts from people you follow come here, newest first.'}</p></div>
+        </div>
+      </div>
+      <aside class="cn-side" aria-label="Also on Home"><div data-cn-cont set:html={contHtml(w)} /><div data-cn-meet set:html={meetHtml(w)} /></aside>
+    </div>
+
+    <div class="cn-scrim" data-cn-scrim data-cn-keep hidden></div>
+    <div class="cn-sheet" data-cn-sheet data-cn-keep role="dialog" aria-modal="true" tabindex="-1" hidden>
+      <div class="cn-scroll" data-cn-scroll><div class="cn-in">
+        <div class="cn-light" data-cn-light aria-hidden="true"></div>
+        <div class="cn-art" data-cn-art aria-hidden="true"><i></i><i></i></div>
+        <div class="cn-q" data-cn-q></div>
+        <div class="cn-p" data-cn-p></div>
+        <span class="on-p__pic cn-f" data-cn-face aria-hidden="true"></span>
+      </div></div>
+      <span class="cn-grab" aria-hidden="true"></span>
+      <div class="cn-head" data-cn-head><button class="hm-ic" type="button" data-cn-back aria-label="Back"><Fragment set:html={ICON.back} /></button><b data-cn-name></b></div>
+      <button class="cn-whole" type="button" data-cn-go="whole"><Fragment set:html={ICON.up} />Full profile</button>
+      <div class="cn-room" data-cn-room hidden></div>
+    </div>
+    <div class="glass cn-menu" role="menu" data-cn-menu data-cn-keep hidden></div>
+    <div class="glass cn-peek" data-cn-peek data-cn-keep hidden></div>
+
+    <div data-cn-keep>
+      <OnlineKit me={me} />
+      <FeedKit photo={PHOTO} name="Bogo" />
+      <dialog class="sheet cn-addd" id="cn-add" aria-labelledby="cn-add-h"><header class="sheet__head"><h2 id="cn-add-h">Connections</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button></header><div class="sheet__body" data-cn-addlist set:html={addHtml(w)} /></dialog>
+      {q.get('bare') !== '1' && <button class="hm-rev glass" type="button" data-sheet-open="cn-review" aria-label="Scenarios and options"><b>D</b></button>}
+      <dialog class="sheet hm-review" id="cn-review" aria-labelledby="cn-review-h">
+        <header class="sheet__head"><h2 id="cn-review-h">D, Connection Driven</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button></header>
+        <div class="sheet__body">
+          <ol class="cn-scn">{SCN.map(([i, a, b]) => <li><button type="button" data-cn-do={i}><i>{i}</i><span><b>{a}</b><small>{SAY[b]}</small></span></button></li>)}</ol>
+          <div class="hm-opt cn-opt"><p>While a sheet is open, in three seconds</p><div role="group" aria-label="Live changes"><button type="button" data-cn-do="end">Dre’s Session ends</button><button type="button" data-cn-do="away">Maya leaves</button><button type="button" data-cn-do="hide">Theo goes private</button></div></div>
+          {OPTS.map(([k, name, of]) => <div class="hm-opt"><p>{name}</p><div role="group" aria-label={name}>{of.map(([v, w]) => <button type="button" data-cn-set={k + ':' + v}>{w}</button>)}</div></div>)}
+          <p class="hm-note">Example people, Sessions and sounds. Nothing is sent or saved: requests are answered by the page itself after a moment. <a href="/lab/home" data-lab-door>A, B and C</a></p>
+        </div>
+      </dialog>
+    </div>
+  </section>
+  <script type="application/json" data-cn-world is:inline set:html={JSON.stringify(w).replace(/</g, '\\u003c')} />
+</BaseLayout>
+<script>
+  import { initConnect } from '@/scripts/lab/connect/main';
+  initConnect();
+</script>

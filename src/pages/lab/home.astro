@@ -11,6 +11,7 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import FeedKit from '@/components/feed/FeedKit.astro';
 import OnlineKit from '@/components/home/OnlineKit.astro';
+import HomeMock from '@/components/lab/HomeMock.astro';
 import OpusMark from '@/components/ui/OpusMark.astro';
 import { PICK, decode, encode, look, lookAttrs } from '@/lib/look';
 import { onlineRowHtml } from '@/lib/online-html';
@@ -26,6 +27,7 @@ export const prerender = false;
 const env = (Astro.locals as { runtime?: { env?: { SITE_ENV?: string } } }).runtime?.env;
 if (env?.SITE_ENV !== 'preview' && env?.SITE_ENV !== 'development') return new Response(null, { status: 404, statusText: 'Not found' });
 const q = Astro.url.searchParams, one = <T extends string>(k: string, of: readonly T[], or: T): T => (of.includes(q.get(k) as T) ? (q.get(k) as T) : or);
+if (q.get('x') === 'd') return Astro.redirect('/lab/connect');
 const x = one('x', ['a', 'b', 'c'] as const, 'a'), n = one('n', ['full', 'five', 'one', 'new'] as const, 'full') as Amount;
 const DEF = { a: { f: 'menu', p: '0', b: 'opus' }, b: { f: 'line', p: '1', b: 'opus' }, c: { f: 'menu', p: '0', b: 'oc' } } as const;
 const set = { x, n, t: one('t', ['dark', 'light'] as const, 'dark'), f: one('f', ['menu', 'line'] as const, DEF[x].f), p: one('p', ['0', '1'] as const, DEF[x].p), b: one('b', ['opus', 'oc'] as const, DEF[x].b) };
@@ -43,43 +45,7 @@ const I = { plus: 'M12 4.500v15M4.500 12h15', bell: 'M6 16.500V11a6 6 0 0 1 12 0
 <BaseLayout title="Home" noindex assistant={false} messages={false} hideFooter>
   <Fragment slot="head">
     <link rel="stylesheet" href={'/lab/identity/look.css?c=' + encode(l)} />
-    <script is:inline define:vars={{ boot }}>
-      (function () {
-        var b = JSON.parse(boot), d = document.documentElement, real = window.fetch;
-        d.classList.add('is-signed-in'); d.dataset.theme = b.set.t; d.dataset.themePref = b.set.t; d.dataset.look = b.id;
-        for (var k in b.attrs) d.setAttribute(k, b.attrs[k]);
-        for (var s in b.set) d.setAttribute('data-hm-' + s, b.set[s]);
-        // The chosen feed is kept, on this device, and is right before the first paint.
-        try { d.setAttribute('data-hm-feed', localStorage.getItem('opus.lab.home.feed') === 'following' ? 'following' : 'for-you'); } catch (e) { d.setAttribute('data-hm-feed', 'for-you'); }
-        // The theme picked here stays here: the shell reads the saved one when it starts, and Opus's own choice is not touched.
-        var get = Storage.prototype.getItem; Storage.prototype.getItem = function (k) { return k === 'opus.theme' ? d.dataset.hmT : get.call(this, k); };
-        var me = { name: 'Bogo', photo: '/images/bogo-lookaway.jpg', verified: true, handle: 'bogo' };
-        window.fetch = function (input, init) {
-          var u = new URL(typeof input === 'string' ? input : input.url || String(input), location.href), m = /^\/api\/posts\/([^/]+)\/comments$/.exec(u.pathname), body = { ok: true };
-          if (u.origin !== location.origin || u.pathname.indexOf('/api/') !== 0) return real.call(window, input, init);
-          var sent = {}; try { sent = JSON.parse((init && init.body) || '{}'); } catch (e) { /* not words */ }
-          if (u.pathname === '/api/messages/unread') body = { signedIn: true, dm: b.dm, group: 0, requests: 0, sessions: 0, notifications: b.bell, inbox: true, me: me, discord: 'bogo', services: false };
-          else if (u.pathname === '/api/notifications') body = { ok: true, items: b.notes };
-          else if (u.pathname === '/api/quick-actions') return Promise.resolve(new Response('{}', { status: 404 }));
-          else if (m && !(init && init.method === 'POST')) body = { items: b.talk[m[1]] || [], next: null, timed: true };
-          else if (sent.action === 'like') body = { liked: sent.on }; else if (sent.action === 'save') body = { saved: sent.on }; else if (sent.repost) body = { reposted: sent.repost.on };
-          else if (sent.handle) body = { following: sent.on };
-          else if (init && init.method === 'POST') return Promise.resolve(new Response(JSON.stringify({ error: 'This is the playground: nothing is sent.' }), { status: 400, headers: { 'content-type': 'application/json' } }));
-          return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } }));
-        };
-        // Home goes to the top, as it does in Opus. Every other door says where it would lead.
-        addEventListener('click', function (e) {
-          var a = e.target.closest && e.target.closest('a[href], .mk__row'); if (!a || (a.getAttribute('href') || '').charAt(0) === '#' || a.hasAttribute('data-notes-open')) return;
-          e.preventDefault();
-          if (a.hasAttribute('data-pdock-open')) return;
-          e.stopPropagation();
-          if (a.getAttribute('href') === '/account/world') { dispatchEvent(new Event('hm:top')); return; }
-          var w = (a.getAttribute('aria-label') || (a.querySelector('b') || a).textContent).trim();
-          if (a.closest('#create-menu')) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); }
-          if (window.opusToast) window.opusToast('In Opus this opens ' + w);
-        }, true);
-      })();
-    </script>
+    <HomeMock boot={boot} />
   </Fragment>
   <div class="hm-wall" data-hm-wall hidden></div>
   <section class="app hm" data-hm data-amount={n}>
@@ -153,7 +119,7 @@ const I = { plus: 'M12 4.500v15M4.500 12h15', bell: 'M6 16.500V11a6 6 0 0 1 12 0
     <dialog class="sheet hm-review" id="hm-review" aria-labelledby="hm-review-h">
       <header class="sheet__head"><h2 id="hm-review-h">Mobile Home</h2><button class="icon-btn" type="button" data-sheet-close aria-label="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button></header>
       <div class="sheet__body">
-        <div class="hm-dirs">{DIRS.map(([k, a, b]) => <button type="button" data-hm-opt={'x:' + k}><i>{k.toUpperCase()}</i><span><b>{a}</b><small>{b}</small></span></button>)}</div>
+        <div class="hm-dirs">{DIRS.map(([k, a, b]) => <button type="button" data-hm-opt={'x:' + k}><i>{k.toUpperCase()}</i><span><b>{a}</b><small>{b}</small></span></button>)}<a class="hm-dirs__d" href="/lab/connect" data-lab-door><i>D</i><span><b>Connection Driven</b><small>People and what they are doing now. Its own page, with fifteen scenarios.</small></span></a></div>
         {OPTS.map(([k, name, of]) => <div class="hm-opt"><p>{name}</p><div role="group" aria-label={name}>{of.map(([v, w]) => <button type="button" data-hm-opt={k + ':' + v}>{w}</button>)}</div></div>)}
         <p class="hm-note">Example people, posts and numbers. Your Christmas Eve post is real. Nothing here is saved.</p>
       </div>
