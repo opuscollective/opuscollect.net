@@ -74,6 +74,7 @@
   --map-label-strong: #1d2126;
   --map-horizon: #e6e6e9;
   --map-river: #b4cadb; --map-wood: #dbe5d3; --map-grass: #e9eee2; --map-sand: #efe8d8; --map-urban: #eceae5; --map-road-mid: #dcd7cc; --map-rail: #cfccc5; --map-label-water: #5f7c93;
+  --map-built: #f8f7f4; --map-tower: #ffffff; --map-shade: #6d6a63;
 }
 
 /* ---------- Dark (matte black, the default) ---------- */
@@ -141,6 +142,7 @@
   --map-label-strong: #f4f6f8;
   --map-horizon: #050506;
   --map-river: #14283a; --map-wood: #1c2821; --map-grass: #1e2420; --map-sand: #2a2824; --map-urban: #212327; --map-road-mid: #464a51; --map-rail: #383b42; --map-label-water: #86a6c3;
+  --map-built: #2d2f33; --map-tower: #4d5159; --map-shade: #060708;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
@@ -158,6 +160,7 @@
     --map-bg: #0a0a0a; --map-water: #0c1a28; --map-land: #1a1c1f; --map-park: #213428; --map-border: rgba(220, 229, 243, 0.3);
     --map-road: #33363b; --map-road-major: #6a6e77; --map-building: #303237; --map-label: #adb4bf; --map-label-strong: #f4f6f8; --map-horizon: #050506;
     --map-river: #14283a; --map-wood: #1c2821; --map-grass: #1e2420; --map-sand: #2a2824; --map-urban: #212327; --map-road-mid: #464a51; --map-rail: #383b42; --map-label-water: #86a6c3;
+  --map-built: #2d2f33; --map-tower: #4d5159; --map-shade: #060708;
   }
 }
 

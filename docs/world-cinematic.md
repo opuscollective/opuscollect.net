@@ -1,33 +1,47 @@
-# World: the map
+# World: the city map
 
-Bogo's brief, 2027-01-01: "When I zoom into Paris, I want to feel like I'm actually looking at Paris." His decision the same day: **Refined Vector (B) by default, Natural Satellite (D) as one optional view, one control between them.** PREVIEW ONLY until he has reviewed it. Providers, costs and decisions: https://claude.ai/artifact/HVYSaK9abHTRHJXY2iEHxx. To see it with people on it: `/world?people=50` on the preview.
+Bogo, 2027-01-01, 6:47 PM CT: "I've decided to discontinue satellite imagery entirely from the interactive city map. The refined vector experience is the direction I want to establish permanently." And: "The geography provides context, while the people and opportunities give it purpose."
 
-**Do not merge PR 152 as it is.** It carries about 48 MB of picture files in `public/data/earth/`; they belong in R2 first. The one part made to travel alone is the refined street map, commit `fb58283`.
+This replaces his decision of 5:03 PM the same day (vector with a Satellite switch). Satellite, its pictures, its providers and its preference are deleted. Do not bring them back: no switch, no aerial photographs, no second style. The Earth from space stays as it was.
+
+PREVIEW until released together with, or after, the January 3 candidate (PR 151), which it stands on. He asked for production once it meets the standard.
 
 ## How it works
-- **One map, one style.** The switch repaints the same MapLibre style; the camera, the people and the panel never reload. Rules: `src/lib/world-looks.ts` (pure, `tests/world-looks.test.ts`). Pictures: `src/scripts/world-earth.ts`. The switch, the 3D button, the message and remembering the choice: `src/scripts/world-satellite.ts`. Styles: `src/styles/world-cinema.css`.
-- **Off means off.** No source is added and nothing is asked for until the first press. On waits for this view's pictures, then crossfades in 420 ms. Off fades and then lets them go.
-- **Pictures, far to near**: the bundled globe (the same with Satellite on or off), Opus's own tiles (world z2 to 6, nine cities z7 to 13), then official aerial photographs in the US, France and Japan. Where no finer picture exists the refined map takes over about 1.2 zoom levels past the finest one.
-- **The choice**: `opus.world.satellite` on the device and `satellite` in the account's existing `world:<userId>` document (`/api/world-default`). No migration.
-- **Down to a city** (`descend`): one ease. The turn towards the place shrinks with the height, so on screen it only ever comes closer to the middle; the lean rises and levels on the way. City to city is MapLibre's `flyTo`. Any touch takes over. Reduced motion: a short move nearby, a cut when it is far.
-- **The globe is flat by zoom 10.** Past about 11 MapLibre's globe drops tiles at the edge of the screen (seen as a strip of street map under Tokyo's pictures).
-- **Switch for the whole thing**: `WORLD_LOOKS_ENABLED` and `worldLooksHere` (`features.ts`): previews and local only.
+- **One map.** MapLibre with OpenFreeMap's streets. `src/scripts/world-map.ts` draws it, `src/lib/world-city.ts` holds the numbers (light, buildings, shadows, heights; `tests/world-city.test.ts`), `src/styles/world-cinema.css` the controls, `--map-*` in `tokens.css` the colours of each theme.
+- **From space** the bundled Earth is the picture (NASA, with the sun where it really is). It fades into the street map by zoom 3.5.
+- **Buildings** rise between zoom 13.8 and 15. Three height classes cast flat shadows to the south-east that grow with the height; roofs are lit, sides fall away. Flat view shows the same shadows with no height. Shadows are ordinary fills moved a few pixels, so they cost almost nothing beside real ones.
+- **The ground under the streets** is water far out and land close in. The coarse country outlines must never decide a shoreline near a city: half of Manhattan stood in blue.
+- **Down to a city** (`descend`): one ease. The turn towards the place shrinks with the height, so on screen it only comes closer to the middle; the lean rises and levels on the way. City to city is MapLibre's `flyTo`. Any touch takes over. Reduced motion: a short move nearby, a cut when it is far.
+- **The globe is flat by zoom 10.** Past about 11 MapLibre's globe drops tiles at the edge of the screen.
+- **2D / 3D** (`.wtilt`) appears near a city. North stays up.
+- **Nothing stands on anything else.** The city's card looks for room above its city, then under it, then beside it (`seat`), and keeps off Search this area, 2D / 3D, the zoom buttons and the credits. The people line stands clear of the credits.
 
-## Why London and Nairobi stop sooner
-Not a fault in loading. The US (USGS), France (IGN) and Japan (GSI) publish free, licensed aerial photographs of the whole country as map tiles; the UK and Kenya do not. There Satellite ends with Sentinel-2, about 10 metres a pixel, and the refined map takes over with one short line. Ways to go further, none chosen: processing and hosting open aerials where a country offers them as downloads (England's Environment Agency does for parts; terms and coverage not checked), or a paid worldwide provider.
+## What makes it start quickly
+- The map's code, the outlines and the Earth are asked for while the directory is still loading (`warmWorldMap`), and the map is ready when its style is, not when the tile service has answered.
+- At most four street tiles of the destination are fetched during a flight; none with data saver or on 2G.
+- Drawn at no more than two pixels to a point. A device that stays slow loses standing buildings and some sharpness by itself, never the map.
+
+## Measured, before and after
+This computer, the built site, no graphics chip, median of three loads of the page with example people. Before = Satellite in the build and switched off. Real devices are faster; compare the pairs, not the numbers.
+
+| | Map ready, before | after | People on it, before | after |
+|---|---|---|---|---|
+| Desktop, worldwide | 2.8 s | 2.3 s | 3.7 s | 4.1 s |
+| Desktop, Birmingham | 3.6 s | 2.0 s | 5.5 s | 3.0 s |
+| Phone, worldwide | 1.8 s | 1.4 s | 2.7 s | 2.3 s |
+| Phone, Birmingham | 2.4 s | 1.3 s | 3.3 s | 2.3 s |
+
+- Satellite switched on used to add 34 requests and 556 KB on desktop, 46 and 728 KB on a phone. Now none.
+- The built site is 58 MB instead of 118, and 2,277 files instead of 7,367. Scripts are about the same (505 KB against 509).
+- Phone flight from space to New York: a frame every 0.10 s against 0.21. On desktop flying and standing buildings up are no faster here, and a little slower at times (about 0.09 s a frame against 0.07 in 3D): the shadows cost that much without a graphics chip.
 
 ## Rules to keep
-- **No picture without a licence that allows it.** Official sources only; never copy or store a provider's tiles unless their terms say so. Credits stay visible. Only Opus's own tiles are fetched ahead.
-- **Distance never reveals more about a person**, in either view. People stand on their city's public point; near the streets they leave the map and become one line.
-- **Never say or hint that the pictures are live.** They are as they are: no grade, no veil.
-- A slow device drops standing buildings and pixel ratio by itself, never the map.
-- A city is named once.
+- **Distance never reveals more about a person.** People stand on their city's public point; near the streets they leave the map and become one line ("New York · 6 creatives"). An exact point is only for a public studio, venue or Opus place that authorised it.
+- People, Sessions, studios and the landmark are the strongest things on the map. Buildings and roads stay quiet in both themes.
+- Credits stay visible (OpenFreeMap, OpenMapTiles, OpenStreetMap).
 
-## Later layers (not built)
-Exact points for studios, venues and official Opus places that authorise one; events. They are layers over either ground and need nothing from Satellite.
+## Checks
+`node scripts/qa-world/city-map.mjs` (six sizes, both themes: overlaps, 2D / 3D, no picture provider asked), `scope.mjs`, `privacy.mjs`, `tests/world-city.test.ts`, `tests/map-vector.test.ts`. Chromium without a graphics chip only. Not verified: Safari, a real iPhone, a laptop with a graphics chip.
 
-## Before this can be released
-1. Bogo's review.
-2. Tiles in R2 on their own address (not through the Worker: `run_worker_first` makes each one a billed request). For sharp cities worldwide, the land pyramid too (estimate: 1.3 million tiles, 18 GB).
-3. IGN's licence and limits confirmed in writing.
-4. A real iPhone, Safari, a laptop with a graphics chip.
+## Releasing
+Squash-merge: the branch's history still holds the 48 MB of deleted pictures, and a squash keeps them out of `main`. No migration, no storage, no paid service, no key.

@@ -12,7 +12,7 @@
  */
 import { motion, dur } from '@/lib/motion';
 import { liveCount } from '@/lib/discord-events';
-import maplibregl, { type GeoJSONSource, type LayerSpecification, type StyleSpecification } from 'maplibre-gl';
+import maplibregl, { type GeoJSONSource, type StyleSpecification } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import '@/styles/world-cinema.css';
 import { feature } from 'topojson-client';
@@ -20,8 +20,7 @@ import type { Topology, GeometryCollection } from 'topojson-specification';
 import { hasPoint, type Listing } from '@/types/directory';
 import { sunAt, sunlight, dayAmount } from '@/lib/sun';
 import { GLOBE_LABELS, globeLabelEl } from '@/data/globe-labels';
-import { mountEarth, fetchAhead, landOf, lightDevice, type EarthApi, type SatelliteState } from '@/scripts/world-earth';
-import { DOCK_ZOOM, LEAN, arrivalZoom } from '@/lib/world-looks';
+import { ARRIVE, DOCK_ZOOM, EARTH_ZOOM, LEAN, builtLayers, type BuiltPalette, cityLight, earthOpacity, tilesAround } from '@/lib/world-city';
 import { NAME, vectorLayers, type MapPalette } from '@/lib/map-vector';
 import { mountGround } from './world-ground';
 import { mountLandmark, type LandmarkOpts } from './world-landmark';
@@ -30,8 +29,8 @@ import { aggregate, atStreets, levelForZoom, whoIsHere, type Aggregate, type Geo
 const OFM = 'https://tiles.openfreemap.org';
 
 /** Map colours come from the theme tokens (--map-* in styles/tokens.css), so the map follows Light and Dark. */
-type Palette = MapPalette;
-const KEYS = { bg: 'bg', land: 'land', water: 'water', river: 'river', wood: 'wood', grass: 'grass', sand: 'sand', park: 'park', urban: 'urban', building: 'building', road: 'road', roadMid: 'road-mid', roadMajor: 'road-major', rail: 'rail', border: 'border', label: 'label', labelStrong: 'label-strong', labelWater: 'label-water', halo: 'land' } as const;
+type Palette = MapPalette & BuiltPalette;
+const KEYS = { bg: 'bg', land: 'land', water: 'water', river: 'river', wood: 'wood', grass: 'grass', sand: 'sand', park: 'park', urban: 'urban', building: 'building', road: 'road', roadMid: 'road-mid', roadMajor: 'road-major', rail: 'rail', border: 'border', built: 'built', tower: 'tower', shade: 'shade', label: 'label', labelStrong: 'label-strong', labelWater: 'label-water', halo: 'land' } as const;
 function readPalette(): Palette {
   const cs = getComputedStyle(document.documentElement);
   return Object.fromEntries(Object.entries(KEYS).map(([k, token]) => [k, cs.getPropertyValue('--map-' + token).trim() || '#808080'])) as unknown as Palette;
@@ -45,6 +44,21 @@ function readPalette(): Palette {
  * over to the street map, which is sharp at every zoom.
  */
 const EARTH_COORDS: [[number, number], [number, number], [number, number], [number, number]] = [[-180, 85.0511], [180, 85.0511], [180, -85.0511], [-180, -85.0511]];
+/** Country outlines, read once a visit: they never change. */
+let outlines: Promise<GeoJSON.FeatureCollection> | null = null;
+let warm: Promise<Awaited<ReturnType<typeof earthCanvas>> | null> | null = null;
+/**
+ * Everything the map needs that does not depend on who is on it. The page calls this as soon as it knows there will be a
+ * map, so the Earth is on its way while the directory is still being read; the map then finds it here.
+ */
+export function warmWorldMap(small: boolean) {
+  outlines ??= fetch('/data/countries-50m.json').then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then((t: Topology) => feature(t, t.objects.countries as GeometryCollection) as unknown as GeoJSON.FeatureCollection).catch((e) => { outlines = null; throw e; });
+  // Phones get the 2048 px Earth: a 4096 px canvas is near the limit some phone browsers allow.
+  const earth = (warm ??= earthCanvas(small ? 2048 : 4096).catch((err) => { console.warn('Earth imagery unavailable; showing the plain map.', err); return null; }));
+  outlines.catch(() => undefined);
+  return { countries: outlines, /** One canvas belongs to one map. */ take: () => { warm = null; return earth; } };
+}
 const loadImg = (src: string) => new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.decoding = 'async'; i.onload = () => res(i); i.onerror = rej; i.src = src; });
 async function earthCanvas(size: 2048 | 4096) {
   const [day, night] = await Promise.all([loadImg(`/images/earth/day-mercator-${size}.webp`), loadImg(`/images/earth/night-mercator-${size}.webp`)]);
@@ -92,15 +106,21 @@ const sky = (C: Palette) => ({
 });
 
 /** The sheet of imagery ends at 85 degrees, so the ground shows at the poles. From space that ground is the Earth's own
- *  (polar night, or ice under the sun), never the page; it hands over to the street map's water with the imagery. */
-const ground = (water: string): maplibregl.ExpressionSpecification =>
-  ['interpolate', ['linear'], ['zoom'], 3.1, sunlight(88, 0, sunAt(new Date())) > 0 ? '#c8d2d9' : '#06080d', 3.9, water] as maplibregl.ExpressionSpecification;
+ *  (polar night, or ice under the sun), never the page; it hands over to the street map's water with the imagery. Close in
+ *  it is land: the street map draws every sea and river itself, and the country outlines are too coarse for a shore
+ *  (half of Manhattan stood in blue). */
+const ground = (C: Palette): maplibregl.ExpressionSpecification =>
+  ['interpolate', ['linear'], ['zoom'], 3.1, sunlight(88, 0, sunAt(new Date())) > 0 ? '#c8d2d9' : '#06080d', 3.9, C.water, 7, C.water, 8.5, C.land] as maplibregl.ExpressionSpecification;
+
+const isLight = () => { const t = document.documentElement.dataset.theme; return t === 'light' || (t !== 'dark' && matchMedia('(prefers-color-scheme: light)').matches); };
 
 /** Repaints an existing map in the current theme, keeping its data, markers and camera. */
 function applyPalette(map: maplibregl.Map, C: Palette) {
-  map.setPaintProperty('bg', 'background-color', ground(C.water)); map.setPaintProperty('land', 'fill-color', C.land);
+  map.setPaintProperty('bg', 'background-color', ground(C)); map.setPaintProperty('land', 'fill-color', C.land);
   for (const l of vectorLayers(C)) if (map.getLayer(l.id)) for (const [k, v] of Object.entries(l.paint ?? {})) if (k.endsWith('color')) map.setPaintProperty(l.id, k as 'fill-color', v);
-  map.setSky(sky(C));
+  for (const l of builtLayers(C, isLight())) if (map.getLayer(l.id)) for (const [k, v] of Object.entries(l.paint ?? {})) if (/color$|opacity$/.test(k)) map.setPaintProperty(l.id, k as 'fill-color', v);
+  if (map.getLayer('earth')) map.setPaintProperty('earth', 'raster-opacity', earthOpacity(isLight()));
+  map.setLight(cityLight(isLight())); map.setSky(sky(C));
 }
 
 function buildStyle(countries: GeoJSON.FeatureCollection): StyleSpecification {
@@ -109,8 +129,8 @@ function buildStyle(countries: GeoJSON.FeatureCollection): StyleSpecification {
     version: 8,
     // A globe from space, flat by the time a city is near: past about zoom 11 MapLibre's globe drops tiles at the edge of the screen.
     projection: { type: ['interpolate', ['linear'], ['zoom'], 8.5, 'vertical-perspective', 10, 'mercator'] },
-    // Lights the atmosphere around the globe, so it has the same blue rim as the homepage Earth.
-    light: { anchor: 'map', position: [1.5, 90, 80] },
+    // Lights the atmosphere around the globe, so it has the same blue rim as the homepage Earth, and a city's buildings.
+    light: cityLight(isLight()),
     glyphs: `${OFM}/fonts/{fontstack}/{range}.pbf`,
     sky: sky(C),
     sources: {
@@ -118,7 +138,7 @@ function buildStyle(countries: GeoJSON.FeatureCollection): StyleSpecification {
       omt: { type: 'vector', url: `${OFM}/planet`, attribution: '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' },
     },
     layers: [
-      { id: 'bg', type: 'background', paint: { 'background-color': ground(C.water) } },
+      { id: 'bg', type: 'background', paint: { 'background-color': ground(C) } },
       { id: 'land', type: 'fill', source: 'countries', paint: { 'fill-color': C.land } },
       // Streets, water, green and names, from zoom 4 down (src/lib/map-vector.ts).
       ...vectorLayers(C),
@@ -150,14 +170,6 @@ export interface WorldMapApi {
   /** The Opus Collective landmark's card (src/scripts/world-landmark.ts). The landmark itself is always on the map. */
   landmark: { open(focus?: boolean): void; close(focus?: boolean): void; isOpen(): boolean };
   zoomOut(): void;
-  /** Satellite on or off, where this build offers it: only the ground changes (world-looks.ts). */
-  satellite: { wanted(): boolean; set(on: boolean): void } | null;
-  /** Leans the map to see the land in perspective, or puts it back: north up, seen from above. */
-  lean(): void;
-  /** One more control among the map's own. */
-  addControl(el: HTMLElement): void;
-  /** A flight with its own distance, lean and length (the comparison). */
-  fly(lat: number, lng: number, o: { zoom: number; pitch?: number; bearing?: number; duration: number; curve?: number }): void;
   /** Straight to a point at a given distance (the playground). */
   zoomTo(lat: number, lng: number, zoom: number): void;
   /** Frames everything within `km` of a point (the driving-distance pills). */
@@ -192,22 +204,16 @@ export interface MapCallbacks {
   onCity: (p: { name: string; lat: number; lng: number }) => void;
   /** A marker holding several cities was opened: the map goes closer, the list stays. */
   onGroup?: () => void;
-  onSatellite?: (s: SatelliteState) => void;
-  /** Whether the map leans or is turned, and whether it is close enough for perspective to mean something. */
-  onView?: (v: { leaning: boolean; near: boolean }) => void;
 }
 
 export async function mountWorldMap(
   el: HTMLElement,
   initial: Listing[],
   cb: MapCallbacks,
-  opts: { /** Satellite is offered here, and whether it starts on (world-looks.ts). */ satellite?: { on: boolean } | null; padBottom?: number; inset?: () => { left: number; bottom: number }; camera?: Camera | null; pad?: { top: number; bottom: number; left?: number; right?: number }; landmark?: LandmarkOpts } = {},
+  opts: { padBottom?: number; inset?: () => { left: number; bottom: number }; camera?: Camera | null; pad?: { top: number; bottom: number; left?: number; right?: number }; landmark?: LandmarkOpts } = {},
 ): Promise<WorldMapApi> {
-  // Phones get the 2048 px Earth: a 4096 px canvas is near the limit some phone browsers allow.
-  const earthP = earthCanvas(el.clientWidth < 700 ? 2048 : 4096).catch((err) => { console.warn('Earth imagery unavailable; showing the plain map.', err); return null; });
-  const topo = (await fetch('/data/countries-50m.json').then((r) => r.json())) as Topology;
-  const earth = await earthP;
-  const countries = feature(topo, topo.objects.countries as GeometryCollection) as unknown as GeoJSON.FeatureCollection;
+  // A phone is a phone by its window: in Split the map is a narrow column on a large screen.
+  const small = matchMedia('(max-width: 860px)').matches, things = warmWorldMap(small), earthP = things.take(), countries = await things.countries;
   const reduce = motion() !== 'fluid';
   // The Earth fills the part of the map that can be seen (Bogo 2027-01-01: more presence): nearly its shorter side, never
   // past what the imagery shows sharply. 313 px is how wide the globe is drawn at zoom 1 from this latitude.
@@ -230,14 +236,12 @@ export async function mountWorldMap(
     minZoom: Math.min(home, opts.camera?.zoom ?? home),
     maxZoom: 17,
     attributionControl: false,
-    dragRotate: false,
-    pitchWithRotate: false,
     renderWorldCopies: false,
+    // Past two, a screen shows no more of a map and pays for every pixel of it while it moves.
+    pixelRatio: Math.min(devicePixelRatio, 2),
   });
   // On a phone the credits have the left side, so opening or folding them never moves the switch on the right.
-  const small = el.clientWidth < 861;
   map.addControl(new maplibregl.AttributionControl({ compact: true }), small ? 'bottom-left' : 'bottom-right');
-  map.touchZoomRotate.disableRotation();
   // On phones the bottom sheet covers the lower edge; centre the globe in the visible area.
   if (opts.padBottom) map.setPadding({ top: 0, left: 0, right: 0, bottom: opts.padBottom });
   // Coming from the homepage: the globe sits exactly where the homepage camera left it (see world-entry.ts).
@@ -245,9 +249,9 @@ export async function mountWorldMap(
   const firstIdle = new Promise<void>((res) => map.once('idle', () => res()));
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
   let ground: ReturnType<typeof mountGround> | null = null;
-  let earthly: EarthApi | null = null;
-  const repaint = () => { const C = readPalette(); applyPalette(map, C); ground?.recolor(C); earthly?.recolor(); };
-  const onTheme = () => { if (map.isStyleLoaded()) repaint(); else map.once('load', repaint); };
+  let styled = false;
+  const repaint = () => { const C = readPalette(); applyPalette(map, C); ground?.recolor(C); };
+  const onTheme = () => { if (styled) repaint(); };
   window.addEventListener('opus:theme', onTheme);
 
   // Missing third-party tiles should not break the map. Log once and continue.
@@ -261,7 +265,7 @@ export async function mountWorldMap(
   let level: GeoLevel = levelForZoom(map.getZoom());
   const groups = new Map<string, Aggregate>();
   /** At street level whoever is known by their city alone leaves the map (`atStreets`): a mark on a street would read as an address. */
-  let docked = !!opts.satellite && map.getZoom() >= DOCK_ZOOM, away: Aggregate[] = [];
+  let docked = map.getZoom() >= DOCK_ZOOM, away: Aggregate[] = [];
   function toGeo(): GeoJSON.FeatureCollection {
     groups.clear();
     const near = docked ? atStreets(data) : null, aggs = near ? near.stays : aggregate(data, level);
@@ -273,7 +277,9 @@ export async function mountWorldMap(
     };
   }
 
-  await new Promise<void>((res) => map.on('load', () => res()));
+  // The style is Opus's own, so the map is ready as soon as it is read: nobody waits for a tile service to see the Earth or the people.
+  const [earth] = await Promise.all([earthP, new Promise<void>((res) => map.once('style.load', () => res()))]);
+  styled = true;
   ground = mountGround(map, 'omt-water', readPalette);
   if (earth) {
     // The same names as the homepage Earth, while the Earth imagery is showing.
@@ -312,31 +318,56 @@ export async function mountWorldMap(
     // The Earth from space, under the street map, handing over to it before the imagery could soften.
     map.addSource('earth', { type: 'canvas', canvas: earth.canvas, coordinates: EARTH_COORDS, animate: false });
     map.addLayer({ id: 'earth', type: 'raster', source: 'earth',
-      paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 0, 1, 3.1, 1, 3.9, 0], 'raster-fade-duration': 0, 'raster-resampling': 'linear' } }, 'omt-water');
+      paint: { 'raster-opacity': earthOpacity(isLight()), 'raster-fade-duration': 0, 'raster-resampling': 'linear' } }, 'omt-water');
   }
-  // The satellite ground (world-earth.ts): nothing of it is loaded until someone turns it on.
-  if (opts.satellite) {
-    earthly = mountEarth(map, readPalette, landOf(countries));
-    const box = map.getContainer(), plain = () => box.classList.toggle('is-plain', !earthly!.pictured());
-    box.classList.add('is-cine'); map.on('moveend', plain);
-    earthly.onState((s) => { plain(); cb.onSatellite?.(s); }); plain();
-    if (opts.satellite.on) earthly.set(true);
-    // Perspective is there for whoever wants it: two fingers, or the right button and a drag.
-    map.dragRotate.enable(); map.touchZoomRotate.enableRotation(); map.touchPitch.enable(); map.keyboard.enableRotation();
-    // The credits open by themselves, then fold to their button on a small screen, where they would stand over the city.
-    // They open again when the map's first pictures or streets bring their own, so each opening that was not a press folds too.
-    const credits = small ? el.querySelector<HTMLDetailsElement>('.maplibregl-ctrl-attrib') : null;
-    if (credits) {
-      let fold = 0, pressed = false;
-      credits.addEventListener('click', () => { pressed = true; clearTimeout(fold); credits.classList.remove('is-said'); });
-      const watch = () => { if (!pressed && !fold && credits.classList.contains('maplibregl-compact-show')) credits.classList.add('is-said'), fold = window.setTimeout(() => { fold = 0; if (!pressed) { credits.classList.remove('maplibregl-compact-show', 'is-said'); credits.open = false; } }, 5000); };
-      new MutationObserver(watch).observe(credits, { attributes: true, attributeFilter: ['class'] }); watch();
-    }
+  // A city stands up as someone comes close (world-city.ts): shadows on the ground, then the buildings, under the names.
+  for (const l of builtLayers(readPalette(), isLight())) map.addLayer(l, 'borders');
+  repaint(); // the theme may have changed while the pictures were on their way
+  const overEarth = () => el.classList.toggle('is-plain', map.getZoom() >= EARTH_ZOOM);
+  map.on('zoom', overEarth); overEarth();
+  // The credits open by themselves, then fold to their button on a small screen, where they would stand over the city.
+  // They open again when the map's first streets bring their own, so each opening that was not a press folds too.
+  const credits = small ? el.querySelector<HTMLDetailsElement>('.maplibregl-ctrl-attrib') : null;
+  if (credits) {
+    let fold = 0, pressed = false;
+    credits.addEventListener('click', () => { pressed = true; clearTimeout(fold); credits.classList.remove('is-said'); });
+    const watch = () => { if (!pressed && !fold && credits.classList.contains('maplibregl-compact-show')) credits.classList.add('is-said'), fold = window.setTimeout(() => { fold = 0; if (!pressed) { credits.classList.remove('maplibregl-compact-show', 'is-said'); credits.open = false; } }, 5000); };
+    new MutationObserver(watch).observe(credits, { attributes: true, attributeFilter: ['class'] }); watch();
   }
-  /** Turned or leaning, so the way back to north and overhead is offered. */
+  // 3D leans the map, 2D puts it back: seen from above, north up. Two fingers, or the right button and a drag, do it too.
+  const tilt = document.createElement('button'); tilt.type = 'button'; tilt.className = 'wtilt'; tilt.hidden = true;
   const leaning = () => Math.abs(map.getBearing()) > 0.5 || map.getPitch() > 1;
-  const view = () => cb.onView?.({ leaning: leaning(), near: map.getZoom() > 9 });
-  if (earthly) { map.on('rotate', view); map.on('pitch', view); map.on('zoomend', view); }
+  const view = () => {
+    const on = leaning(), t = on ? '2D' : '3D'; tilt.hidden = !on && map.getZoom() <= 9;
+    if (tilt.textContent !== t) { tilt.textContent = t; tilt.setAttribute('aria-label', on ? 'Back to north, seen from above' : 'See the city in 3D'); }
+  };
+  tilt.addEventListener('click', () => {
+    stop(); falling = 0;
+    map.easeTo({ ...(leaning() ? { pitch: 0, bearing: 0 } : { pitch: LEAN.view(phone()) }), duration: dur(600), essential: true });
+  });
+  const tiltBox = document.createElement('div'); tiltBox.className = 'maplibregl-ctrl wtilt-box'; tiltBox.append(tilt);
+  map.addControl({ onAdd: () => tiltBox, onRemove: () => tiltBox.remove() }, 'bottom-right');
+  map.on('rotate', view); map.on('pitch', view); map.on('zoomend', view); view();
+  // A device that cannot keep up gives up the costly parts for this visit (standing buildings, extra pixels), never the map.
+  // Only frames with every tile in count: loading is not slowness.
+  let last = 0, slow = 0, seen = 0, eased = false;
+  map.on('movestart', () => { last = 0; });
+  map.on('render', () => {
+    if (eased || !map.isMoving()) return;
+    const now = performance.now(), gap = now - last; last = now;
+    if (gap > 400 || !map.areTilesLoaded()) return;
+    seen++; if (gap > 34) slow++;
+    if (seen < 90) return;
+    if (slow > 50) { eased = true; map.setPixelRatio(Math.min(devicePixelRatio, 1.25)); for (const l of builtLayers(readPalette(), isLight())) map.setLayoutProperty(l.id, 'visibility', 'none'); }
+    seen = slow = 0;
+  });
+  /** The streets a flight will land on. A device that asked for less is left alone. */
+  const ahead = (lat: number, lng: number) => {
+    const n = navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } };
+    const t = (map.getSource('omt') as maplibregl.VectorTileSource | undefined)?.tiles?.[0];
+    if (!t || n.connection?.saveData || /2g$/.test(n.connection?.effectiveType ?? '')) return;
+    for (const k of tilesAround(lat, lng, Math.floor(ARRIVE))) { const [z, x, y] = k.split('/') as [string, string, string]; void fetch(t.replace('{z}', z).replace('{x}', x).replace('{y}', y)).then((r) => r.arrayBuffer()).catch(() => undefined); }
+  };
   // Keep the night side where it really is: repaint the Earth every five minutes.
   const sunTimer = earth ? setInterval(() => {
     earth.paint();
@@ -477,18 +508,18 @@ export async function mountWorldMap(
   // Throttle (not debounce): during continuous animation a debounce would never fire.
   const schedule = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; renderMarkers(); }); };
   map.on('render', () => { if (map.isSourceLoaded('listings')) schedule(); });
-  map.on('zoom', () => { const l = levelForZoom(map.getZoom()); const d = !!opts.satellite && map.getZoom() >= DOCK_ZOOM; if (l !== level || d !== docked) { level = l; docked = d; refreshData(); dock(); } });
+  map.on('zoom', () => { const l = levelForZoom(map.getZoom()); const d = map.getZoom() >= DOCK_ZOOM; if (l !== level || d !== docked) { level = l; docked = d; refreshData(); dock(); } });
   // Who is in this city, said once at the foot of the map while the map itself is showing streets.
   const chip = document.createElement('button'); chip.type = 'button'; chip.className = 'wm-dock'; chip.hidden = true;
   let chipFor: { name: string; lat: number; lng: number } | null = null;
   chip.addEventListener('click', () => { if (chipFor) { stop(); cb.onCity(chipFor); } });
-  if (opts.satellite) el.append(chip);
+  el.append(chip);
   function dock() {
     el.classList.toggle('is-docked', docked);
     const c = map.getCenter(), a = away.map((g) => ({ g, d: c.distanceTo(new maplibregl.LngLat(g.lng, g.lat)) })).filter((x) => x.d < 40_000).sort((x, y) => x.d - y.d)[0]?.g;
     chip.hidden = !a; chipFor = a ? { name: a.cities[0]?.name ?? a.name, lat: a.lat, lng: a.lng } : null;
     if (!a) return;
-    const who = whoIsHere(a.people, a.ids.filter((id) => byId.get(id)?.kind === 'studio').length), i = base(); chip.hidden = !who; chip.style.setProperty('--dx', i.left / 2 + 'px'); if (!small) chip.style.bottom = i.bottom + 48 + 'px';
+    const who = whoIsHere(a.people, a.ids.filter((id) => byId.get(id)?.kind === 'studio').length), i = base(); chip.hidden = !who; chip.style.setProperty('--dx', i.left / 2 + 'px'); if (!small) chip.style.bottom = i.bottom + 12 + 'px';
     chip.innerHTML = faces(a.ids, 0) + `<span>${attr(chipFor!.name)}</span><em>${who}</em>`;
     chip.setAttribute('aria-label', `${who} in ${chipFor!.name}. Open ${chipFor!.name}`);
   }
@@ -497,7 +528,7 @@ export async function mountWorldMap(
   // A wheel does not carry its event the way a drag does, so the wheel itself is the sign.
   map.on('wheel', () => { byHand = true; });
   map.on('move', (e) => { if ((e as { originalEvent?: Event }).originalEvent) byHand = true; });
-  map.on('moveend', () => { const h = byHand; byHand = false; cb.onMove(h); });
+  map.on('moveend', () => { const h = byHand; byHand = false; cb.onMove(h); seat(); });
 
   // Slow idle spin on the globe until the visitor touches the map (first visit only, never when restoring a view).
   let spinning = !reduce && !opts.camera;
@@ -510,9 +541,31 @@ export async function mountWorldMap(
   };
   map.on('moveend', () => spinning && spin());
   const stop = () => { spinning = false; };
+  /**
+   * The city's card stands over its city, or under it where there is no room above, and never across a control: while the
+   * map moves it steps aside for one, and takes the free side once the map rests.
+   */
+  let cardAt = 0;
+  const cardHits = () => {
+    const c = cityCard?.getElement().getBoundingClientRect(); if (!c) return false;
+    return [...(el.parentElement?.querySelectorAll<HTMLElement>('.wsa:not([hidden]), .wtilt:not([hidden]), .maplibregl-ctrl-group, .maplibregl-ctrl-attrib') ?? [])].some((o) => {
+      const r = o.getBoundingClientRect(); return r.width > 0 && r.left < c.right + 8 && r.right > c.left - 8 && r.top < c.bottom + 8 && r.bottom > c.top - 8;
+    });
+  };
+  function seat() {
+    if (!cityCard) return;
+    const e = cityCard.getElement(), box = el.getBoundingClientRect(), h = e.offsetHeight, y = map.project(cityCard.getLngLat()).y;
+    const put = (under: boolean) => { e.classList.toggle('is-under', under); cityCard!.setOffset([0, under ? h + 62 : -58]); };
+    const free = (top: number) => top >= 8 && top + h <= box.height - 8;
+    const sides = [false, true].filter((u) => free(u ? y + 62 : y - 58 - h));
+    const good = sides.find((u) => { put(u); return !cardHits(); });
+    if (good === undefined) put(false);
+    e.classList.toggle('is-aside', good === undefined && cardHits());
+  }
+  map.on('move', () => { if (cityCard && performance.now() - cardAt > 60) { cardAt = performance.now(); if (cardHits()) cityCard.getElement().classList.add('is-aside'); } });
   /** The flight down to a city under way: a newer move of any kind ends its claim. */
   let falling = 0, falls = 0;
-  const phone = () => el.clientWidth < 700;
+  const phone = () => small;
   const soft = (t: number) => (1 - Math.cos(Math.PI * Math.min(1, Math.max(0, t)))) / 2;
   /**
    * From space down to a city, in one move: the Earth turns to face the place while still far off, then comes closer, and
@@ -520,7 +573,7 @@ export async function mountWorldMap(
    * between: an empty sea.) It is one ordinary ease, so a touch or a newer move ends it where it is.
    */
   function descend(lat: number, lng: number, zoom: number, ms: number) {
-    const c = map.getCenter(), z = map.getZoom(), p = map.getPitch(), lean = earthly ? LEAN.fall(phone()) : 0;
+    const c = map.getCenter(), z = map.getZoom(), p = map.getPitch(), lean = LEAN.fall(phone());
     const east = ((lng - c.lng + 540) % 360) - 180;
     let t = 0;
     const way: NonNullable<typeof map.transformCameraUpdate> = () => {
@@ -590,10 +643,6 @@ export async function mountWorldMap(
   return {
     landmark,
     setData(ls) { data = ls; byId = new Map(ls.map((l) => [l.id, l])); refreshData(); dock(); },
-    satellite: earthly && { wanted: earthly.wanted, set: earthly.set },
-    lean() { stop(); falling = 0; map.easeTo({ ...(leaning() ? { pitch: 0, bearing: 0 } : { pitch: LEAN.view(phone()) }), duration: dur(600), essential: true }); },
-    addControl(el) { map.addControl({ onAdd: () => el, onRemove: () => el.remove() }, 'bottom-right'); },
-    fly(lat, lng, o) { stop(); falling = 0; if (earthly?.wanted() && !lightDevice()) void fetchAhead(lat, lng); map.flyTo({ center: [lng, lat], padding: base(), curve: 1.42, essential: true, ...o, duration: motion() === 'fluid' ? o.duration : motion() === 'off' ? 0 : 400 }); earthly?.aim(lat, lng); },
     flyToCity(lat, lng) {
       stop();
       // Settled = the move that ends at the city, not an earlier move this fly interrupted.
@@ -606,16 +655,15 @@ export async function mountWorldMap(
       // Fluid: one continuous flight, a little longer the further it goes and never long enough to wait for. A touch or a
       // new choice takes over from wherever it is. Reduced: a short move nearby, a cut when it is far (four tenths of a second across an ocean is no calmer). Off: a cut.
       const m = motion(), far = map.getCenter().distanceTo(new maplibregl.LngLat(lng, lat)) / 1000;
-      const pictures = !!earthly?.wanted(), zoom = earthly ? arrivalZoom(pictures) : 10.2, mine = ++falls; falling = mine;
-      if (pictures && !lightDevice()) void fetchAhead(lat, lng);
+      const zoom = ARRIVE, mine = ++falls; falling = mine;
+      ahead(lat, lng);
       if (m !== 'fluid') map.easeTo({ center: [lng, lat], padding: base(), zoom, pitch: 0, bearing: 0, duration: m === 'off' || far > 400 ? 0 : 400, essential: true });
       else if (map.getZoom() < 5) descend(lat, lng, zoom, Math.min(3200, 2400 + far / 12));
       else {
-        map.flyTo({ center: [lng, lat], padding: base(), zoom, pitch: earthly ? LEAN.fall(phone()) : 0, bearing: 0, duration: Math.min(3200, 1500 + far / 5), curve: 1.5, easing: soft, essential: true });
+        map.flyTo({ center: [lng, lat], padding: base(), zoom, pitch: LEAN.fall(phone()), bearing: 0, duration: Math.min(3200, 1500 + far / 5), curve: 1.5, easing: soft, essential: true });
         // From city to city the map leans on the way and comes level as it lands. Whoever took over meanwhile keeps what they have.
-        if (earthly) void settled.then(() => { if (falling === mine && !map.isMoving() && Math.abs(map.getZoom() - zoom) < 0.05) map.easeTo({ pitch: 0, duration: dur(900), easing: (t) => 1 - (1 - t) ** 3, essential: true }); });
+        void settled.then(() => { if (falling === mine && !map.isMoving() && Math.abs(map.getZoom() - zoom) < 0.05) map.easeTo({ pitch: 0, duration: dur(900), easing: (t) => 1 - (1 - t) ** 3, essential: true }); });
       }
-      earthly?.aim(lat, lng);
       // The city's card waits for the landing: on the way down it would hang over the Earth, half off the screen.
       if (map.isMoving()) { el.classList.add('is-falling'); void settled.then(() => { if (falls === mine) el.classList.remove('is-falling'); }); map.once('moveend', () => { if (falls === mine) el.classList.remove('is-falling'); }); }
       return settled;
@@ -674,8 +722,9 @@ export async function mountWorldMap(
       const box = document.createElement('div');
       box.className = 'wm-city';
       box.append(el);
-      for (const ev of ['mousedown', 'touchstart', 'dblclick', 'wheel'] as const) box.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+      for (const ev of ['mousedown', 'touchstart', 'dblclick'] as const) box.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
       cityCard = new maplibregl.Marker({ element: box, anchor: 'bottom', offset: [0, -58] }).setLngLat([p.lng, p.lat]).addTo(map);
+      if (!map.isMoving()) requestAnimationFrame(seat);
     },
     resetView() { stop(); falling = 0; rehome(); map.flyTo({ padding: base(), zoom: home, pitch: 0, bearing: 0, duration: dur(Math.min(2000, 900 + Math.max(0, map.getZoom() - home) * 130)), easing: soft, essential: true }); },
     frameRadius(lat, lng, km) {

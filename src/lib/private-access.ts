@@ -11,7 +11,7 @@ export const INDEXABLE = new Set(['/']);
 
 /** Pages a visitor needs to get in, and the legal disclosures. */
 const OPEN_PAGES = new Set(['/', '/sign-in', '/sign-up', '/sign-up/spotify', '/forgot-password', '/reset-password', '/verify-email', '/404', '/legal', '/legal/privacy', '/legal/terms', '/legal/content', '/robots.txt', '/sitemap.xml', '/favicon.ico', '/site.webmanifest', '/look.css']);
-const OPEN_PREFIXES = ['/invite/', '/_astro/', '/fonts/', '/icons/', '/images/earth/', '/data/earth/', '/images/og/', '/.well-known/'];
+const OPEN_PREFIXES = ['/invite/', '/_astro/', '/fonts/', '/icons/', '/images/earth/', '/images/og/', '/.well-known/'];
 /** A member's private calendar feed: the unguessable token in the address is the credential (src/server/calendar.ts). */
 const CALENDAR_FEED = /^\/calendar\/[\w-]{20,64}\.ics$/;
 const OPEN_FILES = new Set(['/images/oc-logo.png', '/data/countries-110m.json']);
@@ -32,14 +32,14 @@ const OPEN_API = new Set(['/api/access', '/api/waitlist', '/api/discord/login', 
  * and the page itself answers 404.
  */
 // The profile exploration also reads a YouTube still and title through Opus (public YouTube data by a checked id, nothing of a member's).
-const LAB_PAGES = new Set(['/lab/motion', '/lab/player', '/lab/profile', '/lab/profile-top', '/lab/materials', '/lab/sign-in', '/lab/glass', '/lab/identity', '/lab/identity/frame', '/lab/sidebar', '/lab/interactions', '/lab/sessions', '/lab/clock', '/lab/join', '/lab/collective', '/lab/interactions/stage', '/lab/identity/look.css', '/api/highlights/thumb', '/api/highlights/lookup', '/lab/world', '/lab/type', '/lab/people', '/lab/posts']);
+const LAB_PAGES = new Set(['/lab/motion', '/lab/player', '/lab/profile', '/lab/profile-top', '/lab/materials', '/lab/sign-in', '/lab/glass', '/lab/identity', '/lab/identity/frame', '/lab/sidebar', '/lab/interactions', '/lab/sessions', '/lab/clock', '/lab/join', '/lab/collective', '/lab/interactions/stage', '/lab/identity/look.css', '/api/highlights/thumb', '/api/highlights/lookup', '/lab/type', '/lab/people', '/lab/posts']);
 export function labOpen(rawPath: string, method: string, siteEnv: string | undefined): boolean {
   if ((siteEnv !== 'preview' && siteEnv !== 'development') || (method !== 'GET' && method !== 'HEAD')) return false;
   const p = normalisePath(rawPath);
   // The playground's example pictures are the site's own placeholder photographs and covers, so they open with it.
   // The landmark playground draws World's own globe: its outline and its satellite picture, which hold nothing of a member's.
   // The joining walk-through searches the bundled list of towns (GeoNames), which is public.
-  return LAB_PAGES.has(p) || /^\/lab\/as\/[\w-]{20,60}$/.test(p) || /^\/data\/geo\/[^/]+\.txt$/.test(p) || p === '/data/countries-50m.json' || /^\/data\/ground\/[\w-]+\.json$/.test(p) || /^\/images\/earth\/(?:day|night)-mercator-(?:2048|4096)\.webp$/.test(p) || /^\/images\/(?:placeholders\/(?:people\/)?)?[a-z0-9-]+\.(?:jpg|png|webp)$/.test(p);
+  return LAB_PAGES.has(p) || /^\/lab\/as\/[\w-]{20,60}$/.test(p) || /^\/data\/geo\/[^/]+\.txt$/.test(p) || p === '/data/countries-50m.json' || /^\/images\/earth\/(?:day|night)-mercator-(?:2048|4096)\.webp$/.test(p) || /^\/images\/(?:placeholders\/)?[a-z0-9-]+\.(?:jpg|png|webp)$/.test(p);
 }
 
 import { RESERVED, USERNAME_RE } from '../server/usernames.ts';
