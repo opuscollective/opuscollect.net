@@ -27,11 +27,11 @@ export const SITE = {
 
 /**
  * What stands at the top of a member's open side bar (Bogo 2026-12-31: compare four; docs/sidebar-proportions.md).
- *   'opus'  OPUS alone (his word, 2027-01-01 evening: the brand symbol is being reconsidered), on previews until the release.
- *   'full'  the monogram and the stacked OPUS COLLECTIVE wordmark      'mark'  the monogram alone
+ *   'mark'  the monogram alone, open and closed: his word, 2027-01-01 5:18 PM PT, on previews until the release.
+ *   'opus'  OPUS alone (what he had asked for a quarter of an hour before)      'full'  the monogram and the stacked OPUS COLLECTIVE wordmark
  * Closed, every one of them is the monogram alone. The wordmark stays the Collective's: the entrance, sign-in, emails, legal.
  */
-export const RAIL_BRAND = 'opus' as 'opus' | 'full' | 'mark';
+export const RAIL_BRAND = 'mark' as 'opus' | 'full' | 'mark';
 
 export interface NavLink { label: string; href: string; soon?: boolean; external?: boolean; /** Opens the Messages panel instead of navigating (when it is available). */ messages?: boolean; /** Shows the live count of pending connection requests. */ count?: 'requests' }
 export interface NavItem { label: string; href: string; line: string; soon?: boolean; groups: { title?: string; links: NavLink[] }[] }
