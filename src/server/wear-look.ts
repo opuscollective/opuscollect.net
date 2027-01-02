@@ -21,8 +21,6 @@ export function withLook(request: Request, siteEnv: string | undefined, res: Res
   const glass = /(?:^|;\s*)opus_glass=(clear|deep)\b/.exec(cookie)?.[1]; // the strength being tried (/lab/glass); none is balanced
   // What a preview may compare (/lab/profile-top): the app before its calmer finish.
   const before = /(?:^|;\s*)opus_shell=today\b/.test(cookie);
-  // The name in the side bar being compared (/lab/name).
-  const name = compare ? /[?&]name=([abc])\b/.exec(request.url)?.[1] ?? /(?:^|;\s*)opus_name=([abc])\b/.exec(cookie)?.[1] : undefined;
   const l = trying ?? (LOOK_ENABLED ? PICKED : null);
   if (!l || l.id === 'now') return res;
   // What was asked for is written again from what was understood, so nothing from the cookie reaches the page as it came.
@@ -30,7 +28,7 @@ export function withLook(request: Request, siteEnv: string | undefined, res: Res
   const links = (trying ? '' : `<link rel="preload" as="font" type="font/woff2" href="${PICK_FONT}" crossorigin>`) + `<link rel="stylesheet" href="${href}">`;
   const Rewriter = (globalThis as unknown as { HTMLRewriter: new () => Rewriter }).HTMLRewriter;
   const worn = new Rewriter()
-    .on('html', { element(el) { el.setAttribute('data-look', l.id); if (glass) el.setAttribute('data-glass', glass); if (name) el.setAttribute('data-name', name); if (before) el.setAttribute('data-shell', 'today'); for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v); } })
+    .on('html', { element(el) { el.setAttribute('data-look', l.id); if (glass) el.setAttribute('data-glass', glass); if (before) el.setAttribute('data-shell', 'today'); for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v); } })
     .on('head', { element(el) { el.append(links, { html: true }); } });
   return worn.transform(res);
 }
