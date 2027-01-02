@@ -100,6 +100,7 @@ test('design previews open on preview builds only, never on production', async (
   assert.equal(labOpen('/data/geo/bi.txt', 'GET', 'preview'), true);
   assert.equal(labOpen('/data/geo/bi.txt', 'GET', 'production'), false);
   assert.equal(labOpen('/lab/other', 'GET', 'preview'), false);
+  for (const x of ['/lab/home']) { assert.equal(labOpen(x, 'GET', 'preview'), true); assert.equal(labOpen(x, 'GET', 'production'), false); }
   assert.equal(labOpen('/lab/player', 'GET', 'preview'), true);
   assert.equal(labOpen('/lab/player', 'GET', 'production'), false);
   assert.equal(labOpen('/lab/player', 'POST', 'preview'), false);

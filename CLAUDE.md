@@ -722,12 +722,19 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - My choices, unconfirmed: what phones open; moments only on top-level comments; the dark stage in the light theme.
 - `.ln` and `.op` are taken by `motion.css` and the profile: never reuse a short class name without a search.
 
+## Mobile first (Bogo 2027-01-01; PLAYGROUND ONLY; full detail `docs/mobile-first.md`)
+- His words: Opus "needs to feel like an application somebody would download from the App Store and use every day"; "I want to review the visual direction before committing to a platform-wide implementation."
+- `/lab/home` holds three phone Homes (A Familiar Social, B Opus Native, C Content First). **He has not picked**: do not build any of it into the product, and do not start the later phases, before he does.
+- My recommendation: A, feeds behind OPUS, Create in the header. The audit, ranked, is in the doc.
+
 ## Native integration (Bogo 2026-12-25; long-term roadmap, NOTHING BUILT; `docs/native-integration.md`)
 - Dynamic Island, Live Activities, widgets, push, calendar and deep links will read **one activity lifecycle** (requested, upcoming, active, ending, completed, canceled), derived from start, end, status and now, with one adapter per kind. Never a separate system per feature.
 - **Rule for new work now**: anything with a time has a start, an end where known, a zone, a status and a permanent address, announces itself through `notify()`, and appears in the calendar feed.
 - Do not start a native app or imitate system surfaces inside the website.
 
 # Part 2 — Reference and decision history
+
+- 2027-01-01 (5:47 PM CT): Bogo's mobile directive. Phone audit and three Homes built on a private preview, off PR 151 (Part 1, "Mobile first").
 
 - 2027-01-01 (2:51 PM PT): Bogo's final early-access preparation brief (Part 1). Supersedes "Opus" in title case in the side bar. He chose treatment A at 3:58 PM. My choices, unconfirmed: the week a group may span, the four banner scenes.
 
