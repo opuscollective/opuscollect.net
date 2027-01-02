@@ -26,10 +26,10 @@ export const SITE = {
 };
 
 /**
- * What stands at the top of a member's side bar. Bogo 2027-01-01, 7:18 PM CT: "just a logo. No more like words, just a
- * logo up there." Supersedes OPUS in words, the same day.
- *   'mark'  the monogram alone      'opus'  the monogram and OPUS      'full'  the stacked OPUS COLLECTIVE wordmark
- * The wordmark stays the Collective's: the entrance, sign-in, emails, legal.
+ * What stands at the top of a member's open side bar (Bogo 2026-12-31: compare four; docs/sidebar-proportions.md).
+ *   'mark'  the monogram alone, open and closed: his word, 2027-01-01 5:18 PM PT, on previews until the release.
+ *   'opus'  OPUS alone (what he had asked for a quarter of an hour before)      'full'  the monogram and the stacked OPUS COLLECTIVE wordmark
+ * Closed, every one of them is the monogram alone. The wordmark stays the Collective's: the entrance, sign-in, emails, legal.
  */
 export const RAIL_BRAND = 'mark' as 'opus' | 'full' | 'mark';
 

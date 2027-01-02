@@ -109,8 +109,8 @@
     & #app-rail .rail__top { height: 56px; margin-bottom: 6px; }
     & #app-rail .rail__brand .opus-mark { width: var(--bar-mark); height: auto; }
     & #app-rail .rail__l.rail__word { margin-left: 3px; font-size: var(--bar-word); font-weight: 500; letter-spacing: .15em; line-height: 1.3; }
-    /* OPUS beside the monogram, on one line (Bogo 2027-01-01). His pick of three, the same day. */
-    & #app-rail .rail__l.rail__word.rail__word--opus { margin-left: 6px; font-size: 19.5px; font-weight: 600; letter-spacing: .1em; line-height: 1; white-space: nowrap; }
+    /* OPUS alone, on one line (Bogo 2027-01-01): his pick of three, then without the monogram the same day. */
+    & #app-rail .rail__l.rail__word.rail__word--opus { margin-left: 0; font-size: 19.5px; font-weight: 600; letter-spacing: .1em; line-height: 1; white-space: nowrap; }
     & #app-rail .rail__tog { width: 34px; height: 34px; margin-right: 3px; color: var(--lk-text3); }
     & #app-rail .rail__pane { display: none; }
 
