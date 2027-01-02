@@ -1,9 +1,9 @@
 ---
 /**
- * Home is the feed (Bogo 2026-12-21: "Make Home the primary social feed. Preserve Discover as a separate destination";
- * "two centered feed tabs: For You, Following"). One reading column, the two tabs centred over it, a quiet door to the
- * composer, and on wide screens a right column: Sessions, creatives to follow, paid opportunities. Phones get the
- * column edge to edge and a round button for a new post. What Home used to hold (what needs you, what is yours) is
+ * Home (Bogo 2027-01-01, "Connection Driven"): people first, then what is live, then the feed. Connections, the two
+ * tabs, whoever waits for an answer, Live now, the posts; on wide screens a right column with quick creation, Continue
+ * and People to meet. What is needed to draw the top is asked here; everything else arrives after the first paint from
+ * /api/home/around (src/scripts/home.ts), so nothing secondary can hold Home up. What needs you and what is yours is
  * "Your Opus", /account/yours. Data: src/server/feed.ts; markup of a post: src/lib/feed-html.ts; behaviour:
  * src/scripts/feed.ts. Until the feed's tables are on the database this address shows the older Home unchanged.
  */
@@ -17,18 +17,18 @@ import { peopleFixture } from '@/data/lab/online';
 import { socialReady, feedPage, savedPosts, type FeedPage } from '@/server/feed';
 import { postHtml } from '@/lib/feed-html';
 import { liveSessions } from '@/server/live-row';
-import { liveRowHtml, withLive } from '@/lib/live-row';
+import { liveRowHtml } from '@/lib/live-row';
 import { unreadNotices } from '@/server/notify';
-import { discover } from '@/server/discover';
+import { waitingRequests } from '@/server/home-around';
 import { mediaUrl } from '@/server/profiles';
 import { facePic } from '@/lib/person';
 import { quickState } from '@/server/quick-actions';
-import { homeHtml, lineHtml } from '@/lib/quick-actions-html';
-import { actionIcon } from '@/lib/quick-actions';
+import { actionLink } from '@/lib/quick-actions-html';
 import '@/styles/app.css';
 import '@/styles/home.css';
 import '@/styles/feed.css';
 import '@/styles/live-row.css';
+import '@/styles/home-around.css';
 export const prerender = false;
 
 const user = Astro.locals.user;
@@ -41,15 +41,15 @@ const t = Date.now();
 const asked = Astro.url.searchParams.get('tab');
 const tab = asked === 'following' || asked === 'saved' ? asked : 'for-you';
 const none: FeedPage = { items: [], next: null };
-const [page, d, me, waiting, live, quick, rooms] = await Promise.all([
+const [page, me, waiting, live, quick, rooms, ask] = await Promise.all([
   (tab === 'saved' ? savedPosts(env, user) : feedPage(env, user, tab, null, t)).catch((e) => { console.error('feed', e); return null; }),
-  discover(env, user, t).catch(() => null),
   env.DB.prepare("SELECT photo_key, display_name, status FROM profiles WHERE owner_user_id = ? AND kind = 'musician'").bind(user.id).first<{ photo_key: string | null; display_name: string; status: string }>().catch(() => null),
   unreadNotices(env.DB, user.id).catch(() => 0),
   // Who is on Opus now, above the tabs (Bogo 2026-12-23). Saved is a list of its own and does not carry it.
   tab === 'saved' ? null : onlineNow(env, user, t).catch((e) => { console.error('online', e); return null; }),
   quickState(env, user).catch((e) => { console.error('quick actions', e); return null; }),
-  tab === 'saved' ? [] : liveSessions(env, user.id, tab === 'following', t).catch((e) => { console.error('live sessions', e); return []; }),
+  tab === 'saved' ? [] : liveSessions(env, user.id, false, t).catch((e) => { console.error('live sessions', e); return []; }),
+  tab === 'saved' ? null : waitingRequests(env, user.id).catch((e) => { console.error('requests', e); return null; }),
 ]);
 // Preview and local builds only: ?online=<state> shows example people and &heading= another name for the section
 // (/lab/people lists them). Null everywhere else.
@@ -60,18 +60,13 @@ const photo = me?.photo_key ? mediaUrl(me.photo_key) : null, myName = me?.displa
 const canPost = me?.status === 'published';
 const failed = page === null;
 const first = page ?? none;
-const posts = first.items.map((e) => postHtml(e, t)), row = liveRowHtml(rooms);
-const html = posts.join('');
+const html = first.items.map((e) => postHtml(e, t)).join('');
 
-// The right column: real rows only, each part drawn only when it has something.
-const sessions = d ? [...d.live, ...d.upcoming].map((r) => r.item).filter((s) => !rooms.some((r) => s.href === '/sessions/' + r.id)).slice(0, 3) : [];
-const people = d ? d.people.slice(0, 5).map((r) => r.item) : [];
-const offers = d ? d.opportunities.slice(0, 3).map((r) => r.item) : [];
-let followed = new Set<string>();
-if (people.length) {
-  const marks = people.map((_, i) => '?' + (i + 2)).join(',');
-  followed = new Set((await env.DB.prepare('SELECT followee_id FROM follows WHERE follower_id = ?1 AND followee_id IN (' + marks + ')').bind(user.id, ...people.map((p) => p.userId)).all<{ followee_id: string }>().catch(() => ({ results: [] as { followee_id: string }[] }))).results.map((r) => r.followee_id));
-}
+const few = !!online && online.total + online.away.length < 3;
+// Nobody here and nothing live is a good time to make something alone. Wide screens have the same three at the right.
+const quiet = !!online && !rooms.length && !online.total;
+const QUICK = ['session', 'idea', 'sound'] as const, order = quick ?? { pins: [], rest: [], remote: true };
+const LIVE = [{ k: 'for-you', list: rooms }, { k: 'following', list: rooms.filter((r) => r.near) }];
 
 const EMPTY = {
   'for-you': '<div class="state state--plain fd-empty"><h2>Be the beginning.</h2><p>Nothing has been posted yet.</p>' + (canPost ? '<div class="state__acts"><button class="btn-app" type="button" data-sheet-open="fd-new">New post</button></div>' : '') + '</div>',
@@ -80,8 +75,6 @@ const EMPTY = {
 };
 const ERR = '<div class="state state--plain fd-empty"><h2>The feed didn’t load.</h2><p>Something went wrong on our side.</p><div class="state__acts"><a class="btn-app" href="/account/world">Try again</a></div></div>';
 const TABS = [{ k: 'for-you', t: 'For You' }, { k: 'following', t: 'Following' }];
-// New post stays one press on phones; a pencil, so it is never taken for the plus beside the bar (Create).
-const PEN = actionIcon('post');
 ---
 <BaseLayout title="Home" noindex assistant={false} hideFooter>
   <section class="app">
@@ -92,11 +85,11 @@ const PEN = actionIcon('post');
       </a>
       <a class="hj-top__me" href="/account/yours" aria-label="Your Opus: requests, saved posts and your places" title="Your Opus"><Fragment set:html={facePic(photo, '', false, myName)} /></a>
     </div>
-    <div class="pg fd" data-feed>
+    <div class="pg fd" data-feed data-uid={user.id}>
       <div class="fd__main">
         <h1 class="sr-only">Home</h1>
-        {online && <OnlineRow now={online} t={t} example={!!example} heading={wanted} meet={online.total + online.away.length < 5 ? (d?.people ?? []).slice(0, 8).map((r) => r.item) : []} canConnect={canPost} />}
-        {quick && tab !== 'saved' && <section class="qa-home qa-home--line" data-qa-home="line" hidden={!quick.pins.length} set:html={lineHtml(quick)} />}
+        {online && <OnlineRow now={online} t={t} example={!!example} heading={wanted} />}
+        {few && canPost && tab !== 'saved' && <section class="hm hm--few" data-around-meet data-wait aria-label="People to meet" />}
         {tab === 'saved' ? (
           <div class="fd-tabs fd-tabs--one"><a class="fd-tabs__back" href="/account/world" aria-label="Back to Home"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><span class="fd-tabs__t" aria-selected="true">Saved</span></div>
         ) : (
@@ -104,7 +97,6 @@ const PEN = actionIcon('post');
             <div class="fd-tabs__l" role="tablist" aria-label="Feed">
               {TABS.map((x) => <button class="fd-tabs__t" type="button" role="tab" aria-selected={tab === x.k ? 'true' : 'false'} tabindex={tab === x.k ? 0 : -1} data-feed-tab={x.k}>{x.t}</button>)}
             </div>
-            {canPost && <button class="fd-fab" type="button" data-sheet-open="fd-new" aria-haspopup="dialog" aria-label="New post" set:html={PEN} />}
           </div>
         )}
         {tab !== 'saved' && (canPost
@@ -113,58 +105,39 @@ const PEN = actionIcon('post');
           ? <div class="fd-finish"><div><h2>Your page is hidden</h2><p>Opus hid it after a report. Write to us and a person will read it.</p></div><a class="btn-app" href="/account/help">Get help</a></div>
           : <div class="fd-finish"><div><h2>Finish your profile</h2><p>Then you can post, follow, connect and message.</p></div><a class="btn-app" href="/start">Finish</a></div>)}
 
+        {tab !== 'saved' && (
+          <div class="hl">
+            <div data-ask-mount>{ask && (
+              <section class="ha" data-ask={ask.id} aria-label="Connection request">
+                <button class="ha__a" type="button" data-person={ask.handle} data-name={ask.name} data-photo={ask.photo ?? undefined}><Fragment set:html={facePic(ask.photo, '', false, ask.name)} /><span class="ha__t"><b>{ask.name}</b><span>{ask.message || 'Wants to connect'}</span></span></button>
+                {ask.n > 1 && <a class="ha__n" href="/network?tab=requests">{'+' + (ask.n - 1)}<span class="sr-only"> more requests</span></a>}
+                <button class="btn-app btn-app--sm ha__go" type="button" data-ask-yes>Accept</button>
+              </section>)}</div>
+            {LIVE.map((x) => <div data-live-for={x.k} hidden={tab !== x.k} set:html={liveRowHtml(x.list)} />)}
+            {quiet && canPost && <div class="hq-quiet" data-quiet-strip>{QUICK.map((k) => <Fragment set:html={actionLink(k, order, 'qa-chip')} />)}</div>}
+            <section class="hc hc--feed" data-continue aria-label="Continue" hidden />
+          </div>
+        )}
+        <script is:inline define:vars={{ uid: user.id }}>
+          /* This device knew of something to go on with last time: its room is kept from the first paint. */
+          try { var n = Number(localStorage.getItem('opus.cont.n.' + uid)) || 0; if (n) document.querySelectorAll('[data-continue]').forEach(function (s) { s.hidden = false; s.dataset.hold = Math.min(3, n); }); } catch (e) { /* private window */ }
+        </script>
         {tab === 'saved'
           ? <div class="fd-list" data-feed-list data-tab="saved" data-src="/api/feed?saved=1" data-next={first.next ?? undefined} data-loaded set:html={failed ? ERR : html || EMPTY.saved} />
           : TABS.map((x) => (
             <div class="fd-list" data-feed-list data-own data-tab={x.k} data-src={'/api/feed?tab=' + x.k} hidden={tab !== x.k}
               data-empty={EMPTY[x.k as 'for-you' | 'following']} data-next={tab === x.k ? first.next ?? undefined : undefined} data-loaded={tab === x.k ? '' : undefined}
-              set:html={tab === x.k ? (failed ? ERR : withLive(posts, row, EMPTY[x.k as 'for-you' | 'following'])) : ''} />
+              set:html={tab === x.k ? (failed ? ERR : html || EMPTY[x.k as 'for-you' | 'following']) : ''} />
           ))}
         <div class="fd-more" data-feed-more hidden>Loading</div>
         <p class="fd-end" data-feed-end hidden>You’re caught up.{tab === 'for-you' && <button type="button" data-sheet-open="fd-how" aria-haspopup="dialog">How For You works</button>}</p>
       </div>
 
       <aside class="fd__side" aria-label="Around Opus">
-        {quick && <section class="fd-sec qa-home" aria-labelledby="qa-home-h" data-qa-home data-state={JSON.stringify(quick)} hidden={!quick.pins.length} set:html={homeHtml(quick)} />}
-        {sessions.length > 0 && (
-          <section class="fd-sec">
-            <h2>Sessions</h2>
-            <ul class="fd-rows" role="list">
-              {sessions.map((s) => (
-                <li class="fd-row"><a href={s.href}>
-                  <Fragment set:html={facePic(s.host.photo, '', false, s.host.name)} />
-                  <span class="fd-row__t"><b>{s.title}</b><span>{s.live ? <span class="fd-row__live">Live</span> : s.when}{' · '}{s.hostName}</span></span>
-                </a></li>
-              ))}
-            </ul>
-          </section>
-        )}
-        {people.length > 0 && (
-          <section class="fd-sec">
-            <h2>Creatives to follow</h2>
-            <ul class="fd-rows" role="list">
-              {people.map((p) => (
-                <li class="fd-row">
-                  <a href={p.href}><Fragment set:html={facePic(p.photo, '', false, p.name)} /><span class="fd-row__t"><b>{p.name}</b><span>{p.specialtyLabel || p.city}</span></span></a>
-                  <button class="fd-follow" type="button" data-follow data-handle={p.handle} aria-pressed={followed.has(p.userId) ? 'true' : 'false'}>{followed.has(p.userId) ? 'Following' : 'Follow'}</button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-        {offers.length > 0 && (
-          <section class="fd-sec">
-            <h2>Opportunities <span class="paid">Paid</span></h2>
-            <ul class="fd-rows" role="list">
-              {offers.map((o) => (
-                <li class="fd-row"><a href={o.href}>
-                  <Fragment set:html={facePic(o.person.photo, '', false, o.person.name)} />
-                  <span class="fd-row__t"><b>{o.title}</b><span>{[o.price, o.personName].filter(Boolean).join(' · ')}</span></span>
-                </a></li>
-              ))}
-            </ul>
-          </section>
-        )}
+        {quick && <span hidden data-qa-seed data-state={JSON.stringify(quick)}></span>}
+        {canPost && <ul class="hq" role="list" aria-label="Create">{QUICK.map((k) => <li set:html={actionLink(k, order, 'hq__a')} />)}</ul>}
+        <section class="fd-sec hc" data-continue aria-label="Continue" hidden />
+        {canPost && <section class="fd-sec hm" data-around-meet data-wait aria-label="People to meet" />}
         <nav class="fd-doors" aria-label="More">
           <a href="/account/yours">Your Opus</a><a href="/account/world?tab=saved">Saved</a><a href="/account/following">Following</a><a href="/network">Connections</a><button type="button" data-sheet-open="fd-how" aria-haspopup="dialog">How For You works</button>
         </nav>
@@ -190,10 +163,12 @@ const PEN = actionIcon('post');
 </BaseLayout>
 
 <script>
+  import { initHome } from '@/scripts/home';
   import { initFeed } from '@/scripts/feed';
   import { initLiveRow } from '@/scripts/live-row';
   import { initOnline } from '@/scripts/online';
   initFeed();
   initLiveRow();
   initOnline();
+  initHome();
 </script>

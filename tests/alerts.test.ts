@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { STALE_MS, alertWords, cleanPrefs, enqueue, wants, type AlertEvent } from '../src/lib/alerts.ts';
 import { cleanStatus, freshStatus, actionsFor } from '../src/lib/online.ts';
-import { AFTER, liveAction, orderLive, withLive, liveCardHtml, type LiveCard } from '../src/lib/live-row.ts';
+import { arrangement, liveAction, orderLive, liveCardHtml, liveRowHtml, type LiveCard } from '../src/lib/live-row.ts';
 
 const who = (h: string) => ({ name: h.toUpperCase(), handle: h, photo: null });
 const ev = (id: string, type: AlertEvent['type'], h: string, session?: AlertEvent['session']): AlertEvent => ({ id, type, who: who(h), session });
@@ -50,7 +50,6 @@ test('live row: only an invitation joins at once', () => {
   assert.equal(liveAction(c('a', { seat: 'asked' })).act, 'open'); assert.equal(liveAction(c('a', { people: 5, seat: 'invited' })).label, 'Session is full');
 });
 test('live row: after the third post, once, and words are escaped', () => {
-  assert.equal(withLive(['1', '2', '3', '4', '5'], 'L'), '123L45'); assert.equal(AFTER, 3);
-  assert.equal(withLive(['1'], 'L'), '1L'); assert.equal(withLive([], 'L', 'E'), 'LE');
+  assert.deepEqual([1, 2, 3, 40].map(arrangement), ['1', '2', '3', '3']); assert.equal(liveRowHtml([]), '');
   assert.ok(!liveCardHtml(c('a', { title: '<img>' })).includes('<img>'));
 });

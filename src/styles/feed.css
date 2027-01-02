@@ -13,13 +13,13 @@
 @media (min-width: 1180px) {
   .app:has(> .fd) { --page-x: clamp(40px, 4vw, 64px); }
   .pg.fd { max-width: calc(var(--fd-w) + 52px + 300px); grid-template-columns: minmax(0, var(--fd-w)) 300px; gap: 0 52px; }
-  .fd__side { display: block; position: sticky; top: 24px; align-self: start; max-height: calc(100vh - 48px); overflow-y: auto; scrollbar-width: none; padding-top: 58px; }
+  .fd__side { display: block; position: sticky; top: 60px; align-self: start; max-height: calc(100vh - 72px); overflow-y: auto; scrollbar-width: none; padding-top: 58px; }
   .fd__side::-webkit-scrollbar { display: none; }
 }
 
 /* Two centred tabs. They stay while the feed scrolls. */
 .fd-tabs { position: sticky; top: 0; z-index: 20; display: flex; justify-content: center; gap: 4px; margin: 0 0 4px; background: var(--bg); }
-.fd-tabs__t { position: relative; display: inline-flex; align-items: center; z-index: 1; min-height: 52px; padding: 0 18px; border: 0; background: none; color: var(--text-3); font: inherit; font-size: var(--fs-body); font-weight: var(--fw-ui); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color var(--m-hover) var(--m-ease); }
+.fd-tabs__t { white-space: nowrap; position: relative; display: inline-flex; align-items: center; z-index: 1; min-height: 52px; padding: 0 18px; border: 0; background: none; color: var(--text-3); font: inherit; font-size: var(--fs-body); font-weight: var(--fw-ui); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color var(--m-hover) var(--m-ease); }
 .fd-tabs__t[aria-selected='true'] { color: var(--text); }
 .fd-tabs__t:focus-visible { outline: var(--focus-ring); outline-offset: -6px; border-radius: 26px; }
 @media (hover: hover) { .fd-tabs__t:hover { color: var(--text-2); } .fd-tabs__t[aria-selected='true']:hover { color: var(--text); } }
@@ -31,16 +31,9 @@
 .fd-new__go { flex: none; display: inline-flex; align-items: center; height: var(--h-ctl-sm); padding: 0 16px; border-radius: var(--r-pill); background: var(--fill); color: var(--text-2); font-size: var(--fs-sub); font-weight: var(--fw-ui); }
 .fd-new:focus-visible { outline: var(--focus-ring); outline-offset: 2px; border-radius: var(--r-sm); }
 
-/* Phones: New post is one quiet round button at the end of the tabs' row. It stays with the tabs, so it never
-   stands over a post, the player or the tab bar (it used to float over the feed). */
+/* Phones: New post is the pencil in the top bar (MobileShell.astro). */
 .fd-tabs__l { display: contents; }
-.fd-fab { display: none; }
 @media (max-width: 960px) {
-  .fd-tabs:has(.fd-fab) { padding-inline: 60px; }
-  .fd-fab { position: absolute; right: 12px; top: 3px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-2); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform var(--m-hover) var(--m-ease); }
-  .fd-fab:active { transform: scale(var(--m-press, 0.98)); }
-  .fd-fab:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
-  .fd-fab svg { width: 20px; height: 20px; }
   .fd-new { display: none; }
 }
 
@@ -355,3 +348,7 @@ dialog.fpv[open] { display: grid; place-items: center; }
 
 /* In the light theme the artwork's light is a breath, not a grey slab. */
 [data-theme='light'] :is(.fa, .fr)::before { opacity: .13; } [data-theme='light'] .fa:is([data-state='playing'], [data-state='loading'])::before { opacity: .2; }
+
+/* On a computer the tabs stay readable over what scrolls beneath them, above the page's own fading edge. */
+@media (min-width: 961px) { .fd-tabs:not(.fd-tabs--one) { top: 12px; z-index: 46; } }
+.hc[hidden]:first-child + .fd-doors { margin-top: 0; padding-top: 0; border-top: 0; }

@@ -110,8 +110,8 @@ function putBack() {
   if (list.dataset.run !== undefined) list.innerHTML = '';
   const has = new Set([...list.querySelectorAll<HTMLElement>('[data-post]')].map((p) => p.dataset.post));
   tpl.content.querySelectorAll<HTMLElement>('[data-post]').forEach((p) => { if (has.has(p.dataset.post)) p.remove(); });
-  // Live Sessions are as the server just sent them, never as they were.
-  tpl.content.querySelectorAll('[data-live-row]').forEach((r) => r.remove());
+  // What stands between the posts (people, sounds) is put in again by its own script, never kept as it was.
+  tpl.content.querySelectorAll('[data-around]').forEach((r) => r.remove());
   tpl.content.querySelectorAll('details[open]').forEach((d) => d.removeAttribute('open'));
   freshRows(tpl.content);
   list.append(tpl.content);
@@ -535,10 +535,20 @@ export function bindList(root: HTMLElement) {
 function bindTabs(root: HTMLElement) {
   const tabs = [...root.querySelectorAll<HTMLButtonElement>('[data-feed-tab]')];
   if (!tabs.length) return;
+  // Each tab keeps its own place. Above the posts the two share the page, so there nothing moves at all.
+  const left = new Map<string, number>();
   const pick = async (name: string) => {
+    const from = tabs.find((b) => b.getAttribute('aria-selected') === 'true')?.dataset.feedTab, bar = root.querySelector<HTMLElement>('.fd-tabs')!;
+    if (from === name) { if (scrollY > 0) window.scrollTo({ top: 0, behavior: glide() }); return; }
+    const top = () => { const s = bar.style.position; bar.style.position = 'static'; const y = bar.getBoundingClientRect().top + scrollY; bar.style.position = s; return Math.max(0, y - (parseFloat(getComputedStyle(bar).top) || 0)); };
+    const y0 = scrollY, head = top();
+    if (from) left.set(from, y0);
     tabs.forEach((b) => { const on = b.dataset.feedTab === name; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
     root.querySelectorAll<HTMLElement>('[data-feed-list]').forEach((l) => (l.hidden = l.dataset.tab !== name));
+    root.querySelectorAll<HTMLElement>('[data-live-for]').forEach((l) => (l.hidden = l.dataset.liveFor !== name));
     const list = root.querySelector<HTMLElement>(`[data-feed-list][data-tab="${name}"]`);
+    const place = () => window.scrollTo({ top: y0 < head ? y0 : Math.max(head, left.get(name) ?? 0), behavior: 'instant' });
+    place();
     const u = new URL(location.href);
     if (name === 'for-you') u.searchParams.delete('tab'); else u.searchParams.set('tab', name);
     history.replaceState(history.state, '', u); shownAt = here();
@@ -554,7 +564,7 @@ function bindTabs(root: HTMLElement) {
       } catch { list.innerHTML = '<div class="state state--plain fd-empty"><h2>The feed didn’t load.</h2><p>Check your connection and try again.</p></div>'; delete list.dataset.loaded; }
     }
     (root as HTMLElement & { syncFeed?: () => void }).syncFeed?.();
-    window.scrollTo({ top: 0 });
+    if (tabs.some((b) => b.dataset.feedTab === name && b.getAttribute('aria-selected') === 'true') && Math.abs(scrollY - y0) > 1) place();
   };
   tabs.forEach((b, i) => {
     b.addEventListener('click', () => void pick(b.dataset.feedTab!));

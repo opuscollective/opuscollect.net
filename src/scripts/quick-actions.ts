@@ -262,7 +262,7 @@ export function initQuickActions() {
   // Someone else signed in on this device, or the shell just refreshed its counts and this is getting old.
   addEventListener('opus:me', (e) => { const me = (e as CustomEvent<{ me?: { handle?: string } | null }>).detail?.me; void load(!!state && !!me && me.handle !== state.handle); });
   // Home comes with its own answer, read as the page was made.
-  const seed = () => { const el = $('[data-qa-home]'); if (!el?.dataset.state) return; try { const s = JSON.parse(el.dataset.state) as State; delete el.dataset.state; if (!unsaved) use(s); } catch { /* the ordinary request answers */ } };
+  const seed = () => { const el = $('[data-qa-seed]') ?? $('[data-qa-home]'); if (!el?.dataset.state) return; try { const s = JSON.parse(el.dataset.state) as State; delete el.dataset.state; if (!unsaved) use(s); } catch { /* the ordinary request answers */ } };
   seed(); arrive();
   if (!state) void load();
   addEventListener('opus:page', () => { seed(); paint(); arrive(); });

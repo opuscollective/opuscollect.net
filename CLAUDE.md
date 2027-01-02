@@ -722,12 +722,29 @@ Happening (`HAPPENING_ENABLED`), Opus Score (`SCORE_ENABLED`), World's "For hire
 - My choices, unconfirmed: what phones open; moments only on top-level comments; the dark stage in the light theme.
 - `.ln` and `.op` are taken by `motion.css` and the profile: never reuse a short class name without a search.
 
+## Home is Connection Driven (D, chosen by Bogo 2027-01-01, 7:04 PM CT; PREVIEW ONLY until he approves; no migration; full detail `docs/mobile-first.md`)
+- His words: "turn the direction into genuine working Opus components"; "Avoid creating unnecessary parallel versions of the same feature"; "Never fabricate activity". Where this differs from any Home text in this file, it wins.
+- **Order**: Connections, For You / Following, then a waiting request, Live now and posts. Computers: quick creation, Continue, People to meet at the right. Phones: the plus makes things; no quick-action line.
+- **One person sheet** (`person-sheet.ts`, `person-card.ts`, `/api/people/<handle>`): any face with `data-person` opens it, and the profile preview is its second step. Never build another card. What it may say is decided on the server.
+- **Live now stands above the posts**, never after the third, arranged by how many there are. Its picture is who is in it; nothing is ever uploaded.
+- **Nothing below the first feed may hold Home up**: `/api/home/around`, each part failing alone. Continue is at most three real things, and what only this device knows never leaves it.
+- **Logo only** at the top of the side bar and the phone's Home ("No more like words, just a logo up there").
+- Accepting a connection follows nobody. Connections are never recommended.
+- My choices, unconfirmed: three in Continue; people, sounds and offers after posts 3, 6 and 9; the pencil at the top left on phones.
+- Checks: `scripts/qa-home/journey.mjs`. Chromium only. `/lab/home` and `/lab/connect` are deleted; do not bring A, B or C back.
+
 ## Native integration (Bogo 2026-12-25; long-term roadmap, NOTHING BUILT; `docs/native-integration.md`)
 - Dynamic Island, Live Activities, widgets, push, calendar and deep links will read **one activity lifecycle** (requested, upcoming, active, ending, completed, canceled), derived from start, end, status and now, with one adapter per kind. Never a separate system per feature.
 - **Rule for new work now**: anything with a time has a start, an end where known, a zone, a status and a permanent address, announces itself through `notify()`, and appears in the calendar feed.
 - Do not start a native app or imitate system surfaces inside the website.
 
 # Part 2 — Reference and decision history
+
+- 2027-01-01 (7:04 PM CT): Bogo chose Direction D with refinements; built as real components on a preview (Part 1, "Home is Connection Driven"). At 7:18 PM: logo only, no words. Supersedes the Live Sessions row after the third post and Quick Actions on phones.
+
+- 2027-01-01 (6:27 PM CT): Bogo's Connection-Driven directive, Roblox as the functional reference. Direction D built on the private preview beside A, B and C. My choices, unconfirmed: feeds under people, one swiping row besides people, no automatic follow.
+
+- 2027-01-01 (5:47 PM CT): Bogo's mobile directive. Phone audit and three Homes built on a private preview, off PR 151 (Part 1, "Mobile first").
 
 - 2027-01-01 (2:51 PM PT): Bogo's final early-access preparation brief (Part 1). Supersedes "Opus" in title case in the side bar. He chose treatment A at 3:58 PM. My choices, unconfirmed: the week a group may span, the four banner scenes.
 

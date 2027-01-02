@@ -42,7 +42,6 @@ svg.qa-ic--dots { fill: currentColor; stroke: none; }
 @media (min-width: 1180px) { .qa-home--line { display: none; } }
 
 /* New post in the feed's tabs, phones */
-.fd-fab svg.qa-ic { width: 20px; height: 20px; }
 
 /* ---- the plus: a circle beside the phone's bar; on tablets at the foot of the side bar ---- */
 .qplus { display: none; }

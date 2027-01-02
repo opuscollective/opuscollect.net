@@ -51,7 +51,7 @@ export function toast(text: string, o: ToastOptions = {}): void {
   if (o.error && !o.action && needsProfile(text)) o = { ...o, action: { label: 'Finish', run: () => location.assign('/start') } };
   if (!stack) { stack = document.createElement('div'); stack.className = 'toasts'; stack.setAttribute('role', 'status'); stack.setAttribute('aria-live', 'polite'); document.body.append(stack); }
   // An opened post covers the page (post-viewer.ts): what is said about it is said there.
-  const over = document.querySelector('dialog.pov[open]') ?? document.body; if (stack.parentElement !== over) over.append(stack);
+  const over = document.querySelector('dialog.ps[open]') ?? document.querySelector('dialog.pov[open]') ?? document.body; if (stack.parentElement !== over) over.append(stack);
   const t = document.createElement('div');
   t.className = 'toast m-essential' + (o.error ? ' toast--error' : '');
   t.innerHTML = o.error ? '' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>';

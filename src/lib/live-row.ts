@@ -1,9 +1,9 @@
 /**
- * "Live Sessions" inside the Home feed (Bogo 2027-01-01): real Sessions only, a few posts down, one swipe row. Which
- * Sessions a member may see is decided in src/server/live-row.ts; this is the order, the words and the markup.
+ * "Live now" on Home, between the tabs and the posts (Bogo 2027-01-01): real Sessions only, as large as their number
+ * deserves and gone when there are none. Which Sessions a member may see is decided in src/server/live-row.ts.
  */
 import { esc } from './html.ts';
-import { facePic } from './person.ts';
+import { roomArt } from './person-card.ts';
 
 export type LiveSeat = 'invited' | 'asked' | null;
 export interface LiveCard {
@@ -11,8 +11,6 @@ export interface LiveCard {
   people: number; capacity: number; lookingFor: string; place: string; seat: LiveSeat; locked: boolean; near: 'invited' | 'connection' | 'following' | null;
 }
 export const LIVE_ROW_MAX = 8;
-/** The row stands after this many posts. */
-export const AFTER = 3;
 const RANK = { invited: 0, connection: 1, following: 2 } as const;
 /** Invitations, then connections, then people followed, then everyone else; a room with a place left first, then the fuller one. */
 export function orderLive(list: LiveCard[]): LiveCard[] {
@@ -26,22 +24,23 @@ export function liveAction(c: LiveCard): { label: string; act: 'join' | 'ask' | 
   if (c.seat === 'invited') return { label: 'Join session', act: 'join' };
   return { label: 'Request to join', act: 'ask' };
 }
-export function liveCardHtml(c: LiveCard): string {
-  const a = liveAction(c), href = '/sessions/' + esc(c.id), faces = [c.host.photo, ...c.faces].slice(0, 3), more = c.people - faces.length;
-  const btn = a.act === 'ask' ? `<button class="btn-app btn-app--sm btn-app--soft lvr__go" type="button" data-live-ask="${esc(c.id)}">${a.label}</button>`
-    : `<a class="btn-app btn-app--sm ${a.act === 'join' ? '' : 'btn-app--soft '}lvr__go" href="${href}"${a.act === 'open' ? ' data-quiet' : ''}>${a.label}</a>`;
-  return `<li class="lvr__c" data-live="${esc(c.id)}"><div class="lvr__top"><span class="lvr__f" aria-hidden="true">${faces.map((f) => facePic(f)).join('')}${more > 0 ? `<i>+${more}</i>` : ''}</span>` +
-    `<span class="lvr__n" aria-label="${c.people} of ${c.capacity} people">${c.people} of ${c.capacity}</span></div>` +
-    `<a class="lvr__t" href="${href}">${esc(c.title)}</a><p class="lvr__h">${esc(c.host.name)}</p>` +
-    `<p class="lvr__k">${esc([c.lookingFor ? 'Looking for ' + c.lookingFor : c.place, c.locked ? 'Locked' : ''].filter(Boolean).join(' · ') || 'Remote')}</p>${btn}</li>`;
+/** How much room the Sessions take: one stands alone, two are a pair, from three on the first one leads. */
+export const arrangement = (n: number): '1' | '2' | '3' => (n >= 3 ? '3' : n === 2 ? '2' : '1');
+/** What a wide screen shows before "See all". A phone swipes through a few more. */
+export const WIDE_MAX = 3, PHONE_MAX = 6;
+const WAVE = '<i class="on-wave" aria-hidden="true"><b></b><b></b><b></b></i>';
+export function liveCardHtml(c: LiveCard, lead = true): string {
+  const a = liveAction(c), href = '/sessions/' + esc(c.id);
+  const btn = a.act === 'ask' ? `<button class="btn-app btn-app--sm ${lead ? '' : 'btn-app--soft '}lvn__go" type="button" data-live-ask="${esc(c.id)}">${a.label}</button>`
+    : `<a class="btn-app btn-app--sm ${a.act === 'join' ? '' : 'btn-app--soft '}lvn__go" href="${href}"${a.act === 'open' ? ' data-quiet' : ''}>${a.label}</a>`;
+  return `<li class="lvn__c" data-live="${esc(c.id)}"><div class="lvn__art">${roomArt(c.id, [c.host.photo, ...c.faces])}<span class="lvn__live">${WAVE}Live</span></div>` +
+    `<div class="lvn__b"><a class="lvn__t" href="${href}">${esc(c.title)}</a>` +
+    `<p class="lvn__h"><button type="button" data-person="${esc(c.host.handle)}" data-name="${esc(c.host.name)}"${c.host.photo ? ` data-photo="${esc(c.host.photo)}"` : ''}>${esc(c.host.name)}</button><span aria-label="${c.people} of ${c.capacity} people">${c.people} of ${c.capacity}</span></p>` +
+    `<p class="lvn__k">${esc([c.lookingFor ? 'Looking for ' + c.lookingFor : c.place, c.locked ? 'Locked' : ''].filter(Boolean).join(' · ') || 'Remote')}</p>${btn}</div></li>`;
 }
+/** The Sessions that are live, or nothing at all: an empty one is never said. */
 export function liveRowHtml(list: LiveCard[]): string {
   if (!list.length) return '';
-  return `<section class="lvr" data-live-row aria-label="Live Sessions"><div class="lvr__head"><h2><i class="lvr__dot" aria-hidden="true"></i>Live Sessions</h2><a class="see-all" href="/world?show=sessions">See all</a></div>` +
-    `<ul class="lvr__l" role="list" data-rubber-row>${list.map(liveCardHtml).join('')}</ul></section>`;
-}
-/** The first page of a feed with the row in its place: after the third post, or after the last when there are fewer. */
-export function withLive(posts: string[], row: string, empty = ''): string {
-  if (!posts.length) return row + empty;
-  return posts.slice(0, AFTER).join('') + row + posts.slice(AFTER).join('');
+  return `<section class="lvn" data-live-row data-n="${arrangement(list.length)}" aria-label="Live now"><div class="lvn__head"><h2>Live now</h2>${list.length > 1 ? '<a class="see-all" href="/world?show=sessions">See all</a>' : ''}</div>` +
+    `<ul class="lvn__l" role="list" data-rubber-row>${list.slice(0, PHONE_MAX).map((c, i) => liveCardHtml(c, !i || list.length < 3)).join('')}</ul></section>`;
 }

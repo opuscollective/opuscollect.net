@@ -1,118 +1,155 @@
 /**
- * Home's behaviour. Jump back in is a tab row: tap, swipe or arrow through the tiles; the chosen one grows, its panel
- * opens beneath with what can be done there, and its picture becomes the page's light (two layers cross-fading; opacity
- * only, nothing blurred while it moves). Places opened on this device (src/scripts/recent.ts) join the row after the
- * member's own. Times are drawn in the viewer's clock. Everything follows the Motion setting through the `--m-*` tokens.
+ * Home after its first paint: Continue, people to meet, sounds looking for somebody, paid work, and whoever is waiting for
+ * an answer. One request for all of it (/api/home/around). Anything that fails is simply not there; what is being read
+ * never moves. Markup: src/lib/home-around.ts.
  */
-import { initPlayers, pauseAll } from './demo-player';
-import { readRecent, forgetRecent, type Recent } from './recent';
-import { glide } from '@/lib/motion';
+import { continueHtml, fresh, meetRowHtml, offersHtml, pickContinue, soundsHtml, type AroundOffer, type AroundSound, type ContinueItem, type MeetPerson } from '@/lib/home-around';
+import { draft } from './interact/drafts';
+import { leave } from './interact/leave';
+import { heldFile } from './hand-off';
+import { forgetLast, lastPlayed } from './resume';
+import { still } from './live-row';
+import { toast } from './ui';
 
-const root = document.querySelector<HTMLElement>('[data-home]');
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
-const cssUrl = (u: string) => u.replace(/["\\()\s]/g, (c) => '%' + c.charCodeAt(0).toString(16));
+type Track = { src: string; title: string; by: string; cover: string; href: string; ms: number };
+type W = Window & { opusPlayer?: { play(t: Track, at?: number): void; toggle(t?: Track): void; state(): { src: string; playing: boolean } }; opusGo?: (h: string) => boolean };
+const w = window as W;
+interface Around { ok: boolean; can: boolean; meet: MeetPerson[]; sounds: AroundSound[]; offers: AroundOffer[]; go: ContinueItem[] }
+interface Ask { n: number; id: string; handle: string; name: string; photo: string | null; message: string }
+const DAY = 86_400_000;
+const get = async <T,>(u: string): Promise<T | null> => { const r = await fetch(u, { credentials: 'same-origin', signal: AbortSignal.timeout(12_000) }).catch(() => null); return r?.ok ? ((await r.json().catch(() => null)) as T | null) : null; };
+const post = async (u: string, body: object) => { const r = await fetch(u, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null); const x = (await r?.json().catch(() => null)) as { error?: string } | null; if (!r?.ok) throw new Error(x?.error ?? 'That didn’t go through. Try again.'); };
+const clock = (s: number) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+/** Who was offered in this tab since it opened: a person is never suggested in two places or again after being asked. */
+const asked = new Set<string>();
 
-function jump(sec: HTMLElement) {
-  const strip = sec.querySelector<HTMLElement>('[data-strip]')!, panels = sec.querySelector<HTMLElement>('[data-panels]')!;
-  const amb = root?.querySelector<HTMLElement>('[data-amb]');
-  const layers = amb ? Array.from(amb.querySelectorAll<HTMLElement>('i')) : [];
-  let layer = 0, cur = 0;
-  const tiles = () => Array.from(strip.querySelectorAll<HTMLElement>('[data-tile]'));
-  const light = (img: string) => {
-    if (!layers.length) return;
-    const next = layers[(layer = 1 - layer)]!, prev = layers[1 - layer]!;
-    next.style.backgroundImage = img ? 'url("' + cssUrl(img) + '")' : 'none';
-    next.classList.toggle('is-on', !!img); prev.classList.remove('is-on');
+export function initHome() {
+  const root = document.querySelector<HTMLElement>('[data-feed]'), uid = root?.dataset.uid;
+  if (!root || !uid || root.dataset.homeOn) return;
+  root.dataset.homeOn = '1';
+  const here = () => root.isConnected;
+
+  /* ---------- Continue ---------- */
+  const conts = [...root.querySelectorAll<HTMLElement>('[data-continue]')], AWAY = 'opus.cont.away.' + uid, COUNT = 'opus.cont.n.' + uid;
+  const away = (): string[] => { try { const v = JSON.parse(localStorage.getItem(AWAY) || '[]') as { k: string; at: number }[]; return v.filter((x) => Date.now() - x.at < 30 * DAY).map((x) => x.k); } catch { return []; } };
+  let items: ContinueItem[] = [];
+  const paintContinue = () => {
+    const list = pickContinue(items, away());
+    try { localStorage.setItem(COUNT, String(list.length)); } catch { /* private window */ }
+    const html = continueHtml(list);
+    still(root, () => conts.forEach((c) => { c.innerHTML = html; c.hidden = !list.length; delete c.dataset.hold; }));
+    sound();
   };
-  const select = (i: number, focus = false) => {
-    const all = tiles(); if (!all[i]) return;
-    if (i !== cur) pauseAll();
-    cur = i;
-    all.forEach((t, n) => { const on = n === i; t.classList.toggle('is-on', on); t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; });
-    Array.from(panels.children).forEach((p, n) => { (p as HTMLElement).hidden = n !== i; });
-    const t = all[i]!;
-    // Keep the chosen tile in view without moving the page: scroll the row only.
-    const left = t.offsetLeft - strip.offsetLeft - 16, right = left + t.offsetWidth + 64;
-    if (left < strip.scrollLeft) strip.scrollTo({ left, behavior: glide() });
-    else if (right > strip.scrollLeft + strip.clientWidth) strip.scrollTo({ left: right - strip.clientWidth, behavior: glide() });
-    light(t.dataset.img || '');
-    if (focus) t.focus({ preventScroll: true });
-  };
-  strip.addEventListener('click', (e) => { const t = (e.target as HTMLElement).closest<HTMLElement>('[data-tile]'); if (t) select(tiles().indexOf(t)); });
-  strip.addEventListener('keydown', (e) => {
-    const n = tiles().length, k = e.key;
-    const to = k === 'ArrowRight' ? Math.min(n - 1, cur + 1) : k === 'ArrowLeft' ? Math.max(0, cur - 1) : k === 'Home' ? 0 : k === 'End' ? n - 1 : -1;
-    if (to >= 0) { e.preventDefault(); select(to, true); }
-  });
-
-  // Places opened on this device, after the member's own. Each is a link the member already followed; nothing is fetched.
-  const uid = root?.dataset.uid || '';
-  const have = new Set(Array.from(panels.querySelectorAll<HTMLAnchorElement>('a[href]')).map((a) => a.getAttribute('href')!.split('?')[0]));
-  const room = Math.max(0, 10 - tiles().length);
-  const KIND: Record<Recent['kind'], string> = { profile: 'Profile', studio: 'Studio', demo: 'Sound', session: 'Session' };
-  const acts = (r: Recent) => {
-    const a = (label: string, href: string, ghost = true) => '<a class="btn-app' + (ghost ? ' btn-app--ghost' : '') + '" href="' + esc(href) + '">' + label + '</a>';
-    if (r.kind === 'profile') return a('View profile', r.href, false) + (r.handle ? '<button class="btn-app btn-app--ghost" type="button" data-message-handle="' + esc(r.handle) + '">Message</button>' : '');
-    if (r.kind === 'studio') return a('View studio', r.href, false) + (r.id ? a('Open a session here', '/sessions/new?kind=place&studio=' + encodeURIComponent(r.id)) : '');
-    if (r.kind === 'demo') return a('Listen', r.href, false);
-    return a('Open session', r.href, false);
-  };
-  readRecent(uid).filter((r) => !have.has(r.href.split('?')[0]!)).slice(0, room).forEach((r) => {
-    const i = tiles().length;
-    const t = document.createElement('button');
-    t.type = 'button'; t.className = 'hj-t' + (r.kind === 'profile' ? ' hj-t--round' : ''); t.id = 'hj-t' + i;
-    t.setAttribute('role', 'tab'); t.setAttribute('aria-selected', 'false'); t.setAttribute('aria-controls', 'hj-p' + i); t.tabIndex = -1;
-    t.dataset.tile = ''; t.dataset.img = r.img || '';
-    t.innerHTML = '<span class="hj-t__pic' + (r.img ? '' : ' hj-t__pic--none') + '"' + (r.img ? ' style="background-image:url(&quot;' + esc(cssUrl(r.img)) + '&quot;)"' : '') + '>' + (r.img ? '' : '<span class="person__pic st-blank"></span>') + '</span><span class="hj-t__t">' + esc(r.title) + '</span><span class="hj-t__d">' + KIND[r.kind] + '</span>';
-    const p = document.createElement('article');
-    p.className = 'hj-p'; p.id = 'hj-p' + i; p.hidden = true; p.dataset.panel = ''; p.setAttribute('role', 'tabpanel'); p.setAttribute('aria-labelledby', t.id);
-    p.innerHTML = '<h3 class="hj-p__t">' + esc(r.title) + '</h3><p class="hj-p__d">' + esc([KIND[r.kind], r.sub].filter(Boolean).join(' · ')) + '</p><div class="hj-p__acts">' + acts(r)
-      + '<button class="hj-p__x" type="button" data-forget>Remove from this row</button></div>';
-    p.querySelector('[data-forget]')!.addEventListener('click', () => { forgetRecent(uid, r.href); const at = tiles().indexOf(t); t.remove(); p.remove(); select(Math.max(0, at - 1), true); });
-    strip.append(t); panels.append(p);
-  });
-
-  const first = tiles()[0];
-  if (first) light(first.dataset.img || '');
-}
-
-if (root) {
-  const sec = root.querySelector<HTMLElement>('[data-jump]');
-  if (sec) jump(sec);
-  if (root.querySelector('[data-player]')) initPlayers();
-
-  // Requests | Sessions: one at a time on phones, side by side from tablets up (CSS decides; this only flips the phone view).
-  const agenda = root.querySelector<HTMLElement>('[data-agenda]');
-  agenda?.querySelectorAll<HTMLButtonElement>('[data-seg]').forEach((b) => b.addEventListener('click', () => {
-    agenda.dataset.show = b.dataset.seg!;
-    agenda.querySelectorAll<HTMLButtonElement>('[data-seg]').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
-  }));
-
-  // Times in the viewer's own clock; the Line's cities in theirs.
-  const day = new Intl.DateTimeFormat(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
-  root.querySelectorAll<HTMLElement>('time[data-at]').forEach((el) => { const at = Number(el.dataset.at); if (at) { el.textContent = day.format(at); el.setAttribute('datetime', new Date(at).toISOString()); } });
-  const clocks = Array.from(root.querySelectorAll<HTMLElement>('time[data-tz]'));
-  const tick = () => clocks.forEach((el) => { try { el.textContent = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZone: el.dataset.tz }).format(Date.now()); } catch { el.textContent = ''; } });
-  if (clocks.length) { tick(); setInterval(() => { if (!document.hidden) tick(); }, 30_000); }
-
-  // Opening Home is reading it: everything except what still waits for an answer is marked read after a moment.
-  // Home is the landing now, so "seen" waits until the list itself has been on screen for a moment.
-  const list = root.querySelector<HTMLElement>('[data-notes]');
-  if (list && 'IntersectionObserver' in window) {
-    let timer = 0;
-    const io = new IntersectionObserver(([en]) => {
-      clearTimeout(timer);
-      if (en?.isIntersecting) timer = window.setTimeout(() => { io.disconnect(); fetch('/api/notifications', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'seen' }) }).catch(() => {}); }, 1500);
-    }, { threshold: 0.5 });
-    io.observe(list);
+  /** What only this device knows. */
+  async function local(): Promise<ContinueItem[]> {
+    const out: ContinueItem[] = [], l = lastPlayed(uid!);
+    if (l) {
+      // Offered only if this member may still hear it: a byte of it is asked for, never assumed.
+      const r = await fetch(l.src, { credentials: 'same-origin', headers: { range: 'bytes=0-0' } }).catch(() => null);
+      void r?.body?.cancel().catch(() => undefined);
+      if (r?.ok) out.push({ key: 'listen:' + l.src, kind: 'listen', title: l.title, line: [l.by, clock(Math.max(0, l.d - l.t)) + ' left'].filter(Boolean).join(' · '), href: l.href || '/account/world', img: l.cover, at: l.at, f: l.d ? l.t / l.d : 0 });
+      else if (r && (r.status === 404 || r.status === 403)) forgetLast(uid!);
+    }
+    const held = await heldFile(uid!).catch(() => null);
+    if (held) out.push({ key: 'recording', kind: 'recording', title: held.name.replace(/\.[a-z0-9]+$/i, '') || 'Recording', line: 'Not uploaded yet', href: '/sounds/new', at: Date.now() });
+    const words = draft.get(uid!, 'post').trim();
+    if (words) out.push({ key: 'draft:post', kind: 'draft', title: words.slice(0, 80), line: 'Unfinished post', href: '/account/world?do=post', at: Date.now() });
+    return out;
   }
-  root.querySelectorAll<HTMLAnchorElement>('[data-note]').forEach((a) => a.addEventListener('click', () => {
-    fetch('/api/notifications', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'read', id: a.dataset.note }) }).catch(() => {});
-  }));
-  // The bell on phones lands on #for-you: show Requests when it is the hidden half.
-  const showReq = () => { if (agenda?.querySelector('[data-col="req"]')) { agenda.dataset.show = 'req'; agenda.querySelectorAll<HTMLButtonElement>('[data-seg]').forEach((o) => o.setAttribute('aria-pressed', String(o.dataset.seg === 'req'))); } };
-  if (location.hash === '#for-you') showReq();
-  // Capture, so Requests is the visible half before the top bar's own handler scrolls to it.
-  document.addEventListener('click', (e) => { if ((e.target as HTMLElement | null)?.closest?.('[data-mtop-bell]')) showReq(); }, true);
+  const sound = () => { const s = w.opusPlayer?.state(), l = lastPlayed(uid!); conts.forEach((c) => c.querySelectorAll<HTMLElement>('[data-cont-play]').forEach((a) => { a.dataset.state = s?.playing && l && s.src === l.src ? 'playing' : 'idle'; })); };
+
+  /* ---------- between the posts ---------- */
+  const list = () => root.querySelector<HTMLElement>('[data-feed-list][data-tab="for-you"]');
+  /** After this many posts, or after the last; never above or inside what is on screen once the member has moved. */
+  const between = (after: number, name: string, html: string) => {
+    const l = list(); if (!l || !html || l.querySelector(`[data-around="${name}"]`)) return;
+    const posts = [...l.children].filter((c) => c.matches('[data-post]')) as HTMLElement[];
+    let i = Math.min(after, posts.length) - 1;
+    while (i >= 0 && i < posts.length - 1 && !l.hidden && posts[i]!.getBoundingClientRect().bottom < innerHeight) i++;
+    const s = document.createElement('section'); s.className = 'hm hm--feed'; s.dataset.around = name; s.innerHTML = html;
+    s.setAttribute('aria-label', s.querySelector('h2')?.textContent ?? '');
+    still(root, () => { if (posts[i]) posts[i]!.after(s); else l.append(s); });
+  };
+  const meets = [...root.querySelectorAll<HTMLElement>('[data-around-meet]')];
+
+  async function look() {
+    const [a, mine] = await Promise.all([get<Around>('/api/home/around'), local()]);
+    if (!here()) return;
+    items = [...mine, ...(a?.go ?? [])]; paintContinue();
+    const people = a?.ok ? fresh(a.meet, (p) => p.handle, asked) : [];
+    meets.forEach((m) => { delete m.dataset.wait; m.innerHTML = meetRowHtml(people.slice(0, m.closest('aside') ? 4 : 10), !!a?.can); m.hidden = !people.length; });
+    if (!a) return;
+    if (!root!.querySelector('.hm--few')) between(3, 'people', meetRowHtml(people, a.can));
+    between(6, 'sounds', soundsHtml(a.sounds));
+    between(9, 'offers', offersHtml(a.offers));
+  }
+
+  /* ---------- whoever waits for an answer ---------- */
+  const mount = root.querySelector<HTMLElement>('[data-ask-mount]');
+  let lastAsk = Date.now();
+  async function asks() {
+    if (!mount || !here() || document.hidden || mount.querySelector('[data-busy]')) return;
+    lastAsk = Date.now();
+    const r = await get<{ ask: Ask | null }>('/api/home/around?ask'); if (!r || !here()) return;
+    const old = mount.querySelector<HTMLElement>('[data-ask]'), x = r.ask;
+    if (!x) { if (old) await leave([old]); mount.replaceChildren(); return; }
+    if (old?.dataset.ask === x.id) return;
+    const tpl = document.createElement('template');
+    tpl.innerHTML = '<section class="ha" aria-label="Connection request"><button class="ha__a" type="button"><span class="person__pic" data-pic></span><span class="ha__t"><b></b><span></span></span></button><button class="btn-app btn-app--sm ha__go" type="button" data-ask-yes>Accept</button></section>';
+    const s = tpl.content.firstElementChild as HTMLElement, b = s.querySelector<HTMLElement>('.ha__a')!;
+    s.dataset.ask = x.id; b.dataset.person = x.handle; b.dataset.name = x.name; if (x.photo) b.dataset.photo = x.photo;
+    const { facePic } = await import('@/lib/person'); b.querySelector('[data-pic]')!.outerHTML = facePic(x.photo, '', false, x.name);
+    b.querySelector('b')!.textContent = x.name; b.querySelector('.ha__t span')!.textContent = x.message || 'Wants to connect';
+    if (x.n > 1) { const a = document.createElement('a'); a.className = 'ha__n'; a.href = '/network?tab=requests'; a.textContent = '+' + (x.n - 1); a.setAttribute('aria-label', x.n - 1 + ' more requests'); b.after(a); }
+    still(root!, () => mount.replaceChildren(s));
+  }
+
+  root.addEventListener('click', async (e) => {
+    const t = e.target as HTMLElement;
+    const x = t.closest<HTMLElement>('[data-cont-x]');
+    if (x) {
+      const k = x.closest<HTMLElement>('[data-cont]')!.dataset.cont!;
+      try { localStorage.setItem(AWAY, JSON.stringify([...away().map((v) => ({ k: v, at: Date.now() })), { k, at: Date.now() }].slice(-40))); } catch { /* private window */ }
+      if (k.startsWith('listen:')) forgetLast(uid);
+      await leave(conts.flatMap((c) => [...c.querySelectorAll<HTMLElement>('[data-cont]')].filter((c2) => c2.dataset.cont === k && c2.offsetParent)));
+      paintContinue(); return;
+    }
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+    if (t.closest('[data-cont-play]')) { const l = lastPlayed(uid); if (l && w.opusPlayer) { e.preventDefault(); if (w.opusPlayer.state().src === l.src) w.opusPlayer.toggle(); else w.opusPlayer.play(l, l.t); } return; }
+    if (t.closest('[data-cont-draft]')) { const door = document.querySelector<HTMLElement>('[data-sheet-open="fd-new"]'); if (door) { e.preventDefault(); door.click(); } return; }
+    const p = t.closest<HTMLElement>('[data-around-play]');
+    if (p) { w.opusPlayer?.toggle({ src: p.dataset.src!, title: p.dataset.title!, by: p.dataset.by!, cover: p.dataset.cover!, href: p.dataset.href!, ms: Number(p.dataset.ms) || 0 }); return; }
+    const m = t.closest<HTMLButtonElement>('[data-meet]');
+    if (m) {
+      if (m.hasAttribute('data-busy') || m.disabled) return;
+      m.setAttribute('data-busy', '');
+      try { await post('/api/connections', { to: m.dataset.meet, message: '' }); said(m.dataset.meet!, 'sent'); } catch (err) { toast((err as Error).message, { error: true }); }
+      m.removeAttribute('data-busy'); return;
+    }
+    const yes = t.closest<HTMLButtonElement>('[data-ask-yes]');
+    if (yes) {
+      const s = yes.closest<HTMLElement>('[data-ask]')!, who = s.querySelector<HTMLElement>('[data-person]')!.dataset.person!;
+      if (yes.hasAttribute('data-busy')) return; yes.setAttribute('data-busy', '');
+      try {
+        await post('/api/connections/' + encodeURIComponent(s.dataset.ask!), { action: 'accept' });
+        yes.textContent = 'Connected'; yes.disabled = true; s.dataset.done = ''; said(who, 'connected');
+        window.setTimeout(() => { yes.removeAttribute('data-busy'); void asks(); }, 1100);
+      } catch (err) { yes.removeAttribute('data-busy'); toast((err as Error).message, { error: true }); void asks(); }
+    }
+  });
+  const said = (handle: string, rel: string) => { window.dispatchEvent(new CustomEvent('opus:rel', { detail: { handle, rel } })); window.dispatchEvent(new Event('opus:me-refresh')); };
+  window.addEventListener('opus:rel', (e) => {
+    const d = (e as CustomEvent<{ handle: string; rel: string }>).detail; if (!d) return;
+    asked.add(d.handle);
+    const rows = [...root.querySelectorAll<HTMLElement>(`[data-meet-p="${CSS.escape(d.handle)}"]`)];
+    if (d.rel === 'sent' || d.rel === 'none') rows.forEach((r) => { const b = r.querySelector<HTMLButtonElement>('[data-meet]'); if (b) { b.textContent = d.rel === 'sent' ? 'Requested' : 'Connect'; b.disabled = d.rel === 'sent'; } }); else void leave(rows);
+    if (!mount?.querySelector(`[data-person="${CSS.escape(d.handle)}"]`)?.closest('[data-done]')) void asks();
+  });
+  const paintSound = () => { const s = w.opusPlayer?.state(); sound(); root.querySelectorAll<HTMLElement>('[data-around-play]').forEach((b) => { const on = !!s?.playing && s.src === b.dataset.src; if ((b.dataset.state === 'playing') !== on) { b.dataset.state = on ? 'playing' : 'idle'; b.setAttribute('aria-label', (on ? 'Pause ' : 'Play ') + b.dataset.title!); } }); };
+  let was = '';
+  window.addEventListener('opus:player', (e) => { const s = (e as CustomEvent<{ src: string; playing: boolean }>).detail, k = s.src + s.playing; if (k !== was) { was = k; paintSound(); } });
+  window.addEventListener('opus:alert', () => window.setTimeout(() => void asks(), 1_000));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastAsk > 20_000) void asks(); });
+  window.setInterval(() => void asks(), 60_000);
+  void look();
 }
-export {};

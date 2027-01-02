@@ -38,7 +38,7 @@
   &[data-lk-tabs='track'][data-theme='light'] { --tab-on: #fff; --tab-shadow: 0 0 0 .5px rgb(20 20 30 / .06), 0 1px 3px rgb(20 20 30 / .14); }
   &[data-lk-tabs='track'] :is(.tabs, .ms-tabs::before) { background: var(--pane); box-shadow: var(--pane-edge); }
   &[data-lk-tabs='track'] .fd-tabs:not(.fd-tabs--one) { background: linear-gradient(var(--pane), var(--pane)) center / 100% 38px no-repeat; clip-path: inset(7px 0 round 19px); }
-  @media (max-width: 960px) { &[data-lk-tabs='track'] .fd-tabs:has(.fd-fab) { background: none; clip-path: none; &::before { inset: 7px 52px; background: var(--pane); box-shadow: var(--pane-edge); } } }
+  @media (max-width: 960px) { &[data-lk-tabs='track'] .fd-tabs:not(.fd-tabs--one) { background: none; clip-path: none; &::before { inset: 7px 52px; background: var(--pane); box-shadow: var(--pane-edge); } } }
 
   /* ---------- what floats ---------- */
   & dialog.sheet:not(.nts) { --surface-hover: var(--pane-2); --fill: var(--pane); --fill-2: var(--pane-2); }
@@ -60,7 +60,7 @@
     & :is(.mtop__r, .mtop__back) { background: var(--glass-sheen), color-mix(in srgb, var(--glass-tint) var(--glass-regular), transparent); -webkit-backdrop-filter: blur(28px) saturate(1.8); backdrop-filter: var(--glass-fx); box-shadow: var(--glass-edge), 0 4px 14px -6px rgb(0 0 0 / .4); }
     /* A named part of a page transition may not see what is behind it, and phones have no such transitions (BaseLayout). */
     & #app-rail, & .mtop { view-transition-name: none; }
-    & .fd-tabs::after { content: ''; position: absolute; z-index: -2; inset: -12px 0 -14px; background: linear-gradient(var(--bg) 70%, transparent); pointer-events: none; }
+    & .fd-tabs::after { content: ''; position: absolute; z-index: -2; inset: -12px calc(50% - (100vw - var(--rail-w, 0px)) / 2) -14px; background: linear-gradient(var(--bg) 70%, transparent); pointer-events: none; }
     /* The bar's glass is a layer of its own: glass inside glass sees only its parent, and the Session bar stands on it. */
     & #app-rail { --text-2: var(--glass-ink-2); background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
     & :is(.qplus, #app-rail .sdock), & #app-rail::before { --text-2: var(--glass-ink-2); background: var(--glass-sheen), color-mix(in srgb, var(--glass-tint) var(--glass-regular), transparent); -webkit-backdrop-filter: blur(28px) saturate(1.8); backdrop-filter: var(--glass-fx); box-shadow: var(--glass-edge), var(--glass-drop); }

@@ -1,0 +1,78 @@
+/* Home around the feed (src/lib/home-around.ts, account/world.astro): quick creation, Continue, People to meet, a request
+   waiting, and what stands between posts. Nothing here is a box around a box; a picture leads, words follow. */
+.hl:not(:has([data-live-row], .ha, .hq-quiet, .hc:not([hidden]))) { display: none; }
+
+/* ---------- somebody wants to connect ---------- */
+.ha { display: flex; align-items: center; gap: 12px; margin: 10px 0 2px; padding: 8px 10px 8px 8px; border-radius: var(--r-panel); background: var(--pane, var(--fill)); }
+.ha__a { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ha .person__pic { flex: none; width: 48px; height: 48px; }
+.ha__t { min-width: 0; display: grid; gap: 1px; } .ha__t > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ha__t b { font-size: var(--fs-body); font-weight: var(--fw-title); } .ha__t span { color: var(--text-2); font-size: var(--fs-sub); }
+.ha__n { flex: none; display: grid; place-items: center; min-width: 44px; height: 44px; color: var(--text-2); font-size: var(--fs-sub); text-decoration: none; }
+.ha__go { flex: none; }
+:is(.ha__a, .hm-p__a):focus-visible { outline: var(--focus-ring); outline-offset: 3px; border-radius: 14px; }
+
+/* ---------- quick creation: three plain doors above Continue ---------- */
+.hq { display: grid; gap: 2px; margin: 0 0 28px -10px; padding: 0; list-style: none; }
+.hq__a { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 12px; color: var(--text); font-size: var(--fs-body); text-decoration: none; }
+.hq__a b { font-weight: var(--fw-ui); } .hq__a svg.qa-ic { display: block; width: 21px; height: 21px; color: var(--text-2); }
+.hq__a:active { transform: scale(var(--m-press)); } .hq__a:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
+@media (hover: hover) { .hq__a:hover { background: var(--pane, var(--fill)); } }
+.hq-quiet { display: flex; gap: 8px; margin: 12px 0 4px; } .hq-quiet .qa-chip { flex: 1 1 0; justify-content: center; min-width: 0; padding: 0 8px; background: var(--pane, var(--fill)); color: var(--text); }
+@media (min-width: 1180px) { .hq-quiet { display: none; } }
+@media (max-width: 380px) { .hq-quiet .qa-pic { display: none; } }
+
+/* ---------- Continue ---------- */
+.hc[hidden] { display: none; }
+.hc h2, .hm h2 { margin: 0; font-size: var(--fs-sec); font-weight: var(--fw-title); letter-spacing: -0.01em; }
+.hc__h, .hm__h { display: flex; align-items: center; justify-content: space-between; min-height: 24px; margin-bottom: 10px; }
+.hc__l { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.hc__c { position: relative; display: flex; align-items: center; }
+.hc__a { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 60px; padding-right: 36px; color: inherit; text-decoration: none; }
+.hc__a:focus-visible { outline: var(--focus-ring); outline-offset: 2px; border-radius: 10px; }
+.hc__p { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 10px; background: var(--fill-2) center / cover no-repeat; }
+.hc__p > svg:not(.ps-play) { width: 22px; height: 22px; fill: none; stroke: var(--text-2); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.hc__p .ps-play, .hs__p .ps-play { width: 22px; height: 22px; fill: #fff; filter: drop-shadow(0 1px 6px rgb(0 0 0 / .55)); }
+[data-state='playing'] > .ps-play .a, [data-state='playing'] .hc__p .ps-play .a, .ps-play .b { display: none; } [data-state='playing'] > .ps-play .b, [data-state='playing'] .hc__p .ps-play .b { display: block; }
+.hc__f { flex: none; display: flex; width: 48px; justify-content: center; } .hc__f .person__pic { width: 32px; height: 32px; } .hc__f .person__pic + .person__pic { margin-left: -12px; } .hc__f[data-n='1'] .person__pic { width: 48px; height: 48px; } .hc__f[data-n='3'] .person__pic { width: 26px; height: 26px; }
+.hc__t { min-width: 0; flex: 1 1 auto; display: grid; gap: 1px; } .hc__t b, .hc__t > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hc__t b { font-size: var(--fs-sub); font-weight: var(--fw-ui); } .hc__t > span { color: var(--text-2); font-size: var(--fs-meta); }
+.hc__bar { display: block; height: 2px; margin-top: 4px; border-radius: 2px; overflow: hidden; background: var(--fill-2); } .hc__bar > i { display: block; height: 100%; background: var(--text-2); transform-origin: 0 50%; }
+.hc__x { position: absolute; right: -6px; top: 50%; display: grid; place-items: center; width: 36px; height: 44px; margin-top: -22px; padding: 0; border: 0; background: none; color: var(--text-3); cursor: pointer; }
+.hc__x svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; } .hc__x:focus-visible { outline: var(--focus-ring); outline-offset: -6px; border-radius: 50%; }
+@media (hover: hover) and (min-width: 1180px) { .hc__x { opacity: 0; } .hc__c:is(:hover, :focus-within) .hc__x { opacity: 1; } .hc__x:hover { color: var(--text); } }
+aside .hc[data-hold='1'] { min-height: 94px; } aside .hc[data-hold='2'] { min-height: 156px; } aside .hc[data-hold='3'] { min-height: 218px; }
+/* In the feed it is one row that swipes: a few things, never a list to work through. */
+.hc--feed { padding: 16px 0 4px; }
+.hc--feed[data-hold] { min-height: 116px; }
+.hc--feed .hc__l { display: flex; gap: 8px; margin: 0 calc(-1 * var(--page-x, 20px)); padding: 0 var(--page-x, 20px); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: var(--page-x, 20px); scrollbar-width: none; }
+.hc--feed .hc__l::-webkit-scrollbar { display: none; }
+.hc--feed .hc__c { flex: 0 0 min(272px, 76%); scroll-snap-align: start; padding-left: 8px; border-radius: 14px; background: var(--pane, var(--fill)); } .hc--feed .hc__c:only-child { flex: 1 1 auto; } .hc--feed .hc__x { right: 0; width: 44px; }
+.hc--feed .hc__a { min-height: 62px; padding-right: 44px; }
+@media (min-width: 1180px) { .hc--feed { display: none; } }
+
+/* ---------- People to meet ---------- */
+.hm[hidden] { display: none; }
+.hm__l { margin: 0; padding: 0; list-style: none; }
+.hm-p__a { min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.hm-p__t { min-width: 0; display: grid; gap: 1px; } .hm-p__t > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-p__t b { font-size: var(--fs-sub); font-weight: var(--fw-ui); } .hm-p__t span { color: var(--text-2); font-size: var(--fs-meta); }
+aside .hm__l { display: grid; gap: 4px; } aside .hm[data-wait] { min-height: 300px; }
+aside .hm-p { display: flex; align-items: center; gap: 10px; min-height: 64px; } aside .hm-p__a { flex: 1 1 auto; display: flex; align-items: center; gap: 12px; text-align: left; } aside .hm-p .person__pic { flex: none; width: 48px; height: 48px; } aside .hm-p__go { flex: none; }
+:is(.hm--few, .hm--feed) { padding: 18px 0 20px; }
+.hm--feed { border-bottom: 1px solid var(--line-faint); }
+.hm--few { padding-top: 6px; } .hm--few[data-wait] { min-height: 262px; }
+:is(.hm--few, .hm--feed) .hm__l { display: flex; gap: 10px; margin: 0 calc(-1 * var(--page-x, 20px)); padding: 0 var(--page-x, 20px); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: var(--page-x, 20px); scrollbar-width: none; }
+.hm__l::-webkit-scrollbar { display: none; }
+:is(.hm--few, .hm--feed) .hm-p { flex: 0 0 136px; display: flex; flex-direction: column; align-items: center; gap: 10px; scroll-snap-align: start; text-align: center; }
+:is(.hm--few, .hm--feed) .hm-p__a { width: 100%; flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; gap: 8px; } :is(.hm--few, .hm--feed) .hm-p .person__pic { width: 104px; height: 104px; } :is(.hm--few, .hm--feed) .hm-p__t { width: 100%; }
+.hm-p__go { min-width: 104px; } @media (max-width: 960px) { .hm-p__go, .ha__go { min-height: 44px; } }
+@media (min-width: 1180px) { .hm--few, .hm--feed[data-around='people'] { display: none; } }
+
+/* ---------- sounds looking for somebody ---------- */
+.hs__l { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; margin: 0; padding: 0; list-style: none; }
+.hs__c { min-width: 0; display: flex; align-items: center; gap: 12px; }
+.hs__p { flex: none; display: grid; place-items: center; width: 64px; height: 64px; padding: 0; border: 0; border-radius: 12px; background: var(--fill-2) center / cover no-repeat; cursor: pointer; } .hs__p:active { transform: scale(var(--m-tap-sm)); } .hs__p:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.hs__a { min-width: 0; display: grid; gap: 1px; color: inherit; text-decoration: none; } .hs__a > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hs__a b { font-size: var(--fs-sub); font-weight: var(--fw-ui); } .hs__a span { color: var(--text-2); font-size: var(--fs-meta); }
+@media (max-width: 480px) { .hs__l { grid-template-columns: 1fr; } }

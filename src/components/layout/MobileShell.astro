@@ -33,6 +33,7 @@ const label = root ?? title ?? 'Opus';
   {/* Every face of each part is always here and one is hidden, so the bar can follow a change of page without a reload
       (src/scripts/soft-nav.ts) and keep its handlers and counts. */}
   <div class="mtop__l">
+    <button class="mtop__b mtop__new" type="button" data-sheet-open="fd-new" aria-haspopup="dialog" aria-label="New post"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5H7a3 3 0 0 0-3 3v9a3 3 0 0 0 3 3h9a3 3 0 0 0 3-3v-5"/><path d="M10 14.200 18.600 5.600a1.500 1.500 0 0 1 2.100 2.100L12 16.200l-2.600.6z"/></svg></button>
     <a class="mtop__b mtop__brand" href="/account/world" aria-label="Opus Collective, home" data-mtop-me hidden={!root}><OpusMark size={24} /></a>
     <a class="mtop__b mtop__back" href={parent} aria-label="Back" data-mtop-back hidden={!!root}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5.500 8 12l6.500 6.500"/></svg>
@@ -165,7 +166,10 @@ const label = root ?? title ?? 'Opus';
     .mtop__back { width: 40px; }
     .mtop__back svg { margin-left: -2px; }
     .mtop__brand svg.opus-mark, .mtop__brand svg { width: 26px; height: 26px; stroke: none; fill: currentColor; }
-    .mtop__set { display: none; }
+    .mtop__set, .mtop__new { display: none; }
+    /* Home wears the symbol in the middle; what you write starts on its left. */
+    .mtop:has(.mtop__t[data-label='Home']) .mtop__brand { position: absolute; left: 50%; translate: -50%; }
+    html:has(#fd-new) .mtop:has(.mtop__t[data-label='Home']) .mtop__new { display: grid; }
     /* Your own profile is a tab: no way back, and Settings beside the rest. */
     html[data-own] .mtop__back { display: none; } html[data-own] .mtop__brand[hidden] { display: grid !important; } html[data-own] .mtop__set { display: grid; } html[data-own].is-signed-in .mtop .mtop__t { max-width: calc(100vw - 292px); }
     .mtop__t { grid-column: 2; margin: 0; min-width: 0; max-width: 56vw; text-align: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text); font-size: 16px; font-weight: var(--fw-title, 600); letter-spacing: -0.012em;

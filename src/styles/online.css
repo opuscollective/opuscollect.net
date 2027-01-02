@@ -63,11 +63,11 @@
 .on-plus::before, .on-plus::after { content: ''; position: absolute; left: 50%; top: 50%; width: 11px; height: 1.8px; border-radius: 2px; background: var(--bg); transform: translate(-50%, -50%); }
 .on-plus::after { transform: translate(-50%, -50%) rotate(90deg); }
 .on-art { width: 28px; height: 28px; border-radius: 6px; background: var(--fill-2) center / cover; }
-[data-state] > * > .on-p__pic, .on-card__pic { --on-ring: transparent; }
-[data-state='activity'] > * > .on-p__pic, [data-state='listening'] > * > .on-p__pic, .on-card__pic:is([data-state='activity'], [data-state='listening']) { --on-ring: color-mix(in srgb, var(--text) 34%, var(--bg)); }
-[data-state='available'] > * > .on-p__pic, .on-card__pic[data-state='available'] { --on-ring: var(--c-live); }
-[data-state='session'] > * > .on-p__pic, .on-card__pic[data-state='session'] { --on-ring: var(--now); }
-:is(.on-p__pic, .on-card__pic)::after { content: ''; position: absolute; inset: -5px; border: 2px solid var(--on-ring); border-radius: 50%; pointer-events: none; }
+[data-state] > * > .on-p__pic { --on-ring: transparent; }
+[data-state='activity'] > * > .on-p__pic, [data-state='listening'] > * > .on-p__pic { --on-ring: color-mix(in srgb, var(--text) 34%, var(--bg)); }
+[data-state='available'] > * > .on-p__pic { --on-ring: var(--c-live); }
+[data-state='session'] > * > .on-p__pic { --on-ring: var(--now); }
+.on-p__pic::after { content: ''; position: absolute; inset: -5px; border: 2px solid var(--on-ring); border-radius: 50%; pointer-events: none; }
 [data-state='session'] .on-p__l { color: var(--now); font-weight: var(--fw-ui); }
 .on-wave { display: flex; align-items: center; justify-content: center; gap: 2.5px; width: 26px; height: 26px; border-radius: 50%; background: var(--now); }
 .on-wave b { width: 2.5px; height: 12px; border-radius: 2px; background: #fff; transform: scaleY(0.45); transform-origin: 50% 50%; animation: on-wave 1.25s var(--m-ease, ease) infinite alternate; }
@@ -85,11 +85,6 @@ html:not([data-motion='fluid']) .on-wave b { animation: none; }
 @media (hover: hover) { .on-p[data-state='away'] .on-p__b:hover .person__pic { opacity: 1; } }
 
 /* People to meet: the same circles, with the one thing to do under each. */
-.on-meet .on-p { display: flex; flex-direction: column; align-items: center; }
-.on-meet .on-p__b { text-decoration: none; }
-.on-meet .on-p__l { -webkit-line-clamp: 1; }
-.on-meet .btn-app { margin-top: 8px; padding-inline: 12px; }
-@media (min-width: 1180px) { .on-meet[data-few] { display: none; } }
 
 /* Phones and tablets: edge to edge under the top bar, momentum scrolling. */
 @media (max-width: 960px) {
@@ -110,28 +105,9 @@ html:not([data-motion='fluid']) .on-wave b { animation: none; }
 .on--compact .on-p__l { display: none; }
 
 /* ---------- the card: a popover under the picture (desktop), a bottom sheet (phones) ---------- */
-.on-pop { position: fixed; inset: auto; margin: 0; width: 296px; padding: 16px; color: var(--text); opacity: 0; transform: translateY(-4px) scale(0.985); transform-origin: var(--on-ox, 50%) 0; transition: opacity var(--m-control) var(--m-ease), transform var(--m-control) var(--m-ease), overlay var(--m-control) allow-discrete, display var(--m-control) allow-discrete; }
-.on-pop:popover-open { opacity: 1; transform: none; }
-@starting-style { .on-pop:popover-open { opacity: 0; transform: translateY(-4px) scale(0.985); } }
-.on-pop::backdrop { background: none; }
-.on-card .sheet__body { padding-top: 20px; }
-.on-card__top { display: flex; align-items: center; gap: 14px; }
-.on-card__bell { margin-left: auto; align-self: flex-start; }
-.on-card__pic { position: relative; flex: none; width: 56px; height: 56px; }
-.on-card__pic .person__pic { display: block; width: 100%; height: 100%; border-radius: 50%; background-size: cover; background-position: 50% 25%; }
-.on-card__t { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.on-card__t b { display: flex; align-items: center; gap: 5px; font-size: var(--fs-body); font-weight: var(--fw-title); letter-spacing: -0.01em; }
-.on-card__t b > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.on-card__t small { color: var(--text-2); font-size: var(--fs-sub); line-height: 1.35; }
-.on-card__t .on-card__now { color: var(--text); font-weight: var(--fw-label); }
-.on-card__t .on-card__now + small { color: var(--text-3); }
-:is(.on-card__t, .on-li__t) b svg { flex: none; width: 15px; height: 15px; }
-:is(.on-card__t, .on-li__t) .s { fill: var(--c-verified); }
-:is(.on-card__t, .on-li__t) .c { fill: none; stroke: var(--c-verified-ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.on-card__acts { display: grid; gap: 8px; margin-top: 16px; }
-.on-card__row { display: flex; flex-wrap: wrap; gap: 8px; }
-.on-card__row > * { flex: 1 1 calc(50% - 4px); padding-inline: 10px; white-space: nowrap; }
-.on-card__ex { margin: 12px 0 0; color: var(--text-3); font-size: var(--fs-meta); }
+.on-li__t b svg { flex: none; width: 15px; height: 15px; }
+.on-li__t .s { fill: var(--c-verified); }
+.on-li__t .c { fill: none; stroke: var(--c-verified-ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ---------- your status ---------- */
 .on-st__kinds { margin-bottom: 14px; }
