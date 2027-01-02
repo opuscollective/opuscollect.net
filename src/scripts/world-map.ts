@@ -439,13 +439,17 @@ export async function mountWorldMap(
 
   // Slow idle spin on the globe until the visitor touches the map (first visit only, never when restoring a view).
   let spinning = !reduce && !opts.camera;
+  // On a phone Sessions covers the whole map: a globe nobody can see doesn't turn, so the tab answers at once.
+  const covered = () => matchMedia('(max-width: 960px)').matches && !!el.closest('[data-world]')?.hasAttribute('data-sessions');
   const spin = () => {
-    if (!spinning || map.getZoom() > home + 0.3) return;
+    if (!spinning || covered() || map.getZoom() > home + 0.3) return;
     const c = map.getCenter();
     map.easeTo({ center: [c.lng + 4, c.lat], duration: 1000, easing: (t) => t });
   };
   map.on('moveend', () => spinning && spin());
   const stop = () => { spinning = false; };
+  const onCover = () => { if (!spinning) return; if (covered()) map.stop(); else spin(); };
+  window.addEventListener('opus:sessions-shown', onCover);
   const onMotionChange = () => { if (motion() !== 'fluid') stop(); };
   window.addEventListener('opus:motion', onMotionChange);
   // It also holds still as soon as a pointer is over it: nobody should have to press a marker that is moving away.
@@ -600,6 +604,6 @@ export async function mountWorldMap(
       if (worldwide && !reduce) spinning = true; // the moveend handler starts the spin
     },
     ready: () => firstIdle,
-    destroy() { ground?.destroy(); landmark.destroy(); clearInterval(sunTimer); window.removeEventListener('opus:theme', onTheme); window.removeEventListener('opus:motion', onMotionChange); stop(); cancelAnimationFrame(raf); place?.remove(); for (const m of partyMarkers) m.remove(); for (const m of liveMarkers) m.remove(); for (const m of onScreen.values()) m.remove(); map.remove(); },
+    destroy() { ground?.destroy(); landmark.destroy(); clearInterval(sunTimer); window.removeEventListener('opus:theme', onTheme); window.removeEventListener('opus:motion', onMotionChange); window.removeEventListener('opus:sessions-shown', onCover); stop(); cancelAnimationFrame(raf); place?.remove(); for (const m of partyMarkers) m.remove(); for (const m of liveMarkers) m.remove(); for (const m of onScreen.values()) m.remove(); map.remove(); },
   };
 }
