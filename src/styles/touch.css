@@ -31,6 +31,19 @@
   :where(.btn-app) { position: relative; }
   .btn-app:not(.btn-app--block)::after { content: ''; position: absolute; inset: -2px 0; }
 
+  html .dx-ppl__c.btn-app:not(.btn-app--block)::after { inset: -7px -4px; } /* Connect under a face is drawn 30px */
+
+  /* A shelf's name in World, a sound's type, Reply under a comment: small words and pills, full targets. */
+  .wg__go { position: relative; }
+  .wg__go::after { content: ''; position: absolute; inset: -8px 0; }
+  ul.shelf.snd-types { margin-top: -4px; margin-bottom: calc(var(--s-3) - 2px); padding-block: 6px 8px; }
+  .snd-tile { position: relative; }
+  .snd-tile::after { content: ''; position: absolute; inset: -4px 0; }
+  .fc__acts button { position: relative; }
+  html .fc__at { z-index: 1; }
+  .fc__acts button::after { content: ''; position: absolute; inset: -2px -8px -14px; } /* down, not up: a moment or a name may stand just above */
+  html .cdlg__ta { font-size: 16px; } /* under 16px an iPhone zooms in on the field */
+
   .pf-see { position: relative; }
   .pf-see::after { content: ''; position: absolute; inset: -6px -8px; }
   a.hj-row__txt { position: relative; }
